@@ -1,0 +1,43 @@
+{
+  "nationalId": {
+    "intro": {
+      "title": "Xác thực CCCD",
+      "description": "Để trở thành chủ xe, bạn cần xác thực căn cước công dân (CCCD) của mình. Quá trình này chỉ mất vài phút.",
+      "step1Title": "Chụp ảnh CCCD",
+      "step1Description": "Chụp rõ mặt trước và mặt sau của CCCD.",
+      "step2Title": "Xác thực tự động",
+      "step2Description": "Hệ thống sẽ tự động đọc thông tin từ ảnh CCCD.",
+      "step3Title": "Bảo mật thông tin",
+      "step3Description": "Thông tin của bạn được bảo vệ an toàn tuyệt đối.",
+      "start": "Bắt đầu xác thực"
+    },
+    "review": {
+      "title": "Xác nhận thông tin",
+      "description": "Vui lòng kiểm tra thông tin được đọc từ CCCD.",
+      "fullName": "Họ và tên",
+      "idNumber": "Số CCCD",
+      "warning": "Nếu thông tin không chính xác, vui lòng chụp lại ảnh CCCD.",
+      "front": "Mặt trước",
+      "back": "Mặt sau",
+      "frontAlt": "Mặt trước CCCD",
+      "backAlt": "Mặt sau CCCD",
+      "retake": "Chụp lại",
+      "accept": "Thông tin chính xác"
+    },
+    "upload": {
+      "title": "Tải ảnh CCCD",
+      "description": "Vui lòng tải lên ảnh chụp mặt trước và mặt sau của CCCD.",
+      "front": "Mặt trước",
+      "back": "Mặt sau",
+      "frontAlt": "Mặt trước CCCD",
+      "backAlt": "Mặt sau CCCD",
+      "tapToUpload": "Nhấn để tải ảnh",
+      "submit": "Xác thực CCCD"
+    },
+    "success": {
+      "title": "Xác thực CCCD thành công",
+      "description": "CCCD của bạn đã được xác thực thành công. Bạn có thể tiếp tục cập nhật thông tin ngân hàng.",
+      "continue": "Tiếp tục"
+    }
+  }
+}

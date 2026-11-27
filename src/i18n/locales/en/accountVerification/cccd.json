@@ -1,7 +1,7 @@
 {
   "cccd": {
-    "toastErrorTitle": "ID verification failed",
-    "toastErrorMessage": "The image is invalid or unclear, please try again.",
+    "toastErrorTitle": "ID verification could not be completed",
+    "toastErrorMessage": "The ID photo did not meet the verification requirements. Retake the front side in good light, with all corners visible and no glare.",
     "verifyFailedMessage": "ID verification failed. Please try again.",
     "eyebrow": "Identity check",
     "verifiedTitle": "ID card verified",
@@ -25,7 +25,7 @@
     "uploadDescription": "Upload a clear front-side photo so the system can read it with OCR and send it to staff for review when needed. Better photos are processed faster.",
     "retryBadge": "Retry needed",
     "unverifiedBadge": "Not verified",
-    "uploadErrorTitle": "Unable to verify ID card",
+    "uploadErrorTitle": "ID verification could not be completed",
     "tip1Title": "Capture the document clearly",
     "tip1Description": "No glare, no cropped corners",
     "tip2Title": "Upload one side",
@@ -44,6 +44,7 @@
     "guideItem4": "Do not use blurry, shaky or heavily edited images.",
     "privacyNote": "Document data is used for account verification and transaction risk control.",
     "retry": "Try again",
-    "submit": "Verify ID card"
+    "submit": "Verify ID card",
+    "submitErrorMessage": "The ID photo could not be submitted for verification. Check your connection and try again later."
   }
 }

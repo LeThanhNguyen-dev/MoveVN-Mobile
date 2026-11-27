@@ -22,7 +22,8 @@
       "colStatus": "Status",
       "colActions": "Actions",
       "customerFallback": "Customer #{{id}}",
-      "viewDetail": "Details"
+      "viewDetail": "Details",
+      "updatedAt": "Just updated · {{time}}"
     }
   }
 }

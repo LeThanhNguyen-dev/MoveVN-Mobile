@@ -138,6 +138,21 @@
     "bookNow": "Đặt ngay"
   },
   "becomeOwner": {
+    "verificationEyebrow": "HỒ SƠ CHỦ XE",
+    "verificationTitle": "Xác minh",
+    "verificationDescription": "Hoàn tất xác minh CCCD và thông tin ngân hàng để nâng cấp tài khoản chủ xe.",
+    "verificationLoading": "Đang tải trạng thái xác minh…",
+    "cccdStatus": "Trạng thái xác minh CCCD",
+    "driverLicenseStatus": "Trạng thái xác minh GPLX",
+    "bankStatus": "Hoàn tất thông tin ngân hàng",
+    "complete": "Đã hoàn tất",
+    "incomplete": "Chưa hoàn tất",
+    "viewCccd": "Xem thông tin CCCD",
+    "verifyDriverLicense": "Xác minh GPLX",
+    "viewDriverLicense": "Xem thông tin GPLX",
+    "viewBank": "Xem thông tin ngân hàng",
+    "upgradeOwner": "Nâng cấp lên chủ xe",
+    "emailRequired": "Vui lòng xác minh email trước khi nâng cấp lên chủ xe.",
     "successTitle": "Chúc mừng bạn đã trở thành chủ xe!",
     "successMessage": "Bạn đã đăng ký thành công. Hãy bắt đầu đăng tải xe cho thuê ngay!",
     "goToAccount": "Về trang tài khoản",
@@ -181,6 +196,7 @@
       "uploadFailed": "Tải ảnh thất bại. Vui lòng thử lại.",
       "bankUpdateFailed": "Cập nhật thông tin ngân hàng thất bại.",
       "submitFailed": "Gửi hồ sơ thất bại."
-    }
+    },
+    "autoUpgradeMessage": "Đang hoàn tất xác minh và kích hoạt tài khoản chủ xe…"
   }
 }

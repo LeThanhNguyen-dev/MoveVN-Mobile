@@ -29,6 +29,7 @@
       "needMoreInfo": "The registration photo is missing information or is not clear enough. Please retake it and verify again.",
       "mismatch": "The registration details don't match the vehicle. Please check and choose another photo.",
       "sessionExpired": "The registration verification session has expired or the details changed. Please verify again.",
+      "licensePlateDuplicated": "This license plate is already registered on MoveVN. Please double-check the plate.",
       "generic": "Couldn't process the vehicle registration. Please try again."
     },
     "steps": {
