@@ -37,6 +37,9 @@
   "mapFullscreen": "Toàn màn hình",
   "selectPlaceholder": "Chọn",
   "selectListAriaLabel": "Lựa chọn",
+  "dropdownSearch": "Tìm kiếm...",
+  "dropdownNoResults": "Không có kết quả",
+  "dropdownMoreResults": "Còn {{count}} kết quả, nhập để tìm nhanh hơn",
   "pages": {
     "notFound": {
       "title": "Không tìm thấy trang",

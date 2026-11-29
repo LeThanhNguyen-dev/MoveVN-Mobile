@@ -56,124 +56,126 @@ import vi_52 from "./locales/vi/mobile/ownerVehicle.json";
 import vi_53 from "./locales/vi/mobile/pdf.json";
 import vi_54 from "./locales/vi/mobile/pin.json";
 import vi_55 from "./locales/vi/mobile/supportTicket.json";
-import vi_56 from "./locales/vi/mobile/trip.json";
-import vi_57 from "./locales/vi/mobile/user.json";
-import vi_58 from "./locales/vi/mobile/vehicleDetail.json";
-import vi_59 from "./locales/vi/mobile/vehicleList.json";
-import vi_60 from "./locales/vi/mobile/violation.json";
-import vi_61 from "./locales/vi/mobile/voucher.json";
-import vi_62 from "./locales/vi/mobile/wallet.json";
-import vi_63 from "./locales/vi/owner/analytics.json";
-import vi_64 from "./locales/vi/owner/bookings.json";
-import vi_65 from "./locales/vi/owner/calendar.json";
-import vi_66 from "./locales/vi/owner/home.json";
-import vi_67 from "./locales/vi/owner/promotions.json";
-import vi_68 from "./locales/vi/owner/vehicles.json";
-import vi_69 from "./locales/vi/payments.json";
-import vi_70 from "./locales/vi/policy.json";
-import vi_71 from "./locales/vi/profile.json";
-import vi_72 from "./locales/vi/promo.json";
-import vi_73 from "./locales/vi/support.json";
-import vi_74 from "./locales/vi/tracking.json";
-import vi_75 from "./locales/vi/users.json";
-import vi_76 from "./locales/vi/vehicleDetail/booking.json";
-import vi_77 from "./locales/vi/vehicleDetail/info.json";
-import vi_78 from "./locales/vi/vehicleDetail/media.json";
-import vi_79 from "./locales/vi/vehicleDetail/pricing.json";
-import vi_80 from "./locales/vi/vehicleDetail/reviews.json";
-import vi_81 from "./locales/vi/vehicleList/filters.json";
-import vi_82 from "./locales/vi/vehicleList/map.json";
-import vi_83 from "./locales/vi/vehicleList/results.json";
-import vi_84 from "./locales/vi/vehicleList/search.json";
-import vi_85 from "./locales/vi/violations.json";
-import vi_86 from "./locales/vi/mobile/tour.json";
-import en_86 from "./locales/en/account.json";
-import en_87 from "./locales/en/accountProfile.json";
-import en_88 from "./locales/en/accountSecurity/logout.json";
-import en_89 from "./locales/en/accountSecurity/password.json";
-import en_90 from "./locales/en/accountSecurity/pin.json";
-import en_91 from "./locales/en/accountSecurity/sessions.json";
-import en_92 from "./locales/en/accountVerification/bank.json";
-import en_93 from "./locales/en/accountVerification/cccd.json";
-import en_94 from "./locales/en/accountVerification/driverLicense.json";
-import en_95 from "./locales/en/accountVerification/driverMeta.json";
-import en_96 from "./locales/en/accountVerification/overview.json";
-import en_97 from "./locales/en/accountWallet/modals.json";
-import en_98 from "./locales/en/accountWallet/notes.json";
-import en_99 from "./locales/en/accountWallet/transactions.json";
-import en_100 from "./locales/en/accountWallet/wallet.json";
-import en_101 from "./locales/en/admin/system.json";
-import en_102 from "./locales/en/app/settings.json";
-import en_103 from "./locales/en/auth/errors.json";
-import en_104 from "./locales/en/auth/fields.json";
-import en_105 from "./locales/en/auth/login.json";
-import en_106 from "./locales/en/auth/verify.json";
-import en_107 from "./locales/en/booking.json";
-import en_108 from "./locales/en/common/app.json";
-import en_109 from "./locales/en/common/forms.json";
-import en_110 from "./locales/en/common/notifications.json";
-import en_111 from "./locales/en/common/reviewReply.json";
-import en_112 from "./locales/en/common/surcharge.json";
-import en_113 from "./locales/en/common/vehicles.json";
-import en_114 from "./locales/en/contract.json";
-import en_115 from "./locales/en/disputes.json";
-import en_116 from "./locales/en/faq.json";
-import en_117 from "./locales/en/mobile/account.json";
-import en_118 from "./locales/en/mobile/assistant.json";
-import en_119 from "./locales/en/mobile/auth.json";
-import en_120 from "./locales/en/mobile/availabilityAlerts.json";
-import en_121 from "./locales/en/mobile/bookingDetail.json";
-import en_122 from "./locales/en/mobile/bookingList.json";
-import en_123 from "./locales/en/mobile/chat.json";
-import en_124 from "./locales/en/mobile/checkout.json";
-import en_125 from "./locales/en/mobile/cms.json";
-import en_126 from "./locales/en/mobile/contract.json";
-import en_127 from "./locales/en/mobile/dispute.json";
-import en_128 from "./locales/en/mobile/driverLicense.json";
-import en_129 from "./locales/en/mobile/explore.json";
-import en_130 from "./locales/en/mobile/favorites.json";
-import en_131 from "./locales/en/mobile/gps.json";
-import en_132 from "./locales/en/mobile/inspection.json";
-import en_133 from "./locales/en/mobile/navigation.json";
-import en_134 from "./locales/en/mobile/notification.json";
-import en_135 from "./locales/en/mobile/ownerAnalytics.json";
-import en_136 from "./locales/en/mobile/ownerBooking.json";
-import en_137 from "./locales/en/mobile/ownerHome.json";
-import en_138 from "./locales/en/mobile/ownerVehicle.json";
-import en_139 from "./locales/en/mobile/pdf.json";
-import en_140 from "./locales/en/mobile/pin.json";
-import en_141 from "./locales/en/mobile/supportTicket.json";
-import en_142 from "./locales/en/mobile/trip.json";
-import en_143 from "./locales/en/mobile/user.json";
-import en_144 from "./locales/en/mobile/vehicleDetail.json";
-import en_145 from "./locales/en/mobile/vehicleList.json";
-import en_146 from "./locales/en/mobile/violation.json";
-import en_147 from "./locales/en/mobile/voucher.json";
-import en_148 from "./locales/en/mobile/wallet.json";
-import en_149 from "./locales/en/owner/analytics.json";
-import en_150 from "./locales/en/owner/bookings.json";
-import en_151 from "./locales/en/owner/calendar.json";
-import en_152 from "./locales/en/owner/home.json";
-import en_153 from "./locales/en/owner/promotions.json";
-import en_154 from "./locales/en/owner/vehicles.json";
-import en_155 from "./locales/en/payments.json";
-import en_156 from "./locales/en/policy.json";
-import en_157 from "./locales/en/profile.json";
-import en_158 from "./locales/en/promo.json";
-import en_159 from "./locales/en/support.json";
-import en_160 from "./locales/en/tracking.json";
-import en_161 from "./locales/en/users.json";
-import en_162 from "./locales/en/vehicleDetail/booking.json";
-import en_163 from "./locales/en/vehicleDetail/info.json";
-import en_164 from "./locales/en/vehicleDetail/media.json";
-import en_165 from "./locales/en/vehicleDetail/pricing.json";
-import en_166 from "./locales/en/vehicleDetail/reviews.json";
-import en_167 from "./locales/en/vehicleList/filters.json";
-import en_168 from "./locales/en/vehicleList/map.json";
-import en_169 from "./locales/en/vehicleList/results.json";
-import en_170 from "./locales/en/vehicleList/search.json";
-import en_171 from "./locales/en/violations.json";
-import en_172 from "./locales/en/mobile/tour.json";
+import vi_56 from "./locales/vi/mobile/tour.json";
+import vi_57 from "./locales/vi/mobile/trip.json";
+import vi_58 from "./locales/vi/mobile/user.json";
+import vi_59 from "./locales/vi/mobile/vehicleDetail.json";
+import vi_60 from "./locales/vi/mobile/vehicleList.json";
+import vi_61 from "./locales/vi/mobile/violation.json";
+import vi_62 from "./locales/vi/mobile/voucher.json";
+import vi_63 from "./locales/vi/mobile/wallet.json";
+import vi_64 from "./locales/vi/owner/analytics.json";
+import vi_65 from "./locales/vi/owner/bookings.json";
+import vi_66 from "./locales/vi/owner/calendar.json";
+import vi_67 from "./locales/vi/owner/home.json";
+import vi_68 from "./locales/vi/owner/nationalId.json";
+import vi_69 from "./locales/vi/owner/promotions.json";
+import vi_70 from "./locales/vi/owner/vehicles.json";
+import vi_71 from "./locales/vi/payments.json";
+import vi_72 from "./locales/vi/policy.json";
+import vi_73 from "./locales/vi/profile.json";
+import vi_74 from "./locales/vi/promo.json";
+import vi_75 from "./locales/vi/support.json";
+import vi_76 from "./locales/vi/tracking.json";
+import vi_77 from "./locales/vi/users.json";
+import vi_78 from "./locales/vi/vehicleDetail/booking.json";
+import vi_79 from "./locales/vi/vehicleDetail/info.json";
+import vi_80 from "./locales/vi/vehicleDetail/media.json";
+import vi_81 from "./locales/vi/vehicleDetail/pricing.json";
+import vi_82 from "./locales/vi/vehicleDetail/reviews.json";
+import vi_83 from "./locales/vi/vehicleList/filters.json";
+import vi_84 from "./locales/vi/vehicleList/map.json";
+import vi_85 from "./locales/vi/vehicleList/results.json";
+import vi_86 from "./locales/vi/vehicleList/search.json";
+import vi_87 from "./locales/vi/violations.json";
+import en_88 from "./locales/en/account.json";
+import en_89 from "./locales/en/accountProfile.json";
+import en_90 from "./locales/en/accountSecurity/logout.json";
+import en_91 from "./locales/en/accountSecurity/password.json";
+import en_92 from "./locales/en/accountSecurity/pin.json";
+import en_93 from "./locales/en/accountSecurity/sessions.json";
+import en_94 from "./locales/en/accountVerification/bank.json";
+import en_95 from "./locales/en/accountVerification/cccd.json";
+import en_96 from "./locales/en/accountVerification/driverLicense.json";
+import en_97 from "./locales/en/accountVerification/driverMeta.json";
+import en_98 from "./locales/en/accountVerification/overview.json";
+import en_99 from "./locales/en/accountWallet/modals.json";
+import en_100 from "./locales/en/accountWallet/notes.json";
+import en_101 from "./locales/en/accountWallet/transactions.json";
+import en_102 from "./locales/en/accountWallet/wallet.json";
+import en_103 from "./locales/en/admin/system.json";
+import en_104 from "./locales/en/app/settings.json";
+import en_105 from "./locales/en/auth/errors.json";
+import en_106 from "./locales/en/auth/fields.json";
+import en_107 from "./locales/en/auth/login.json";
+import en_108 from "./locales/en/auth/verify.json";
+import en_109 from "./locales/en/booking.json";
+import en_110 from "./locales/en/common/app.json";
+import en_111 from "./locales/en/common/forms.json";
+import en_112 from "./locales/en/common/notifications.json";
+import en_113 from "./locales/en/common/reviewReply.json";
+import en_114 from "./locales/en/common/surcharge.json";
+import en_115 from "./locales/en/common/vehicles.json";
+import en_116 from "./locales/en/contract.json";
+import en_117 from "./locales/en/disputes.json";
+import en_118 from "./locales/en/faq.json";
+import en_119 from "./locales/en/mobile/account.json";
+import en_120 from "./locales/en/mobile/assistant.json";
+import en_121 from "./locales/en/mobile/auth.json";
+import en_122 from "./locales/en/mobile/availabilityAlerts.json";
+import en_123 from "./locales/en/mobile/bookingDetail.json";
+import en_124 from "./locales/en/mobile/bookingList.json";
+import en_125 from "./locales/en/mobile/chat.json";
+import en_126 from "./locales/en/mobile/checkout.json";
+import en_127 from "./locales/en/mobile/cms.json";
+import en_128 from "./locales/en/mobile/contract.json";
+import en_129 from "./locales/en/mobile/dispute.json";
+import en_130 from "./locales/en/mobile/driverLicense.json";
+import en_131 from "./locales/en/mobile/explore.json";
+import en_132 from "./locales/en/mobile/favorites.json";
+import en_133 from "./locales/en/mobile/gps.json";
+import en_134 from "./locales/en/mobile/inspection.json";
+import en_135 from "./locales/en/mobile/navigation.json";
+import en_136 from "./locales/en/mobile/notification.json";
+import en_137 from "./locales/en/mobile/ownerAnalytics.json";
+import en_138 from "./locales/en/mobile/ownerBooking.json";
+import en_139 from "./locales/en/mobile/ownerHome.json";
+import en_140 from "./locales/en/mobile/ownerVehicle.json";
+import en_141 from "./locales/en/mobile/pdf.json";
+import en_142 from "./locales/en/mobile/pin.json";
+import en_143 from "./locales/en/mobile/supportTicket.json";
+import en_144 from "./locales/en/mobile/tour.json";
+import en_145 from "./locales/en/mobile/trip.json";
+import en_146 from "./locales/en/mobile/user.json";
+import en_147 from "./locales/en/mobile/vehicleDetail.json";
+import en_148 from "./locales/en/mobile/vehicleList.json";
+import en_149 from "./locales/en/mobile/violation.json";
+import en_150 from "./locales/en/mobile/voucher.json";
+import en_151 from "./locales/en/mobile/wallet.json";
+import en_152 from "./locales/en/owner/analytics.json";
+import en_153 from "./locales/en/owner/bookings.json";
+import en_154 from "./locales/en/owner/calendar.json";
+import en_155 from "./locales/en/owner/home.json";
+import en_156 from "./locales/en/owner/nationalId.json";
+import en_157 from "./locales/en/owner/promotions.json";
+import en_158 from "./locales/en/owner/vehicles.json";
+import en_159 from "./locales/en/payments.json";
+import en_160 from "./locales/en/policy.json";
+import en_161 from "./locales/en/profile.json";
+import en_162 from "./locales/en/promo.json";
+import en_163 from "./locales/en/support.json";
+import en_164 from "./locales/en/tracking.json";
+import en_165 from "./locales/en/users.json";
+import en_166 from "./locales/en/vehicleDetail/booking.json";
+import en_167 from "./locales/en/vehicleDetail/info.json";
+import en_168 from "./locales/en/vehicleDetail/media.json";
+import en_169 from "./locales/en/vehicleDetail/pricing.json";
+import en_170 from "./locales/en/vehicleDetail/reviews.json";
+import en_171 from "./locales/en/vehicleList/filters.json";
+import en_172 from "./locales/en/vehicleList/map.json";
+import en_173 from "./locales/en/vehicleList/results.json";
+import en_174 from "./locales/en/vehicleList/search.json";
+import en_175 from "./locales/en/violations.json";
 
 export const localeModules = {
   vi: {
@@ -233,125 +235,127 @@ export const localeModules = {
     "mobile/pdf.json": vi_53,
     "mobile/pin.json": vi_54,
     "mobile/supportTicket.json": vi_55,
-    "mobile/trip.json": vi_56,
-    "mobile/user.json": vi_57,
-    "mobile/vehicleDetail.json": vi_58,
-    "mobile/vehicleList.json": vi_59,
-    "mobile/violation.json": vi_60,
-    "mobile/voucher.json": vi_61,
-    "mobile/wallet.json": vi_62,
-    "owner/analytics.json": vi_63,
-    "owner/bookings.json": vi_64,
-    "owner/calendar.json": vi_65,
-    "owner/home.json": vi_66,
-    "owner/promotions.json": vi_67,
-    "owner/vehicles.json": vi_68,
-    "payments.json": vi_69,
-    "policy.json": vi_70,
-    "profile.json": vi_71,
-    "promo.json": vi_72,
-    "support.json": vi_73,
-    "tracking.json": vi_74,
-    "users.json": vi_75,
-    "vehicleDetail/booking.json": vi_76,
-    "vehicleDetail/info.json": vi_77,
-    "vehicleDetail/media.json": vi_78,
-    "vehicleDetail/pricing.json": vi_79,
-    "vehicleDetail/reviews.json": vi_80,
-    "vehicleList/filters.json": vi_81,
-    "vehicleList/map.json": vi_82,
-    "vehicleList/results.json": vi_83,
-    "vehicleList/search.json": vi_84,
-    "violations.json": vi_85,
-    "mobile/tour.json": vi_86,
+    "mobile/tour.json": vi_56,
+    "mobile/trip.json": vi_57,
+    "mobile/user.json": vi_58,
+    "mobile/vehicleDetail.json": vi_59,
+    "mobile/vehicleList.json": vi_60,
+    "mobile/violation.json": vi_61,
+    "mobile/voucher.json": vi_62,
+    "mobile/wallet.json": vi_63,
+    "owner/analytics.json": vi_64,
+    "owner/bookings.json": vi_65,
+    "owner/calendar.json": vi_66,
+    "owner/home.json": vi_67,
+    "owner/nationalId.json": vi_68,
+    "owner/promotions.json": vi_69,
+    "owner/vehicles.json": vi_70,
+    "payments.json": vi_71,
+    "policy.json": vi_72,
+    "profile.json": vi_73,
+    "promo.json": vi_74,
+    "support.json": vi_75,
+    "tracking.json": vi_76,
+    "users.json": vi_77,
+    "vehicleDetail/booking.json": vi_78,
+    "vehicleDetail/info.json": vi_79,
+    "vehicleDetail/media.json": vi_80,
+    "vehicleDetail/pricing.json": vi_81,
+    "vehicleDetail/reviews.json": vi_82,
+    "vehicleList/filters.json": vi_83,
+    "vehicleList/map.json": vi_84,
+    "vehicleList/results.json": vi_85,
+    "vehicleList/search.json": vi_86,
+    "violations.json": vi_87,
   },
   en: {
-    "account.json": en_86,
-    "accountProfile.json": en_87,
-    "accountSecurity/logout.json": en_88,
-    "accountSecurity/password.json": en_89,
-    "accountSecurity/pin.json": en_90,
-    "accountSecurity/sessions.json": en_91,
-    "accountVerification/bank.json": en_92,
-    "accountVerification/cccd.json": en_93,
-    "accountVerification/driverLicense.json": en_94,
-    "accountVerification/driverMeta.json": en_95,
-    "accountVerification/overview.json": en_96,
-    "accountWallet/modals.json": en_97,
-    "accountWallet/notes.json": en_98,
-    "accountWallet/transactions.json": en_99,
-    "accountWallet/wallet.json": en_100,
-    "admin/system.json": en_101,
-    "app/settings.json": en_102,
-    "auth/errors.json": en_103,
-    "auth/fields.json": en_104,
-    "auth/login.json": en_105,
-    "auth/verify.json": en_106,
-    "booking.json": en_107,
-    "common/app.json": en_108,
-    "common/forms.json": en_109,
-    "common/notifications.json": en_110,
-    "common/reviewReply.json": en_111,
-    "common/surcharge.json": en_112,
-    "common/vehicles.json": en_113,
-    "contract.json": en_114,
-    "disputes.json": en_115,
-    "faq.json": en_116,
-    "mobile/account.json": en_117,
-    "mobile/assistant.json": en_118,
-    "mobile/auth.json": en_119,
-    "mobile/availabilityAlerts.json": en_120,
-    "mobile/bookingDetail.json": en_121,
-    "mobile/bookingList.json": en_122,
-    "mobile/chat.json": en_123,
-    "mobile/checkout.json": en_124,
-    "mobile/cms.json": en_125,
-    "mobile/contract.json": en_126,
-    "mobile/dispute.json": en_127,
-    "mobile/driverLicense.json": en_128,
-    "mobile/explore.json": en_129,
-    "mobile/favorites.json": en_130,
-    "mobile/gps.json": en_131,
-    "mobile/inspection.json": en_132,
-    "mobile/navigation.json": en_133,
-    "mobile/notification.json": en_134,
-    "mobile/ownerAnalytics.json": en_135,
-    "mobile/ownerBooking.json": en_136,
-    "mobile/ownerHome.json": en_137,
-    "mobile/ownerVehicle.json": en_138,
-    "mobile/pdf.json": en_139,
-    "mobile/pin.json": en_140,
-    "mobile/supportTicket.json": en_141,
-    "mobile/trip.json": en_142,
-    "mobile/user.json": en_143,
-    "mobile/vehicleDetail.json": en_144,
-    "mobile/vehicleList.json": en_145,
-    "mobile/violation.json": en_146,
-    "mobile/voucher.json": en_147,
-    "mobile/wallet.json": en_148,
-    "owner/analytics.json": en_149,
-    "owner/bookings.json": en_150,
-    "owner/calendar.json": en_151,
-    "owner/home.json": en_152,
-    "owner/promotions.json": en_153,
-    "owner/vehicles.json": en_154,
-    "payments.json": en_155,
-    "policy.json": en_156,
-    "profile.json": en_157,
-    "promo.json": en_158,
-    "support.json": en_159,
-    "tracking.json": en_160,
-    "users.json": en_161,
-    "vehicleDetail/booking.json": en_162,
-    "vehicleDetail/info.json": en_163,
-    "vehicleDetail/media.json": en_164,
-    "vehicleDetail/pricing.json": en_165,
-    "vehicleDetail/reviews.json": en_166,
-    "vehicleList/filters.json": en_167,
-    "vehicleList/map.json": en_168,
-    "vehicleList/results.json": en_169,
-    "vehicleList/search.json": en_170,
-    "violations.json": en_171,
-    "mobile/tour.json": en_172,
+    "account.json": en_88,
+    "accountProfile.json": en_89,
+    "accountSecurity/logout.json": en_90,
+    "accountSecurity/password.json": en_91,
+    "accountSecurity/pin.json": en_92,
+    "accountSecurity/sessions.json": en_93,
+    "accountVerification/bank.json": en_94,
+    "accountVerification/cccd.json": en_95,
+    "accountVerification/driverLicense.json": en_96,
+    "accountVerification/driverMeta.json": en_97,
+    "accountVerification/overview.json": en_98,
+    "accountWallet/modals.json": en_99,
+    "accountWallet/notes.json": en_100,
+    "accountWallet/transactions.json": en_101,
+    "accountWallet/wallet.json": en_102,
+    "admin/system.json": en_103,
+    "app/settings.json": en_104,
+    "auth/errors.json": en_105,
+    "auth/fields.json": en_106,
+    "auth/login.json": en_107,
+    "auth/verify.json": en_108,
+    "booking.json": en_109,
+    "common/app.json": en_110,
+    "common/forms.json": en_111,
+    "common/notifications.json": en_112,
+    "common/reviewReply.json": en_113,
+    "common/surcharge.json": en_114,
+    "common/vehicles.json": en_115,
+    "contract.json": en_116,
+    "disputes.json": en_117,
+    "faq.json": en_118,
+    "mobile/account.json": en_119,
+    "mobile/assistant.json": en_120,
+    "mobile/auth.json": en_121,
+    "mobile/availabilityAlerts.json": en_122,
+    "mobile/bookingDetail.json": en_123,
+    "mobile/bookingList.json": en_124,
+    "mobile/chat.json": en_125,
+    "mobile/checkout.json": en_126,
+    "mobile/cms.json": en_127,
+    "mobile/contract.json": en_128,
+    "mobile/dispute.json": en_129,
+    "mobile/driverLicense.json": en_130,
+    "mobile/explore.json": en_131,
+    "mobile/favorites.json": en_132,
+    "mobile/gps.json": en_133,
+    "mobile/inspection.json": en_134,
+    "mobile/navigation.json": en_135,
+    "mobile/notification.json": en_136,
+    "mobile/ownerAnalytics.json": en_137,
+    "mobile/ownerBooking.json": en_138,
+    "mobile/ownerHome.json": en_139,
+    "mobile/ownerVehicle.json": en_140,
+    "mobile/pdf.json": en_141,
+    "mobile/pin.json": en_142,
+    "mobile/supportTicket.json": en_143,
+    "mobile/tour.json": en_144,
+    "mobile/trip.json": en_145,
+    "mobile/user.json": en_146,
+    "mobile/vehicleDetail.json": en_147,
+    "mobile/vehicleList.json": en_148,
+    "mobile/violation.json": en_149,
+    "mobile/voucher.json": en_150,
+    "mobile/wallet.json": en_151,
+    "owner/analytics.json": en_152,
+    "owner/bookings.json": en_153,
+    "owner/calendar.json": en_154,
+    "owner/home.json": en_155,
+    "owner/nationalId.json": en_156,
+    "owner/promotions.json": en_157,
+    "owner/vehicles.json": en_158,
+    "payments.json": en_159,
+    "policy.json": en_160,
+    "profile.json": en_161,
+    "promo.json": en_162,
+    "support.json": en_163,
+    "tracking.json": en_164,
+    "users.json": en_165,
+    "vehicleDetail/booking.json": en_166,
+    "vehicleDetail/info.json": en_167,
+    "vehicleDetail/media.json": en_168,
+    "vehicleDetail/pricing.json": en_169,
+    "vehicleDetail/reviews.json": en_170,
+    "vehicleList/filters.json": en_171,
+    "vehicleList/map.json": en_172,
+    "vehicleList/results.json": en_173,
+    "vehicleList/search.json": en_174,
+    "violations.json": en_175,
   },
 };

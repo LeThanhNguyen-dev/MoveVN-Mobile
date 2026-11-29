@@ -15,6 +15,17 @@
     "viewLocationAria": "View {{title}} on the map",
     "viewDetails": "View details",
     "empty": "No matching vehicles have a location on the map.",
-    "limitNotice": "Showing the first {{max}} vehicles. Narrow your filters to see more."
+    "limitNotice": "Showing the first {{max}} vehicles. Narrow your filters to see more.",
+    "selectedCluster": "{{total}} vehicles in this area",
+    "selectedClusterHint": "Vehicles sharing a location are spread out on the map",
+    "showAllVehicles": "Show all",
+    "clearSelection": "Clear",
+    "wheelHintScroll": "Scroll to browse the list",
+    "wheelHintZoom": "Ctrl + scroll to zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitAll": "Fit all vehicles",
+    "toPickup": "Back to pick-up point",
+    "deposit": "Deposit {{percent}}% ({{amount}})"
   }
 }

@@ -1,9 +1,17 @@
 {
+  "disabled": {
+    "title": "Chức năng chia sẻ vị trí đang tắt",
+    "message": "Quản trị viên đang tắt chia sẻ vị trí theo chuyến. Dữ liệu hành trình của các chuyến trước vẫn được lưu và xem lại trong chi tiết đơn thuê.",
+    "backToBookings": "Quay lại danh sách đơn thuê"
+  },
   "badge": {
     "live": "Đang cập nhật",
     "stale": "Mất tín hiệu",
     "ended": "Đã kết thúc",
-    "none": "Chưa có dữ liệu"
+    "none": "Chưa có dữ liệu",
+    "sharingPaused": "Khách đã dừng chia sẻ",
+    "sharingDeclined": "Khách không chia sẻ",
+    "notShared": "Chưa chia sẻ"
   },
   "live": {
     "title": "Vị trí xe · {{name}}",
@@ -20,6 +28,10 @@
     "coordinates": "Tọa độ: {{lat}}, {{lng}}",
     "staleMessage": "Không nhận được vị trí mới trong một thời gian. Khách thuê có thể đã tắt GPS hoặc mất kết nối — bản đồ đang hiển thị điểm cuối cùng.",
     "noData": "Chưa nhận được điểm vị trí nào từ khách thuê trong chuyến này.",
+    "sharingPaused": "Khách đã dừng chia sẻ vị trí. Bản đồ đang hiển thị điểm cuối cùng nhận được.",
+    "sharingDeclined": "Khách đã chọn không chia sẻ vị trí trong chuyến này.",
+    "sharingNotShared": "Khách chưa chia sẻ vị trí trong chuyến này.",
+    "mockWarning": "Vị trí có thể không chính xác: thiết bị của khách báo vị trí giả lập.",
     "requestGps": "Yêu cầu khách bật GPS",
     "invalidBooking": "Booking không hợp lệ.",
     "vehicleFallback": "Xe #{{id}}",
@@ -34,12 +46,24 @@
     "loading": "Đang tải hành trình...",
     "routeMatched": "Lộ trình đã khớp theo đường phố thật (map matching)",
     "routeUnmatched": "Lộ trình nối giữa các điểm GPS (chưa khớp được đường phố)",
+    "liveTracking": "Đang thuê · lộ trình hiển thị theo vị trí GPS trực tiếp",
     "play": "Phát",
     "pause": "Tạm dừng",
     "replay": "Phát lại",
     "sliderLabel": "Vị trí phát lại trong hành trình",
     "point": "Điểm {{current}}/{{total}}",
+    "prevPoint": "Lùi 1 điểm GPS",
+    "nextPoint": "Tiến 1 điểm GPS",
     "startedAt": "Bắt đầu {{time}}",
+    "follow": "Theo xe",
+    "showRoute": "Hiện lộ trình",
+    "hideRoute": "Ẩn lộ trình",
+    "expandMap": "Mở to bản đồ",
+    "collapseMap": "Thu nhỏ bản đồ",
+    "collapseBar": "Thu gọn thanh phát",
+    "expandBar": "Mở thanh phát",
+    "historyTitle": "Lịch sử theo giờ",
+    "historyEmpty": "Chưa có điểm ghi nhận.",
     "summaryTitle": "Tổng hợp chuyến đi",
     "distance": "Quãng đường",
     "maxSpeed": "Tốc độ tối đa",
@@ -55,15 +79,103 @@
     "toastErrorTitle": "Lỗi",
     "toastErrorMessage": "Không tải được hành trình chuyến đi."
   },
+  "consent": {
+    "title": "Chia sẻ vị trí với chủ xe?",
+    "description": "Khi bật, chủ xe thấy được vị trí xe trong lúc bạn thuê để hỗ trợ khi cần. Bạn có thể dừng bất cứ lúc nào.",
+    "privacy": "Vị trí chỉ dùng cho chuyến này và tự dừng khi chuyến kết thúc.",
+    "agree": "Đồng ý chia sẻ",
+    "decline": "Không chia sẻ",
+    "saveErrorTitle": "Chưa lưu được lựa chọn",
+    "saveErrorMessage": "Đã lưu trên thiết bị, sẽ đồng bộ lại khi có mạng."
+  },
   "banner": {
     "permissionDenied": "Bạn chưa bật chia sẻ vị trí cho trình duyệt. Chủ xe không thể theo dõi chuyến đi.",
-    "ownerFollowing": "Chủ xe theo dõi được chuyến đi",
-    "updated": "cập nhật {{time}}"
+    "sharingTitle": "Đang chia sẻ vị trí",
+    "updated": "cập nhật {{time}}",
+    "stop": "Dừng chia sẻ",
+    "pausedTitle": "Bạn đã dừng chia sẻ vị trí",
+    "pausedHint": "Chủ xe không thấy được vị trí cho đến khi bạn bật lại.",
+    "declinedTitle": "Bạn đã chọn không chia sẻ vị trí",
+    "declinedHint": "Bạn có thể bật lại bất cứ lúc nào trong chuyến.",
+    "notSharedTitle": "Bạn chưa chia sẻ vị trí",
+    "notSharedHint": "Bật để chủ xe hỗ trợ khi cần trong chuyến.",
+    "resume": "Chia sẻ tiếp",
+    "enable": "Bật chia sẻ",
+    "updateErrorTitle": "Không cập nhật được",
+    "updateErrorMessage": "Vui lòng thử lại sau."
   },
   "publisher": {
     "sendFailed": "Không gửi được vị trí. Sẽ thử lại.",
     "geolocationUnsupported": "Trình duyệt của bạn không hỗ trợ định vị GPS.",
     "permissionDenied": "Bạn chưa cấp quyền vị trí cho trình duyệt. Chủ xe không thể theo dõi chuyến đi.",
     "positionFailed": "Không lấy được vị trí hiện tại. Sẽ thử lại."
+  },
+  "log": {
+    "title": "Nhật ký toạ độ",
+    "count": "{{count}} điểm đã nhận",
+    "empty": "Chưa có toạ độ nào được gửi về trong chuyến này.",
+    "showAll": "Xem tất cả ({{count}})",
+    "collapse": "Thu gọn",
+    "mock": "Giả lập",
+    "speed": "{{speed}} km/h",
+    "selectHint": "Bấm vào một dòng để tua bản đồ về đúng thời điểm đó.",
+    "viewing": "Đang xem lại lúc {{time}}",
+    "backToLive": "Về vị trí trực tiếp",
+    "columns": {
+      "time": "Thời gian",
+      "coordinates": "Toạ độ",
+      "speed": "Tốc độ"
+    }
+  },
+  "info": {
+    "aria": "Cách hệ thống đọc vị trí GPS",
+    "title": "Cách hệ thống đọc GPS",
+    "point": "Điện thoại gửi vị trí khoảng 8 giây/lần; mỗi điểm kèm sai số GPS thực tế (ngoài đường thường 5–20 m).",
+    "stationary": "Xe được tính là đứng yên khi tốc độ dưới 3 km/h và còn trong bán kính sai số quanh mốc đỗ; vị trí được ghim về mốc để đường không ngoằn ngoèo.",
+    "accuracy": "Điểm có sai số trên 50 m (trong hầm, nhà cao tầng) không được vẽ vào lộ trình nhưng vẫn giữ kết nối.",
+    "signal": "Trong lúc chia sẻ, app khách chạy dịch vụ nền kèm thông báo thường trực nên vẫn gửi vị trí khi khoá màn hình; tắt hẳn app hoặc mất sóng quá 2 phút sẽ hiện \"mất tín hiệu\"."
+  },
+  "fleet": {
+    "title": "Bản đồ đội xe đang cho thuê",
+    "subtitle": "{{count}} xe đang cho thuê",
+    "loading": "Đang tải đội xe...",
+    "empty": "Hiện không có xe nào đang cho thuê.",
+    "error": "Không tải được bản đồ đội xe.",
+    "retry": "Thử lại",
+    "refresh": "Làm mới",
+    "updatedAt": "Cập nhật {{time}}",
+    "openDetail": "Mở chi tiết",
+    "viewTracking": "Xem vị trí",
+    "licensePlateUnknown": "Chưa rõ biển số",
+    "vehicleFallback": "Xe #{{id}}",
+    "bookingCode": "Đơn {{code}}",
+    "filter": {
+      "all": "Tất cả",
+      "live": "Đang cập nhật",
+      "stale": "Mất tín hiệu",
+      "none": "Không tín hiệu"
+    },
+    "searchPlaceholder": "Tìm theo biển số / mã đơn…",
+    "rowsShown": "Hiển thị {{shown}}/{{total}} xe",
+    "noMatch": "Không có xe nào khớp bộ lọc.",
+    "expandMap": "Mở to bản đồ",
+    "collapseMap": "Thu nhỏ bản đồ",
+    "fetchAddress": "Lấy địa chỉ",
+    "fetchingAddress": "Đang tải địa chỉ…",
+    "speedKmh": "{{speed}} km/h",
+    "coordinates": "{{lat}}, {{lng}}",
+    "sharing": {
+      "sharing": "Đang chia sẻ",
+      "paused": "Khách đã dừng chia sẻ",
+      "declined": "Khách không chia sẻ",
+      "notShared": "Chưa chia sẻ",
+      "ended": "Đã kết thúc"
+    },
+    "state": {
+      "live": "Đang cập nhật",
+      "stale": "Mất tín hiệu",
+      "none": "Chưa có dữ liệu",
+      "ended": "Đã kết thúc"
+    }
   }
 }

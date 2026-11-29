@@ -33,8 +33,8 @@
   },
   "calendar": {
     "title": "Availability calendar",
-    "selectedDay": "Selected day",
-    "inRange": "In range",
-    "busy": "Booked/Blocked"
+    "selectedDay": "Selected",
+    "inRange": "Rental period",
+    "busy": "Unavailable"
   }
 }

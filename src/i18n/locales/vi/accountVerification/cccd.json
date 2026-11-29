@@ -1,7 +1,7 @@
 {
   "cccd": {
-    "toastErrorTitle": "Xác thực CCCD thất bại",
-    "toastErrorMessage": "Ảnh không hợp lệ hoặc không rõ, vui lòng thử lại.",
+    "toastErrorTitle": "Chưa thể xác thực CCCD",
+    "toastErrorMessage": "Ảnh CCCD chưa đạt yêu cầu. Vui lòng chụp lại mặt trước rõ nét, đủ sáng, không bị lóa hoặc mất góc rồi thử lại.",
     "verifyFailedMessage": "Xác thực CCCD thất bại. Vui lòng thử lại.",
     "eyebrow": "Kiểm tra danh tính",
     "verifiedTitle": "CCCD đã được xác thực",
@@ -44,6 +44,7 @@
     "guideItem4": "Không dùng ảnh bị mờ, rung hoặc đã chỉnh sửa quá nhiều.",
     "privacyNote": "Dữ liệu giấy tờ được dùng cho xác minh tài khoản và kiểm soát rủi ro giao dịch.",
     "retry": "Thử lại",
-    "submit": "Xác thực CCCD"
+    "submit": "Xác thực CCCD",
+    "submitErrorMessage": "Không thể gửi ảnh CCCD để xác thực lúc này. Vui lòng kiểm tra kết nối và thử lại sau."
   }
 }

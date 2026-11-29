@@ -37,6 +37,9 @@
   "mapFullscreen": "Fullscreen",
   "selectPlaceholder": "Select",
   "selectListAriaLabel": "Options",
+  "dropdownSearch": "Search...",
+  "dropdownNoResults": "No results",
+  "dropdownMoreResults": "{{count}} more results, type to narrow",
   "pages": {
     "notFound": {
       "title": "Page not found",

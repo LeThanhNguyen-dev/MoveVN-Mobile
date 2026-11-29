@@ -20,6 +20,8 @@
     "chooseFromWallet": "Chọn từ ví voucher",
     "viewPromotions": "Xem ưu đãi áp dụng cho xe này",
     "walletEmpty": "Ví trống.",
+    "pickerBlockVehicle": "Không áp dụng cho loại xe này",
+    "pickerBlockUpcoming": "Chưa đến ngày sử dụng",
     "huntVouchers": "Đi săn mã!",
     "paymentSchedule": "Lịch thanh toán",
     "depositLine": "Đặt cọc ({{percent}}%)",

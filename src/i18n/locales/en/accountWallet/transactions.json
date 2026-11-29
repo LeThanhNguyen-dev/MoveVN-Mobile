@@ -3,7 +3,15 @@
     "title": "Wallet transaction history",
     "count": "{{count}} transactions",
     "empty": "No transactions yet.",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "income": "In",
+    "expense": "Out",
+    "balanceAfter": "Balance after: {{amount}}",
+    "filter": {
+      "all": "All",
+      "credit": "In",
+      "debit": "Out"
+    }
   },
   "withdrawals": {
     "title": "Withdrawal request history",

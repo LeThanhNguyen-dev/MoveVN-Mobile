@@ -22,6 +22,10 @@
     "allRead": "Bạn đã đọc hết thông báo",
     "closeAria": "Đóng thông báo",
     "filterGroup": "Lọc thông báo",
+    "categoryLabel": "Loại thông báo",
+    "categoryAll": "Tất cả loại thông báo",
+    "emptyCategory": "Không có thông báo phù hợp",
+    "emptyCategoryHint": "Thử chọn loại khác hoặc xem tất cả thông báo.",
     "filter": {
       "all": "Tất cả",
       "unread": "Chưa đọc"
@@ -35,11 +39,23 @@
     "unreadSuffix": ", chưa đọc",
     "viewAll": "Xem tất cả thông báo",
     "viewBooking": "Xem đơn",
-    "openTrip": "Mở chuyến",
     "collapse": "Thu gọn",
     "paginationGroup": "Phân trang thông báo",
     "page": "Trang {{page}} / {{total}}",
     "prevPage": "Trang thông báo trước",
-    "nextPage": "Trang thông báo sau"
+    "nextPage": "Trang thông báo sau",
+    "refresh": "Làm mới",
+    "backToWorkspace": "Về khu vực của tôi",
+    "backToList": "Về danh sách thông báo",
+    "listLabel": "Danh sách thông báo",
+    "detailLabel": "Nội dung thông báo",
+    "totalResults": "{{total}} thông báo",
+    "selectTitle": "Chọn thông báo để đọc",
+    "selectHint": "Xem nội dung đầy đủ và mở chuyến thuê hoặc yêu cầu liên quan tại đây.",
+    "openRelated": "Mở nội dung liên quan",
+    "read": "Đã đọc",
+    "markRead": "Đánh dấu đã đọc",
+    "markReadError": "Chưa thể đánh dấu đã đọc. Bạn vẫn có thể đọc nội dung và thử lại.",
+    "newUpdates": "Có thông báo mới. Bấm để cập nhật danh sách."
   }
 }

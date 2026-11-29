@@ -20,6 +20,8 @@
     "chooseFromWallet": "Choose from voucher wallet",
     "viewPromotions": "See offers for this vehicle",
     "walletEmpty": "Your wallet is empty.",
+    "pickerBlockVehicle": "Not valid for this vehicle type",
+    "pickerBlockUpcoming": "Not usable yet",
     "huntVouchers": "Hunt for codes!",
     "paymentSchedule": "Payment schedule",
     "depositLine": "Deposit ({{percent}}%)",

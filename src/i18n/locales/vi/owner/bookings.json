@@ -22,7 +22,8 @@
       "colStatus": "Trạng thái",
       "colActions": "Thao tác",
       "customerFallback": "Khách hàng #{{id}}",
-      "viewDetail": "Chi tiết"
+      "viewDetail": "Chi tiết",
+      "updatedAt": "Mới cập nhật · {{time}}"
     }
   }
 }
