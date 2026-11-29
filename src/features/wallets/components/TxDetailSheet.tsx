@@ -6,6 +6,7 @@ import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 import type { WalletTransactionDto } from "@/features/wallets/types";
 import { formatDateTime, formatMoney, txTypeLabel } from "@/features/wallets/utils/format";
+import { formatWalletNote } from "@/features/wallets/walletNoteDisplay";
 import { isIncoming } from "@/features/wallets/components/TxRow";
 
 function Row({ label, value, accent }: { label: string; value: string; accent?: string }) {
@@ -35,6 +36,7 @@ export default function TxDetailSheet({
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { t } = useTranslation();
   const incoming = tx ? isIncoming(tx.type, tx.amount) : true;
+  const note = formatWalletNote(tx?.note);
 
   return (
     <Modal visible={tx !== null} transparent animationType="fade" onRequestClose={onClose}>
@@ -57,7 +59,7 @@ export default function TxDetailSheet({
                 <Row label={t("mobile:wallet.detail.reference")} value={`#${tx.referenceId}`} />
               )}
               {tx.status ? <Row label={t("mobile:wallet.detail.status")} value={tx.status} /> : null}
-              {tx.note ? <Row label={t("mobile:wallet.detail.note")} value={tx.note} /> : null}
+              {note ? <Row label={t("mobile:wallet.detail.note")} value={note} /> : null}
               <Pressable onPress={onClose} style={styles.closeButton}>
                 <AppText style={styles.closeText}>{t("common:closeAction")}</AppText>
               </Pressable>

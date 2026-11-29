@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { Car, Clock3, KeyRound, PackageCheck, UserRound, Wallet } from "lucide-react-native";
+import { Car, CircleCheck, Clock3, KeyRound, PackageCheck, UserRound, Wallet } from "lucide-react-native";
 import {
   detailFont as font,
   useDetailTheme,
   type DetailPalette,
 } from "@/features/vehicles/components/detail/detailTheme";
-import type { BookingResponse } from "@/features/booking/types";
+import type { BookingResponse, InspectionReportResponse } from "@/features/booking/types";
+import { actualHandoverTimes, formatVietnamDateTime } from "@/features/booking/bookingDisplay";
 import { bookingStatusLabel, formatDate, formatMoney } from "@/features/booking/utils/format";
 import { DetailPill, DetailStat, DetailSummaryCard } from "./BookingDetailUI";
 
@@ -23,11 +24,13 @@ function statusTone(status: string): PillTone {
 /** Card tóm tắt chuyến đi / đơn thuê: ảnh xe vuông nhỏ, thông tin hai bên và mốc nhận - trả xe. */
 export default function BookingSummaryCard({
   booking,
+  reports = [],
   imageUri,
   onOpenVehicle,
   onOpenUserProfile,
 }: {
   booking: BookingResponse;
+  reports?: InspectionReportResponse[];
   imageUri: string | null;
   onOpenVehicle?: () => void;
   onOpenUserProfile?: (userId: number) => void;
@@ -35,6 +38,7 @@ export default function BookingSummaryCard({
   const { p } = useDetailTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(p), [p]);
+  const actualTimes = actualHandoverTimes(booking, reports);
   const vehicleName = booking.vehicleName || t("booking:list.vehicleFallback", { id: booking.vehicleId });
   const ownerName = booking.ownerName || `#${booking.ownerId}`;
   const customerName = booking.customerName || `#${booking.customerId}`;
@@ -100,6 +104,29 @@ export default function BookingSummaryCard({
         <DetailStat icon={Clock3} label={t("mobile:trip.summary.durationLabel")} value={t("mobile:trip.summary.durationValue", { days: booking.totalDays })} tone="brand" />
         <DetailStat icon={Wallet} label={t("mobile:trip.summary.depositLabel")} value={formatMoney(booking.depositAmount)} />
       </View>
+
+      {(actualTimes.pickup || actualTimes.returned) ? (
+        <View style={styles.actualTimes}>
+          {actualTimes.pickup ? (
+            <View style={styles.actualTimeRow}>
+              <CircleCheck color={p.mint} size={16} strokeWidth={2.2} />
+              <View style={styles.actualTimeBody}>
+                <Text style={styles.actualTimeLabel}>{t("booking:detail.actualPickupTime")}</Text>
+                <Text style={styles.actualTimeValue}>{formatVietnamDateTime(actualTimes.pickup)}</Text>
+              </View>
+            </View>
+          ) : null}
+          {actualTimes.returned ? (
+            <View style={styles.actualTimeRow}>
+              <CircleCheck color={p.mint} size={16} strokeWidth={2.2} />
+              <View style={styles.actualTimeBody}>
+                <Text style={styles.actualTimeLabel}>{t("booking:detail.actualReturnTime")}</Text>
+                <Text style={styles.actualTimeValue}>{formatVietnamDateTime(actualTimes.returned)}</Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.priceRow}>
         <View style={styles.priceMeta}>
@@ -181,5 +208,23 @@ const createStyles = (p: DetailPalette) =>
       borderWidth: 1,
       borderColor: p.line,
       backgroundColor: p.surfaceSoft,
+    },
+    actualTimes: {
+      gap: 8,
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderColor: p.line,
+    },
+    actualTimeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    actualTimeBody: { flex: 1, minWidth: 0 },
+    actualTimeLabel: { color: p.muted, fontFamily: font.bold, fontSize: 10.5 },
+    actualTimeValue: {
+      color: p.ink,
+      fontFamily: font.semibold,
+      fontSize: 12,
+      lineHeight: 17,
+      marginTop: 1,
+      fontVariant: ["tabular-nums"],
     },
   });

@@ -23,6 +23,7 @@ export interface WalletTransactionListRequest {
   page?: number;
   pageSize?: number;
   type?: string;
+  direction?: "credit" | "debit";
 }
 
 export interface WalletTransactionListResponse {

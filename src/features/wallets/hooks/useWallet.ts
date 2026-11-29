@@ -17,6 +17,7 @@ import type {
   OwnerBankDetailsDto,
   WalletDto,
   WalletTransactionDto,
+  WalletTransactionListRequest,
   WithdrawalRequestDto,
 } from "@/features/wallets/types";
 import { VIETNAM_BANKS } from "@/features/wallets/data/banks";
@@ -52,6 +53,7 @@ export function useWallet() {
   const [txPage, setTxPage] = useState(1);
   const [txTotal, setTxTotal] = useState(0);
   const [txType, setTxType] = useState<string | null>(null);
+  const [txDirection, setTxDirection] = useState<WalletTransactionListRequest["direction"]>(undefined);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequestDto[]>([]);
   const [wdPage, setWdPage] = useState(1);
   const [wdTotal, setWdTotal] = useState(0);
@@ -77,11 +79,21 @@ export function useWallet() {
   }, [pendingOrderCode]);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const txRequest = useCallback(
+    async (page: number) => getMyTransactions({
+      page,
+      pageSize: TX_PAGE_SIZE,
+      type: txType ?? undefined,
+      direction: txDirection,
+    }),
+    [txType, txDirection],
+  );
+
   const reload = useCallback(async () => {
     try {
       const [w, tx, wd, bankInfo] = await Promise.all([
         getMyWallet(),
-        getMyTransactions({ page: 1, pageSize: TX_PAGE_SIZE, type: txType ?? undefined }),
+        txRequest(1),
         getMyWithdrawals({ page: 1, pageSize: WD_PAGE_SIZE }),
         getBankAccountDetails().catch(() => null),
       ]);
@@ -101,7 +113,7 @@ export function useWallet() {
     } finally {
       setLoading(false);
     }
-  }, [txType]);
+  }, [txRequest]);
 
   // Đổi bộ lọc loại giao dịch (lọc server-side qua ?type=): reset về trang 1.
   const setTxTypeFilter = useCallback(
@@ -110,7 +122,7 @@ export function useWallet() {
       setTxType(type);
       setLoadingMore(true);
       try {
-        const tx = await getMyTransactions({ page: 1, pageSize: TX_PAGE_SIZE, type: type ?? undefined });
+        const tx = await getMyTransactions({ page: 1, pageSize: TX_PAGE_SIZE, type: type ?? undefined, direction: txDirection });
         setTransactions(tx.items);
         setTxPage(tx.page);
         setTxTotal(tx.totalCount);
@@ -123,7 +135,29 @@ export function useWallet() {
         setLoadingMore(false);
       }
     },
-    [txType]
+    [txType, txDirection]
+  );
+
+  const setTxDirectionFilter = useCallback(
+    async (direction: WalletTransactionListRequest["direction"]) => {
+      if (direction === txDirection) return;
+      setTxDirection(direction);
+      setLoadingMore(true);
+      try {
+        const tx = await getMyTransactions({ page: 1, pageSize: TX_PAGE_SIZE, type: txType ?? undefined, direction });
+        setTransactions(tx.items);
+        setTxPage(tx.page);
+        setTxTotal(tx.totalCount);
+      } catch (err) {
+        showAppAlert(
+          i18n.t("accountWallet:toasts.errorTitle"),
+          getApiErrorMessage(err, i18n.t("mobile:wallet.errors.loadHistory")),
+        );
+      } finally {
+        setLoadingMore(false);
+      }
+    },
+    [txType, txDirection]
   );
 
   // Yêu cầu rút tiền đang giữ tiền (nếu có) — dùng để chặn tạo mới sớm phía client.
@@ -448,7 +482,12 @@ export function useWallet() {
     if (loadingMore || transactions.length >= txTotal) return;
     setLoadingMore(true);
     try {
-      const res = await getMyTransactions({ page: txPage + 1, pageSize: TX_PAGE_SIZE, type: txType ?? undefined });
+      const res = await getMyTransactions({
+        page: txPage + 1,
+        pageSize: TX_PAGE_SIZE,
+        type: txType ?? undefined,
+        direction: txDirection,
+      });
       setTransactions((prev) => [...prev, ...res.items.filter((t) => !prev.some((p) => p.id === t.id))]);
       setTxPage(res.page);
       setTxTotal(res.totalCount);
@@ -481,6 +520,8 @@ export function useWallet() {
     txTotal,
     txType,
     setTxTypeFilter,
+    txDirection,
+    setTxDirectionFilter,
     withdrawals,
     wdPage,
     wdTotal,

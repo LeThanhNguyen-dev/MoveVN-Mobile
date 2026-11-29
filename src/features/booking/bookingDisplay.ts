@@ -47,6 +47,40 @@ export function formatMoney(value: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(value)} đ`;
 }
 
+export function actualHandoverTimes(
+  booking: Pick<BookingResponse, "returnedAt">,
+  reports: InspectionReportResponse[],
+) {
+  const checkIn = reports.find((report) => report.type === "CheckIn");
+  const checkOut = reports.find((report) => report.type === "CheckOut");
+  return {
+    pickup: checkIn?.createdAt ?? null,
+    returned: checkOut?.actualReturnAt ?? checkOut?.createdAt ?? booking.returnedAt ?? null,
+  };
+}
+
+export function ownerEscrowSettlement(
+  booking: Pick<BookingResponse, "escrowAmount" | "platformFee" | "escrowStatus">,
+) {
+  const held = Math.max(booking.escrowAmount, 0);
+  const feeFromEscrow = Math.max(0, Math.min(booking.platformFee, held));
+  return {
+    held,
+    feeFromEscrow,
+    netReceive: Math.max(held - feeFromEscrow, 0),
+    status: booking.escrowStatus,
+  };
+}
+
+export function escrowStatusPresentation(status: string): {
+  labelKey: "booking:detail.escrowHeld" | "booking:detail.escrowReleased" | "booking:detail.escrowRefunded";
+  tone: "brand" | "mint" | "danger";
+} {
+  if (status === "Released") return { labelKey: "booking:detail.escrowReleased", tone: "mint" };
+  if (status === "Refunded") return { labelKey: "booking:detail.escrowRefunded", tone: "danger" };
+  return { labelKey: "booking:detail.escrowHeld", tone: "brand" };
+}
+
 export function inspectionLabel(type: InspectionType): string {
   return i18n.t(type === "CheckIn" ? "mobile:trip.display.checkIn" : "mobile:trip.display.checkOut");
 }
