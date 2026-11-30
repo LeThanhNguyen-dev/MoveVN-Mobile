@@ -1,4 +1,5 @@
 import { apiClient } from "@/services/apiClient";
+import { endpoints } from "@/services/endpoints";
 import { getAuthUser, getSessionGeneration } from "@/features/auth/hooks/useAuth";
 import type { ApiResponse } from "@/features/auth/types";
 import i18n from "@/i18n";
@@ -12,7 +13,7 @@ export async function getFleetCalendar(filters: CalendarFilters, signal?: AbortS
     || !Number.isSafeInteger(filters.page) || filters.page < 1 || filters.page > 100000
     || !Number.isSafeInteger(filters.pageSize) || filters.pageSize < 1 || filters.pageSize > 50)
     throw new Error(i18n.t("owner:calendar.errors.invalidDates"));
-  const response = await apiClient.get<ApiResponse<FleetCalendar>>("/api/owner/calendar", { params: { ...filters, keyword: filters.keyword.trim() }, signal });
+  const response = await apiClient.get<ApiResponse<FleetCalendar>>(endpoints.owner.calendar, { params: { ...filters, keyword: filters.keyword.trim() }, signal });
   if (generation !== getSessionGeneration() || owner.userId !== getAuthUser()?.userId) throw new Error(i18n.t("mobile:memberParity.calendar.notOwner"));
   const data = response.data.data;
   if (!response.data.status || !data) throw new Error(response.data.message || i18n.t("owner:calendar.errors.load"));

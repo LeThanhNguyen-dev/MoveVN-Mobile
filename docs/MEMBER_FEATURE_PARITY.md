@@ -28,6 +28,16 @@ Các thông báo ticket, vi phạm, tranh chấp và lịch rảnh tiếp tục 
 
 Việc chạm thông báo hệ thống dùng cùng bộ phân giải chat/đánh giá. Khả năng nhận push khi app đóng còn phụ thuộc cấu hình Backend và Firebase/APNs; xem [Thông báo đẩy](PUSH_NOTIFICATIONS.md). Bổ sung điều hướng không tự bật gửi push cho mọi loại thông báo ở Backend.
 
+## Cấu trúc code
+
+- `ownerCalendar/calendarModel.ts`: kiểu dữ liệu và quy tắc ngày/khung thời gian, không gọi API.
+- `ownerCalendar/service.ts`: gọi API qua `apiClient` và `endpoints.owner.calendar`, kiểm tra phản hồi và phiên đăng nhập.
+- `ownerCalendar/useFleetCalendar.ts`: quản lý bộ lọc, tải lại, loading/error, hủy yêu cầu cũ và điều chỉnh trang khi tổng xe thay đổi.
+- `ownerCalendar/OwnerCalendarScreen.tsx`: hiển thị lịch và xử lý thao tác giao diện.
+- `notifications/memberDestination.ts`: đọc metadata thành đích điều hướng; không truy cập store, API hoặc giao diện.
+- `notifications/memberNavigation.ts`: xác minh phòng chat, phiên đăng nhập, vai trò và thực hiện điều hướng.
+- `review/reviewService.ts`, `reviewNavigation.ts`, `components/`: lần lượt phụ trách API, trạng thái mở màn hình và giao diện đánh giá/phản hồi.
+
 ## Kiểm tra
 
 Các kiểm thử mới nằm trong `ownerCalendar.test.ts`, `reviewReply.test.ts`, `memberDestination.test.ts`, `memberParityScreens.test.ts` và bổ sung cho `pushNotifications.test.ts`. Bao gồm quyền người nhận, xung đột phiên bản, chạm lưu lặp, đổi phiên đăng nhập, khoảng ngày, ranh giới UTC+7, phân trang, bộ lọc, lỗi API, giao diện Việt/Anh và chế độ tối.

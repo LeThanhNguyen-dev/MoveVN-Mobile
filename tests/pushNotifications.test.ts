@@ -32,7 +32,7 @@ vi.mock("@/features/notifications/pushRegistration", () => ({
     addNotificationReceivedListener: () => ({ remove: vi.fn() }),
   }),
 }));
-vi.mock("@/features/notifications/memberDestination", async original => ({ ...await original<typeof import("@/features/notifications/memberDestination")>(), launchMemberDestination: mocks.launch }));
+vi.mock("@/features/notifications/memberNavigation", () => ({ launchMemberDestination: mocks.launch }));
 import { usePushNotifications } from "@/features/notifications/usePushNotifications";
 import { usePushNavigation } from "@/features/notifications/pushNavigation";
 import { receiveNotification } from "@/features/notifications/notificationDelivery";

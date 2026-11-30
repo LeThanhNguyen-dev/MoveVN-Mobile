@@ -3,7 +3,8 @@ const mocks = vi.hoisted(() => ({ user: { userId: 10, roles: ["Owner", "Customer
 vi.mock("@/features/auth/hooks/useAuth", () => ({ getAuthUser: () => mocks.user, getSessionGeneration: () => mocks.generation,
   getToken: () => mocks.token ? "test" : null, useAuthStore: { getState: () => ({ activeRole: mocks.role }) } }));
 vi.mock("@/features/chat/chatService", () => ({ getChatRoom: mocks.room, getOrCreateChatRoomByBooking: mocks.create }));
-import { launchMemberDestination, memberDestination } from "@/features/notifications/memberDestination";
+import { memberDestination } from "@/features/notifications/memberDestination";
+import { launchMemberDestination } from "@/features/notifications/memberNavigation";
 import { usePushNavigation } from "@/features/notifications/pushNavigation";
 import { closeReviewPanel, openReviewPanel, useReviewNavigation } from "@/features/review/reviewNavigation";
 const roomId = "674000000000000000000001";

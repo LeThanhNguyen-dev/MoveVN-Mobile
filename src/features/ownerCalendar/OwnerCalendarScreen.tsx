@@ -6,10 +6,9 @@ import { useTranslation } from "react-i18next";
 import AppText from "@/components/AppText";
 import { useTheme } from "@/theme/useTheme";
 import type { AuthUser } from "@/features/auth/types";
-import { getApiErrorMessage } from "@/services/apiClient";
-import { getFleetCalendar } from "./service";
+import { useFleetCalendar } from "./useFleetCalendar";
 import { calendarDays, calendarStates, dateShift, eventColors, eventKinds, eventsOnDay, instant, periodFor, shortDate, validDates, vietnamToday,
-  type CalendarFilters, type CalendarVehicle, type FleetCalendar } from "./calendarModel";
+  type CalendarVehicle } from "./calendarModel";
 
 type Props = { user: AuthUser; onBack: () => void; onOpenBooking: (id: number) => void; onOpenVehicle: (id: number) => void };
 const DAY_WIDTH = 46, VEHICLE_WIDTH = 124, ROW_HEIGHT = 84;
@@ -17,26 +16,17 @@ const DAY_WIDTH = 46, VEHICLE_WIDTH = 124, ROW_HEIGHT = 84;
 export default function OwnerCalendarScreen({ user, onBack, onOpenBooking, onOpenVehicle }: Props) {
   const { theme } = useTheme(); const { t, i18n } = useTranslation();
   const [mode, setMode] = useState<"week" | "month">("week");
-  const [filters, setFilters] = useState<CalendarFilters>(() => ({ ...periodFor("week", vietnamToday()), keyword: "", vehicleType: "", state: "", page: 1, pageSize: 10 }));
+  const { filters, setFilters, data, loading, error, refresh } = useFleetCalendar(user.userId);
   const [draft, setDraft] = useState(filters); const [showFilters, setShowFilters] = useState(false); const [formError, setFormError] = useState("");
-  const [data, setData] = useState<FleetCalendar | null>(null); const [loading, setLoading] = useState(true); const [error, setError] = useState("");
-  const [reload, setReload] = useState(0); const [selection, setSelection] = useState<{ vehicle: CalendarVehicle; day: string } | null>(null);
+  const [selection, setSelection] = useState<{ vehicle: CalendarVehicle; day: string } | null>(null);
   const days = useMemo(() => calendarDays(filters.fromDate, filters.toDate), [filters.fromDate, filters.toDate]);
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => { onBack(); return true; });
     return () => listener.remove();
   }, [onBack]);
   useEffect(() => {
-    const controller = new AbortController(); setLoading(true); setError(""); setData(null); setSelection(null);
-    void getFleetCalendar(filters, controller.signal).then(result => {
-      if (controller.signal.aborted) return;
-      const last = Math.max(1, Math.ceil(result.vehicles.totalCount / filters.pageSize));
-      if (filters.page > last) { setFilters(value => ({ ...value, page: last })); return; }
-      setData(result);
-    }).catch(cause => { if (!controller.signal.aborted) setError(getApiErrorMessage(cause, t("owner:calendar.errors.load"))); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [filters, reload, user.userId]);
+    setSelection(null);
+  }, [filters, loading]);
   const panel = { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 14, gap: 12 } as const;
   const body = { color: theme.text, fontSize: 13, lineHeight: 20 } as const;
   const hint = { color: theme.muted, fontSize: 12, lineHeight: 19 } as const;
@@ -64,9 +54,9 @@ export default function OwnerCalendarScreen({ user, onBack, onOpenBooking, onOpe
     <View style={{ paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, borderBottomColor: theme.border }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t("owner:calendar.backToOverview")} onPress={onBack} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}><ArrowLeft color={theme.text} size={22} /></Pressable>
       <View style={{ flex: 1 }}><AppText display style={{ color: theme.text, fontWeight: "700", fontSize: 19 }}>{t("owner:calendar.header.title")}</AppText><AppText style={hint}>UTC+7 · {shortDate(filters.fromDate)} – {shortDate(filters.toDate)}</AppText></View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t("owner:calendar.actions.refresh")} onPress={() => setReload(value => value + 1)} style={{ padding: 12 }}><RefreshCw color={theme.brand} size={20} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t("owner:calendar.actions.refresh")} onPress={refresh} style={{ padding: 12 }}><RefreshCw color={theme.brand} size={20} /></Pressable>
     </View>
-    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 32, gap: 14 }} refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={() => setReload(value => value + 1)} tintColor={theme.brand} />}>
+    <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 32, gap: 14 }} refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refresh} tintColor={theme.brand} />}>
       <AppText style={hint}>{t("owner:calendar.header.description")}</AppText>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {(["week", "month"] as const).map(value => <View key={value}>{button(t(`owner:calendar.period.${value}`), () => { setMode(value); setFilters(old => ({ ...old, ...periodFor(value, filters.fromDate), page: 1 })); }, mode === value)}</View>)}
@@ -79,7 +69,7 @@ export default function OwnerCalendarScreen({ user, onBack, onOpenBooking, onOpe
         <Pressable accessibilityRole="button" accessibilityLabel={t("owner:calendar.period.next")} onPress={() => changePeriod(1)} style={{ padding: 12 }}><ChevronRight color={theme.brand} /></Pressable>
       </View>
       {loading && <View accessibilityRole="progressbar" style={panel}><ActivityIndicator color={theme.brand} /><AppText style={hint}>{t("owner:calendar.errors.loading")}</AppText></View>}
-      {error ? <View style={panel}><AppText accessibilityRole="alert" style={{ ...body, color: theme.danger }}>{error}</AppText>{button(t("owner:calendar.actions.retry"), () => setReload(value => value + 1))}</View> : null}
+      {error ? <View style={panel}><AppText accessibilityRole="alert" style={{ ...body, color: theme.danger }}>{error}</AppText>{button(t("owner:calendar.actions.retry"), refresh)}</View> : null}
       {summary && <View style={panel}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{(["available", "rented", "blocked", "overdue", "pickups", "returns"] as const).map(key => <View key={key} style={{ width: "45%", gap: 5 }}><AppText style={hint}>{t(`owner:calendar.summary.${key}`)}</AppText><AppText display style={{ color: key === "overdue" && summary.overdue > 0 ? theme.danger : theme.text, fontSize: 22, fontWeight: "700" }}>{summary[key === "pickups" ? "pickupsNext24Hours" : key === "returns" ? "returnsNext24Hours" : key]}</AppText></View>)}</View>
         <AppText style={hint}>{t("owner:calendar.summary.vehicles", { count: summary.vehicles, time: time(data!.generatedAt) })}</AppText>

@@ -82,6 +82,7 @@ export const endpoints = {
   },
   owner: {
     dashboardStats: "/api/owner/dashboard/stats",
+    calendar: "/api/owner/calendar",
   },
   favoriteVehicles: {
     list: "/api/customer/favorite-vehicles",

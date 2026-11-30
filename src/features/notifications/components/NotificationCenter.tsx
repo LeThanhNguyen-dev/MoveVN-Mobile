@@ -21,7 +21,8 @@ import { violationFromNotification } from "@/features/violations/violationModel"
 import { openDisputes } from "@/features/disputes/disputeNavigation";
 import { disputeFromNotification } from "@/features/disputes/disputeModel";
 import { availabilityTarget, openAvailabilityAlerts, type AlertVehicleTarget } from "@/features/availabilityAlerts/alertNavigation";
-import { memberDestination, launchMemberDestination, type MemberDestination } from "../memberDestination";
+import { memberDestination, type MemberDestination } from "../memberDestination";
+import { launchMemberDestination } from "../memberNavigation";
 import { showToast } from "../toastStore";
 
 export default function NotificationCenter({ userId }: { userId: number }) {
