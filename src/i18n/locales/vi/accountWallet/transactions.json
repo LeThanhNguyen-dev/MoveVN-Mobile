@@ -3,7 +3,15 @@
     "title": "Lịch sử giao dịch ví",
     "count": "{{count}} giao dịch",
     "empty": "Chưa có giao dịch nào.",
-    "loadMore": "Xem thêm"
+    "loadMore": "Xem thêm",
+    "income": "Thu",
+    "expense": "Chi",
+    "balanceAfter": "Số dư sau: {{amount}}",
+    "filter": {
+      "all": "Tất cả",
+      "credit": "Thu",
+      "debit": "Chi"
+    }
   },
   "withdrawals": {
     "title": "Lịch sử yêu cầu rút tiền",

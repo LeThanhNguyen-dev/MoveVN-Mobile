@@ -2,7 +2,7 @@ import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
 import InspectionSummaryLink from "../components/InspectionSummaryLink";
 import { goBackOrFallback } from "@/navigation/goBackOrFallback";
-import { checkoutStartDate } from "../bookingDisplay";
+import { checkoutStartDate, escrowStatusPresentation, ownerEscrowSettlement, parseServerDate } from "../bookingDisplay";
 import { getPendingTopUp, type BookingTopUpPendingResponse } from "@/features/payments/services/paymentService";
 import InspectionFormScreen from "./InspectionFormScreen";
 import { useBookingNotificationRefresh } from "../useBookingNotificationRefresh";
@@ -60,7 +60,6 @@ import { OutstandingSurcharge } from "../components/CheckoutSummary";
 import { DetailButton, DetailCard, DetailHeader, DetailNotice, DetailPill, DetailRow, DetailSectionHeader } from "../components/detail/BookingDetailUI";
 import BookingSummaryCard from "../components/detail/BookingSummaryCard";
 import BookingFlowGuide from "../components/BookingFlowGuide";
-import { parseServerDate } from "../bookingDisplay";
 import { getPendingAutoCancelHours } from "@/features/systemConfig/configService";
 import { getPublicVehicleImages } from "@/features/vehicles/services/publicVehicleService";
 
@@ -223,7 +222,9 @@ export default function OwnerBookingDetailScreen({
     ? rentalProgress(booking.startDate, booking.endDate)
     : null;
   const progressPercent = progress ? Math.min(100, Math.max(0, Math.round((progress.elapsedDays / progress.totalDays) * 100))) : 0;
-  const remainingAmount = Math.max(0, booking.totalAmount - booking.escrowAmount);
+  const remainingAmount = booking.remainingAmount ?? Math.max(0, booking.totalAmount - booking.depositAmount);
+  const ownerSettlement = ownerEscrowSettlement(booking);
+  const ownerEscrowStatus = escrowStatusPresentation(ownerSettlement.status);
   const activeHandoverReport = handover === "CheckIn" ? checkInReport : checkOutReport;
 
   const checkInActions = <>
@@ -315,6 +316,7 @@ export default function OwnerBookingDetailScreen({
 
         <BookingSummaryCard
           booking={booking}
+          reports={reports}
           imageUri={vehiclePhoto}
           onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
           onOpenUserProfile={(id) => (onOpenUserProfile ? onOpenUserProfile(id) : navigation.navigate("BookingUserProfile", { userId: id }))}
@@ -495,6 +497,30 @@ export default function OwnerBookingDetailScreen({
           {booking.paymentDueAt && status === "Approved" ? <Text style={styles.hint}>{t("mobile:ownerBooking.cost.paymentDueAt", { time: formatDateTime(booking.paymentDueAt) })}</Text> : null}
           <BookingPricingDetails booking={booking} />
         </DetailCard>
+
+        {ownerSettlement.held > 0 ? (
+          <DetailCard style={[styles.settlementCard, { borderColor: p.mintBorder, backgroundColor: p.mintSoft }]}>
+            <DetailSectionHeader
+              icon={Wallet}
+              tone="mint"
+              title={t("booking:detail.ownerSettlementTitle")}
+              right={<DetailPill label={t(ownerEscrowStatus.labelKey)} tone={ownerEscrowStatus.tone} />}
+            />
+            <View style={styles.rows}>
+              <DetailRow label={t("booking:detail.ownerEscrowHeld")} value={formatMoney(ownerSettlement.held)} />
+              {ownerSettlement.feeFromEscrow > 0 ? (
+                <DetailRow label={t("booking:detail.ownerPlatformFeeDeducted")} value={`-${formatMoney(ownerSettlement.feeFromEscrow)}`} tone="danger" />
+              ) : null}
+              <DetailRow label={t("booking:detail.ownerNetReceive")} value={formatMoney(ownerSettlement.netReceive)} tone="success" strong />
+            </View>
+            <Text style={styles.settlementNote}>{t("booking:detail.ownerSettlementNote")}</Text>
+            {remainingAmount > 0 ? (
+              <Text style={styles.settlementNote}>
+                {t("booking:detail.ownerDirectRemainingHint", { amount: formatMoney(remainingAmount) })}
+              </Text>
+            ) : null}
+          </DetailCard>
+        ) : null}
 
         <OutstandingSurcharge booking={booking} report={checkOutReport} role="Owner" onUpdated={load} />
 
@@ -782,6 +808,8 @@ const createStyles = (theme: Theme) =>
     reviewComment: { color: theme.text, fontFamily: font.regular, fontSize: 11.5, lineHeight: 17, marginLeft: 42 },
     // Cost
     rows: { gap: 9 },
+    settlementCard: { gap: 12 },
+    settlementNote: { color: theme.muted, fontFamily: font.regular, fontSize: 10.5, lineHeight: 16 },
     totalRow: {
       flexDirection: "row",
       alignItems: "center",

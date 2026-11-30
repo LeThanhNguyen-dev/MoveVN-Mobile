@@ -28,6 +28,8 @@ export interface BookingResponse {
   platformFeeValue?: number;
   depositAmount: number;
   totalAmount: number;
+  paidAmount?: number;
+  remainingAmount?: number;
   outstandingSurchargeAmount?: number;
   escrowAmount: number;
   escrowStatus: string;

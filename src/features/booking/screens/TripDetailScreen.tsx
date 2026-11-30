@@ -548,7 +548,7 @@ export default function TripDetailScreen({
   const progress = status === "InProgress" || status === "Returning"
     ? rentalProgress(booking.startDate, booking.endDate)
     : null;
-  const remainingAmount = Math.max(0, booking.totalAmount - booking.escrowAmount);
+  const remainingAmount = booking.remainingAmount ?? Math.max(0, booking.totalAmount - booking.depositAmount);
   const progressPercent = progress ? Math.min(100, Math.max(0, Math.round((progress.elapsedDays / progress.totalDays) * 100))) : 0;
   const activeHandoverReport = handover === "CheckIn" ? checkInReport : checkOutReport;
 
@@ -718,6 +718,7 @@ export default function TripDetailScreen({
           <View ref={summaryCardRef} collapsable={false}>
             <BookingSummaryCard
               booking={booking}
+              reports={reports}
               imageUri={vehiclePhoto}
               onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
               onOpenUserProfile={(userId) => navigation.navigate("BookingUserProfile", { userId })}
