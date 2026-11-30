@@ -8,6 +8,7 @@ import AccountTabScreen from "@/features/app/screens/AccountTabScreen";
 import WalletScreen from "@/features/wallets/screens/WalletScreen";
 import OwnerOverviewScreen from "@/features/app/screens/OwnerOverviewScreen";
 import OwnerAnalyticsScreen from "@/features/ownerAnalytics/OwnerAnalyticsScreen";
+import OwnerCalendarScreen from "@/features/ownerCalendar/OwnerCalendarScreen";
 import OwnerVehiclesScreen, { type OwnerVehicleRoute } from "@/features/app/screens/OwnerVehiclesScreen";
 import GpsFleetScreen from "@/features/gps/screens/GpsFleetScreen";
 import AssistantFab from "@/features/assistant/components/AssistantFab";
@@ -40,6 +41,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
   const [showProfile, setShowProfile] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [showFleet, setShowFleet] = useState(false);
   useEffect(() => {
     if (!showAnalytics) return;
@@ -54,14 +56,19 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
   const [vehicleEntry, setVehicleEntry] = useState<{ key: number; route: OwnerVehicleRoute }>({ key: 0, route: { name: "list" } });
   const [profileUserId, setProfileUserId] = useState<number | null>(null);
   const [chatRoute, setChatRoute] = useState("ChatList");
+  const [chatEntry, setChatEntry] = useState<{ requestId: string; roomId?: string }>({ requestId: "messages" });
   const [bookingRoute, setBookingRoute] = useState("OwnerBookingList");
   const [trackingEntry, setTrackingEntry] = useState<{ bookingId: number; vehicleName?: string; requestId: string } | null>(null);
   const [pushBooking, setPushBooking] = useState<{ bookingId: number; requestId: string } | null>(null);
   const pendingPush = usePushNavigation(state => state.pending);
   useEffect(() => {
     if (!pendingPush || pendingPush.userId !== user.userId || pendingPush.roleTarget !== "Owner") return;
-    setShowProfile(false); setShowWallet(false); setShowAnalytics(false); setShowFleet(false); setProfileUserId(null);
+    setShowProfile(false); setShowWallet(false); setShowAnalytics(false); setShowCalendar(false); setShowFleet(false); setProfileUserId(null);
     setTrackingEntry(null);
+    if (pendingPush.kind === "chat" && pendingPush.roomId) {
+      setChatEntry({ requestId: pendingPush.requestId, roomId: pendingPush.roomId }); setActiveTab("messages");
+      usePushNavigation.getState().clear(); return;
+    }
     setPushBooking(pendingPush);
     setActiveTab("bookings");
     usePushNavigation.getState().clear();
@@ -98,7 +105,11 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: theme.background }]}>
-      {showAnalytics ? (
+      {showCalendar ? (
+        <OwnerCalendarScreen user={user} onBack={() => setShowCalendar(false)}
+          onOpenBooking={bookingId => { setShowCalendar(false); setTrackingEntry(null); setPushBooking({ bookingId, requestId: `calendar-${bookingId}-${Date.now()}` }); setActiveTab("bookings"); }}
+          onOpenVehicle={vehicleId => { setShowCalendar(false); setVehicleEntry(value => ({ key: value.key + 1, route: { name: "detail", vehicleId } })); setActiveTab("vehicles"); }} />
+      ) : showAnalytics ? (
         <OwnerAnalyticsScreen user={user} onBack={() => setShowAnalytics(false)} />
       ) : showFleet ? (
         <GpsFleetScreen
@@ -141,6 +152,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
                 onAvatarPress={() => setShowProfile(true)}
                 onOpenWallet={() => setShowWallet(true)}
                 onOpenAnalytics={() => setShowAnalytics(true)}
+                onOpenCalendar={() => setShowCalendar(true)}
                 onOpenFleet={() => setShowFleet(true)}
                 onOpenBookings={() => { setPushBooking(null); setTrackingEntry(null); setActiveTab("bookings"); }}
                 onOpenBooking={bookingId => { setTrackingEntry(null); setPushBooking({ bookingId, requestId: `overview-${bookingId}-${Date.now()}` }); setActiveTab("bookings"); }}
@@ -159,12 +171,13 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
             ) : activeTab === "vehicles" ? (
               <OwnerVehiclesScreen key={vehicleEntry.key} initialRoute={vehicleEntry.route} />
             ) : activeTab === "messages" ? (
-              <ChatNavigator owner onRouteChange={setChatRoute} onOpenUserProfile={openUserProfile} />
+              <ChatNavigator key={chatEntry.requestId} owner initialRoomId={chatEntry.roomId} onConsumedInitialRoom={() => setChatEntry(value => ({ ...value, roomId: undefined }))} onRouteChange={setChatRoute} onOpenUserProfile={openUserProfile} />
             ) : (
               <AccountTabScreen
                 onProfilePress={() => setShowProfile(true)}
                 onWalletPress={() => setShowWallet(true)}
                 onAnalyticsPress={() => setShowAnalytics(true)}
+                onCalendarPress={() => setShowCalendar(true)}
                 user={user}
                 initialDisputes={pendingDispute}
                 onConsumedDisputes={consumeDisputes}

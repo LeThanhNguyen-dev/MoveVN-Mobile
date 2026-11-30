@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Modal, Platform, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from "react-native"
 import AppText from "@/components/AppText";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, BellOff, CarFront, CheckCheck, CircleAlert, Flag, Headphones, RefreshCw, Scale } from "lucide-react-native";
+import { ArrowLeft, BellOff, CarFront, CheckCheck, CircleAlert, Flag, Headphones, MessageSquare, RefreshCw, Scale } from "lucide-react-native";
 import { useTheme } from "@/theme/useTheme";
 import type { Theme } from "@/theme/tokens";
 import { getApiErrorMessage } from "@/services/apiClient";
@@ -21,6 +21,9 @@ import { violationFromNotification } from "@/features/violations/violationModel"
 import { openDisputes } from "@/features/disputes/disputeNavigation";
 import { disputeFromNotification } from "@/features/disputes/disputeModel";
 import { availabilityTarget, openAvailabilityAlerts, type AlertVehicleTarget } from "@/features/availabilityAlerts/alertNavigation";
+import { memberDestination, type MemberDestination } from "../memberDestination";
+import { launchMemberDestination } from "../memberNavigation";
+import { showToast } from "../toastStore";
 
 export default function NotificationCenter({ userId }: { userId: number }) {
   const { t } = useTranslation();
@@ -48,10 +51,12 @@ export default function NotificationCenter({ userId }: { userId: number }) {
   const pendingReport = useRef<{ id: string; generation: number } | null>(null);
   const pendingVehicle = useRef<{ target: AlertVehicleTarget; generation: number } | null>(null);
   const pendingDispute = useRef<{ id: number; generation: number } | null>(null);
+  const pendingMember = useRef<{ destination: MemberDestination; generation: number } | null>(null);
   const vehicleTarget = availabilityTarget(detail?.dataJson);
   const ticketId = ticketFromNotification(detail?.dataJson);
   const reportId = violationFromNotification(detail?.dataJson);
   const disputeId = disputeFromNotification(detail?.dataJson);
+  const member = ticketId || reportId || vehicleTarget || disputeId ? null : memberDestination(detail);
   function launchPendingTicket() {
     const pending = pendingTicket.current; pendingTicket.current = null;
     if (pending && getAuthUser()?.userId === userId && pending.generation === getSessionGeneration()) openSupportTickets({ ticketId: pending.id });
@@ -61,6 +66,12 @@ export default function NotificationCenter({ userId }: { userId: number }) {
     if (vehicle && getAuthUser()?.userId === userId && vehicle.generation === getSessionGeneration()) openAvailabilityAlerts(vehicle.target);
     const dispute = pendingDispute.current; pendingDispute.current = null;
     if (dispute && getAuthUser()?.userId === userId && dispute.generation === getSessionGeneration()) openDisputes({ disputeId: dispute.id });
+    const target = pendingMember.current; pendingMember.current = null;
+    if (target && getAuthUser()?.userId === userId && target.generation === getSessionGeneration()) {
+      void launchMemberDestination(target.destination).catch(error => {
+        if (target.generation === getSessionGeneration()) showToast({ type: "error", title: t("mobile:memberParity.notification.unavailable"), message: getApiErrorMessage(error, t("mobile:notification.loadError")) });
+      });
+    }
   }
 
   useEffect(() => {
@@ -153,6 +164,11 @@ export default function NotificationCenter({ userId }: { userId: number }) {
             <View style={styles.rule} />
             <AppText selectable style={styles.body}>{detail.body}</AppText>
             {notificationReference(detail.dataJson) ? <AppText selectable style={styles.reference}>{notificationReference(detail.dataJson)}</AppText> : null}
+            {member && <Pressable accessibilityRole="button" onPress={() => {
+              pendingMember.current = { destination: member, generation: getSessionGeneration() };
+              useNotificationStore.setState({ centerOpen: false });
+              if (Platform.OS !== "ios") launchPendingTicket();
+            }} style={styles.primaryButton}><MessageSquare color={theme.onBrand} size={19} /><AppText style={styles.primaryText}>{t(`mobile:memberParity.notification.${member.kind}`)}</AppText></Pressable>}
             {vehicleTarget && <Pressable accessibilityRole="button" onPress={() => {
               pendingVehicle.current = { target: vehicleTarget, generation: getSessionGeneration() };
               useNotificationStore.setState({ centerOpen: false });

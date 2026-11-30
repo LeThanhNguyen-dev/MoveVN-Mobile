@@ -53,6 +53,7 @@ import ExtensionRequestPanel from "@/features/contracts/components/ExtensionRequ
 import BookingTimeline from "@/features/booking/components/BookingTimeline";
 import BookingPricingDetails from "@/features/booking/components/BookingPricingDetails";
 import { createOwnerReview, getBookingReviews, hasReviewed, type ReviewResponse } from "@/features/review/reviewService";
+import ReviewReplyBox from "@/features/review/components/ReviewReplyBox";
 import { getApiErrorMessage } from "@/services/apiClient";
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
 import { useFocusEffect } from "@react-navigation/native";
@@ -582,7 +583,7 @@ export default function OwnerBookingDetailScreen({
           <DetailCard>
             <DetailSectionHeader
               icon={Star}
-              title={t("mobile:ownerBooking.review.title")}
+              title={t("mobile:memberParity.review.tripTitle")}
               subtitle={alreadyReviewed ? t("mobile:trip.detail.reviewThanksSubtitle") : t("mobile:trip.detail.reviewShareSubtitle")}
             />
             {!alreadyReviewed ? (
@@ -592,7 +593,7 @@ export default function OwnerBookingDetailScreen({
                 <DetailButton icon={Star} label={t("booking:detail.writeReview")} onPress={() => setReviewOpen(true)} disabled={!dataReady || busy !== null} />
               </View>
             ) : null}
-            {bookingReviews.filter((review) => review.reviewType === "Owner").map((review) => (
+            {bookingReviews.map((review) => (
               <View key={review.id} style={styles.reviewItem}>
                 <View style={styles.reviewHeader}>
                   {review.reviewerAvatar ? <Image source={{ uri: review.reviewerAvatar }} style={styles.reviewAvatar} /> : <View style={styles.reviewAvatarFallback}><Text style={styles.reviewAvatarText}>{(review.reviewerName || "C").slice(0, 1).toUpperCase()}</Text></View>}
@@ -603,6 +604,9 @@ export default function OwnerBookingDetailScreen({
                   <Text style={styles.reviewDate}>{new Date(review.createdAt).toLocaleDateString("vi-VN")}</Text>
                 </View>
                 {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+                <ReviewReplyBox reviewId={review.id} revieweeId={review.revieweeId} reply={review.reply} canReply={review.revieweeId === booking.ownerId && review.reviewerId !== booking.ownerId}
+                  onSaved={updated => setBookingReviews(items => items.map(item => item.id === updated.id ? updated : item))}
+                  onReload={() => { void load(); }} />
               </View>
             ))}
             {alreadyReviewed && bookingReviews.filter((review) => review.reviewType === "Owner").length === 0 ? <Text style={styles.muted}>{t("mobile:ownerBooking.review.submitted")}</Text> : null}

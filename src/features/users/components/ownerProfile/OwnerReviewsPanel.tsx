@@ -30,6 +30,7 @@ import { profileVehicleName } from "@/features/users/utils/profileVehicles";
 import { canReport, openViolations } from "@/features/violations/violationNavigation";
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
+import ReviewReplyBox from "@/features/review/components/ReviewReplyBox";
 
 const STAR_FILTERS = [5, 4, 3, 2, 1] as const;
 
@@ -323,6 +324,7 @@ export default function OwnerReviewsPanel({
                   </AppText>
                 )}
 
+                <ReviewReplyBox reviewId={review.id} reply={review.reply} />
                 {review.vehicleId ? (
                   <Pressable
                     disabled={!onOpenVehicle}

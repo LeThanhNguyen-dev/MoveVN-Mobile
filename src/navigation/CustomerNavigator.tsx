@@ -60,6 +60,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
   const [tripRequest, setTripRequest] = useState(0);
   const pendingPush = usePushNavigation(state => state.pending);
   const [chatRoute, setChatRoute] = useState("ChatList");
+  const [chatEntry, setChatEntry] = useState<{ requestId: string; roomId?: string }>({ requestId: "messages" });
   const [pendingVehicleId, setPendingVehicleId] = useState<number | null>(null);
   const [quickBook, setQuickBook] = useState<QuickBookParams | null>(null);
   const [pendingDispute, setPendingDispute] = useState<DisputeCreatePrefill | null>(null);
@@ -115,6 +116,10 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
     if (!pendingPush || pendingPush.userId !== user.userId || pendingPush.roleTarget !== "Customer") return;
     setShowProfile(false); setShowWallet(false); setProfileUserId(null);
     useFavoriteStore.setState({ open: false });
+    if (pendingPush.kind === "chat" && pendingPush.roomId) {
+      setChatEntry({ requestId: pendingPush.requestId, roomId: pendingPush.roomId }); setActiveTab("messages");
+      usePushNavigation.getState().clear(); return;
+    }
     goToTrip(pendingPush.bookingId);
     usePushNavigation.getState().clear();
   }, [pendingPush, user.userId, goToTrip]);
@@ -225,7 +230,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
             ) : activeTab === "deals" ? (
               <DealsNavigator onGoExplore={openVehicleList} />
             ) : activeTab === "messages" ? (
-              <ChatNavigator onRouteChange={setChatRoute} onOpenUserProfile={openUserProfile} />
+              <ChatNavigator key={chatEntry.requestId} initialRoomId={chatEntry.roomId} onConsumedInitialRoom={() => setChatEntry(value => ({ ...value, roomId: undefined }))} onRouteChange={setChatRoute} onOpenUserProfile={openUserProfile} />
             ) : (
               <AccountTabScreen
                 onProfilePress={() => setShowProfile(true)}

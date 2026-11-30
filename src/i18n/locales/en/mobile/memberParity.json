@@ -1,0 +1,7 @@
+{
+  "memberParity": {
+    "review": { "invalid": "Replies must contain 1–1,000 characters.", "conflict": "This reply changed in another session. Reload and review it before editing again.", "reload": "Reload reply", "tripTitle": "Reviews after the trip", "empty": "This trip has no reviews yet.", "missing": "The review linked by this notification is no longer visible.", "loadFailed": "Couldn't load reviews. Please try again." },
+    "calendar": { "open": "Fleet rental calendar", "filters": "Calendar filters", "clear": "Clear filters", "close": "Close", "page": "Page {{page}} / {{total}}", "notOwner": "This feature is available to owners.", "invalidResponse": "Calendar data is invalid. Please reload.", "dateHint": "YYYY-MM-DD · up to 62 days", "legend": "Calendar legend", "previousPage": "Previous vehicle page", "nextPage": "Next vehicle page", "vehicle": "View vehicle {{plate}}" },
+    "notification": { "chat": "Open conversation", "review": "View review and reply", "booking": "View trip", "unavailable": "Couldn't open this item" }
+  }
+}

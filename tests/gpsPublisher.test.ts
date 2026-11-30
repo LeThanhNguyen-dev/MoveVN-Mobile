@@ -6,7 +6,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 const mocks = vi.hoisted(() => ({
   foreground: vi.fn(), background: vi.fn(), watch: vi.fn(), current: vi.fn(),
   start: vi.fn(), stop: vi.fn(), remove: vi.fn(),
-  executionEnvironment: "standalone", platform: "ios",
+  executionEnvironment: "standalone", platform: "ios", gpsEnabled: true,
 }));
 vi.mock("react-native", () => ({
   Platform: { get OS() { return mocks.platform; } },
@@ -24,8 +24,9 @@ vi.mock("expo-location", () => ({
 }));
 vi.mock("expo-notifications", () => ({ requestPermissionsAsync: vi.fn() }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({
-  useAuthStore: (selector: (state: unknown) => unknown) => selector({ user: null }),
+  useAuthStore: (selector: (state: unknown) => unknown) => selector({ user: { userId: 1 } }),
 }));
+vi.mock("@/features/systemConfig/configService", () => ({ useGpsTrackingEnabled: () => mocks.gpsEnabled }));
 vi.mock("@/features/booking/bookingService", () => ({ getMyBookings: vi.fn() }));
 vi.mock("@/features/gps/gpsService", () => ({ getGpsSession: vi.fn(), setGpsSharingConsent: vi.fn() }));
 vi.mock("@/features/gps/gpsConsentStorage", () => ({
@@ -53,7 +54,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.executionEnvironment = "standalone";
   mocks.platform = "ios";
+  mocks.gpsEnabled = true;
   useGpsStore.getState().reset();
+  useGpsStore.getState().activate(1);
   useGpsStore.setState({ activePublishBookingId: 42, publishSharingState: "sharing" });
   mocks.foreground.mockResolvedValue({ granted: true });
   mocks.background.mockResolvedValue({ granted: true });
@@ -89,6 +92,14 @@ it("reports a foreground watcher startup failure", async () => {
   mocks.watch.mockRejectedValue(new Error("Location services unavailable"));
   await mountPublisher();
   expect(useGpsStore.getState().publishError).toBe(i18n.t("mobile:gps.publisher.startFailed"));
+});
+
+it("does not request location permission or start tracking when GPS is disabled", async () => {
+  mocks.gpsEnabled = false;
+  await mountPublisher();
+  expect(mocks.foreground).not.toHaveBeenCalled();
+  expect(mocks.watch).not.toHaveBeenCalled();
+  expect(mocks.start).not.toHaveBeenCalled();
 });
 
 it.each(["ios", "android"])("uses foreground GPS in Expo Go on %s without requesting background access", async (platform) => {
