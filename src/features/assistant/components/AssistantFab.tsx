@@ -1,6 +1,6 @@
 import { Pressable, AssistantLocaleProvider, useAssistantLanguagePreference } from "../assistantLocale";
 import { useMemo, useRef } from "react";
-import { Animated, Dimensions, Modal, PanResponder, StyleSheet, View } from "react-native";
+import { Animated, Dimensions, KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { Bot, X } from "lucide-react-native";
 
@@ -135,23 +135,28 @@ export default function AssistantFab({
               onPress={() => setChatOpen(false)}
               style={StyleSheet.absoluteFill}
             />
-            <SafeAreaView edges={["top", "bottom", "left", "right"]} style={styles.sheetArea} pointerEvents="box-none">
-              <View style={styles.sheet}>
-                <AssistantScreen
-                  onBack={() => setChatOpen(false)}
-                  onViewVehicle={onViewVehicle ? id => { setChatOpen(false); onViewVehicle(id); } : undefined}
-                  onViewBooking={onViewBooking ? id => { setChatOpen(false); onViewBooking(id); } : undefined}
-                  onQuickBook={onQuickBook ? (params) => {
-                    setChatOpen(false);
-                    onQuickBook(params);
-                  } : undefined}
-                  onBookingConfirmed={onBookingConfirmed ? (bookingId) => {
-                    setChatOpen(false);
-                    onBookingConfirmed(bookingId);
-                  } : undefined}
-                />
-              </View>
-            </SafeAreaView>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === "ios" ? "padding" : "height"}
+              style={styles.keyboardAvoiding}
+            >
+              <SafeAreaView edges={["top", "bottom", "left", "right"]} style={styles.sheetArea} pointerEvents="box-none">
+                <View style={styles.sheet}>
+                  <AssistantScreen
+                    onBack={() => setChatOpen(false)}
+                    onViewVehicle={onViewVehicle ? id => { setChatOpen(false); onViewVehicle(id); } : undefined}
+                    onViewBooking={onViewBooking ? id => { setChatOpen(false); onViewBooking(id); } : undefined}
+                    onQuickBook={onQuickBook ? (params) => {
+                      setChatOpen(false);
+                      onQuickBook(params);
+                    } : undefined}
+                    onBookingConfirmed={onBookingConfirmed ? (bookingId) => {
+                      setChatOpen(false);
+                      onBookingConfirmed(bookingId);
+                    } : undefined}
+                  />
+                </View>
+              </SafeAreaView>
+            </KeyboardAvoidingView>
           </View>
         </SafeAreaProvider>
       </Modal>
@@ -194,6 +199,7 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
     },
     modal: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.35)" },
+    keyboardAvoiding: { flex: 1 },
     sheetArea: {
       flex: 1,
       justifyContent: "flex-end",

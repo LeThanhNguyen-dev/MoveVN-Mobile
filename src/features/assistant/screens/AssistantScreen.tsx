@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
-  KeyboardAvoidingView,
   Linking,
   Platform,
   ScrollView,
@@ -585,12 +584,7 @@ function AssistantContent({
   }
 
   return (
-    // Tránh bàn phím đè ô nhập trên cả iOS lẫn Android.
-    <AssistantLocaleProvider locale={locale}><KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.screen}
-    >
-      <View style={styles.screen}>
+    <AssistantLocaleProvider locale={locale}><View style={styles.screen}>
       <View style={styles.header}>
         <Pressable accessibilityLabel={locale === "en" ? "Chuyển sang tiếng Việt" : "Switch to English"} disabled={busy || pending || loading || staff || closed} onPress={() => {
           const next = locale === "en" ? "vi" : "en";
@@ -833,8 +827,7 @@ function AssistantContent({
           )}
         </>
       )}
-      </View>
-    </KeyboardAvoidingView></AssistantLocaleProvider>
+    </View></AssistantLocaleProvider>
   );
 }
 
