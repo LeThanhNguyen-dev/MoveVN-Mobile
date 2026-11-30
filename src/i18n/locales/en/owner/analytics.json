@@ -28,6 +28,41 @@
       "negativeAdjustment": "Adjusted downward in this period",
       "change": "{{change}}% vs the previous period"
     },
+    "income": {
+      "ownerTotal": "Total owner income",
+      "ownerFormula": "Completed-trip revenue + cancellation income.",
+      "completedTrips": "Completed-trip revenue",
+      "completedShort": "After platform fees · by completion date",
+      "cancellations": "Cancellation income",
+      "viewCancellations": "View cancelled bookings",
+      "cancellationHint": "The owner's compensation and collected surcharges for cancelled bookings, net of reversals. Based on transaction recording dates.",
+      "allocation": "Completed-trip revenue allocation",
+      "unavailable": "There is not enough data to calculate total income. Missing amounts are shown as — and are not treated as zero.",
+      "comparisonLine": "Income comparison: previous period {{previous}}, current period {{current}}",
+      "comparisonLineHint": "Indicates the change between periods; this is not a daily chart."
+    },
+    "cancellationReport": {
+      "title": "Cancellation income details",
+      "description": "Only amounts earned by the owner and recorded within the selected period. Booking creation or cancellation may fall outside this period. Refunds and downward adjustments are shown as negative amounts.",
+      "periodTotal": "Cancellation income in this period",
+      "bookingCount": "{{count}} bookings",
+      "list": "Bookings with cancellation income",
+      "compensation": "Owner compensation",
+      "walletSurcharge": "Surcharges via wallet",
+      "externalSurcharge": "Surcharges received directly",
+      "adjustments": "Refunds / adjustments",
+      "transactions": "{{count}} transactions · view recording dates",
+      "openBooking": "Open booking {{code}}",
+      "empty": "No cancellation transactions in this period",
+      "emptyHint": "Cancelled bookings without collected income or reversals will not appear here.",
+      "types": {
+        "BookingEarning": "Owner compensation",
+        "BookingEarningReversal": "Compensation refund / adjustment",
+        "Penalty": "Surcharges via wallet",
+        "WalletSurchargeAdjustment": "Wallet surcharge adjustment",
+        "ExternalSurcharge": "Surcharges received directly"
+      }
+    },
     "validation": {
       "invalidFormat": "Enter valid dates in YYYY-MM-DD format.",
       "range": "Start date cannot be after the end date, and must be from 2000 onward.",

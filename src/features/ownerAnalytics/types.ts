@@ -1,11 +1,20 @@
 import i18n from "@/i18n";
+import { getFormatLocale } from "@/i18n/formatLocale";
 
 export type AnalyticsFilters = { fromDate: string; toDate: string; granularity: "day" | "week" | "month"; vehicleId?: number; sort: "income" | "bookings" | "utilization" | "disputes" | "platformRevenue"; bookingPage?: number; disputePage?: number; page: number; pageSize: number };
-export type AnalyticsMetrics = { platformRevenue: number; disputesCreated: number; openDisputes: number; resolvedDisputes: number; lifetimeDisputes: number; disputedBookings: number; vehicles: number; bookingsCreated: number; confirmedBookings: number; cancelledBookings: number; rejectedBookings: number; completedTrips: number; completedTripValue: number; walletIncome: number; bookingEarnings: number; sponsorIncome: number; incomeReversals: number; bookedDays: number; fleetDays: number; vehiclesWithoutBookings: number; reviewCount: number; averageRating: number | null; cancellationRate: number; utilizationRate: number };
+export type OwnerTripRevenue = {
+  rental: number; platformFee: number; directRental: number; walletSurcharge: number;
+  externalSurcharge: number; surcharge: number; direct: number; beforeFee: number; afterFee: number;
+};
+export type ReceivedMetrics = {
+  walletSurchargeIncome?: number; directRentalIncome?: number; externalSurchargeIncome?: number;
+  totalReceived?: number; revenue?: OwnerTripRevenue | null; cancellationIncome?: number; totalOwnerIncome?: number | null;
+};
+export type AnalyticsMetrics = ReceivedMetrics & { platformRevenue: number; disputesCreated: number; openDisputes: number; resolvedDisputes: number; lifetimeDisputes: number; disputedBookings: number; vehicles: number; bookingsCreated: number; confirmedBookings: number; cancelledBookings: number; rejectedBookings: number; completedTrips: number; completedTripValue: number; walletIncome: number; bookingEarnings: number; sponsorIncome: number; incomeReversals: number; bookedDays: number; fleetDays: number; vehiclesWithoutBookings: number; reviewCount: number; averageRating: number | null; cancellationRate: number; utilizationRate: number };
 export type VehicleAnalytics = AnalyticsMetrics & { vehicleId: number; name: string; licensePlate: string; vehicleType: string; status: string; imageUrl: string | null };
-export type OwnerTrendPoint = { period: string; label: string; bookingsCreated: number; confirmedBookings: number; completedTrips: number; completedTripValue: number; walletIncome: number };
+export type OwnerTrendPoint = ReceivedMetrics & { period: string; label: string; bookingsCreated: number; confirmedBookings: number; completedTrips: number; completedTripValue: number; walletIncome: number };
 export type AnalyticsPeriod = { fromDate: string; toDate: string; granularity: string; days: number };
-export type OwnerAnalytics = { isSystemScope: boolean; bookingHistory: AnalyticsPage<VehicleAnalyticsBooking>; disputes: AnalyticsPage<VehicleAnalyticsDispute>; period: AnalyticsPeriod; comparisonPeriod: AnalyticsPeriod; generatedAt: string; timeZone: string; summary: AnalyticsMetrics; previousSummary: AnalyticsMetrics; completedWithoutDateCount: number; vehicleOptions: { vehicleId: number; name: string; licensePlate: string }[]; trend: OwnerTrendPoint[]; topBookedVehicles: VehicleAnalytics[]; topIncomeVehicles: VehicleAnalytics[]; vehicles: { items: VehicleAnalytics[]; totalCount: number; page: number; pageSize: number; totalPages: number }; definitions: { key: string; label: string; description: string }[] };
+export type OwnerAnalytics = { isSystemScope: boolean; recentBookings?: OwnerRecentBooking[]; bookingHistory: AnalyticsPage<VehicleAnalyticsBooking>; disputes: AnalyticsPage<VehicleAnalyticsDispute>; period: AnalyticsPeriod; comparisonPeriod: AnalyticsPeriod; generatedAt: string; timeZone: string; summary: AnalyticsMetrics; previousSummary: AnalyticsMetrics; completedWithoutDateCount: number; vehicleOptions: { vehicleId: number; name: string; licensePlate: string }[]; trend: OwnerTrendPoint[]; topBookedVehicles: VehicleAnalytics[]; topIncomeVehicles: VehicleAnalytics[]; vehicles: { items: VehicleAnalytics[]; totalCount: number; page: number; pageSize: number; totalPages: number }; definitions: { key: string; label: string; description: string }[] };
 export type AnalyticsPreset = "7" | "30" | "90" | "month" | "previousMonth";
 export const presetLabels: { key: AnalyticsPreset; label: string }[] = [
   { key: "7", get label() { return i18n.t("owner:analytics.presets.days7"); } },
@@ -14,8 +23,8 @@ export const presetLabels: { key: AnalyticsPreset; label: string }[] = [
   { key: "month", get label() { return i18n.t("owner:analytics.presets.month"); } },
   { key: "previousMonth", get label() { return i18n.t("owner:analytics.presets.previousMonth"); } },
 ];
-export const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
-export const number = (value: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(value);
+export const money = (value: number) => new Intl.NumberFormat(getFormatLocale(), { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
+export const number = (value: number) => new Intl.NumberFormat(getFormatLocale(), { maximumFractionDigits: 2 }).format(value);
 export const percent = (value: number) => number(value) + "%";
 export const shortDate = (value: string) => value.split("-").reverse().join("/");
 export const vietnamToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
@@ -46,3 +55,33 @@ export function comparison(current: number, previous: number) {
 export type AnalyticsPage<T> = { items: T[]; totalCount: number; page: number; pageSize: number; totalPages: number };
 export type VehicleAnalyticsBooking = { id: number; bookingCode: string; createdAt: string; startDate: string; endDate: string; status: string; totalAmount: number };
 export type VehicleAnalyticsDispute = { id: number; bookingId: number; bookingCode: string; createdAt: string; status: string; resolvedAt: string | null; isTrafficFine: boolean };
+export type OwnerRecentBooking = Omit<VehicleAnalyticsBooking, "startDate" | "endDate"> & { vehicleId: number; depositRequired: number; directPlanned: number };
+export type OwnerAnalyticsSection = "cash" | "bookings" | "promotions" | "cancellations";
+export type OwnerAnalyticsBreakdownFilters = Pick<AnalyticsFilters, "fromDate" | "toDate" | "vehicleId" | "granularity"> & {
+  section: OwnerAnalyticsSection; bookingPage?: number; bookingKeyword?: string; bookingStatus?: string; promotionId?: number; pageSize?: number;
+};
+export type OwnerCashBreakdown = {
+  baseRental: number; depositPaid: number; depositHeld: number;
+  trend: { period: string; baseRental: number; depositPaid: number }[];
+};
+export type OwnerBookingFinancials = VehicleAnalyticsBooking & {
+  vehicleId: number; basePrice: number; depositRequired: number; depositPaid: number; depositHeld: number;
+  securityDeposit: number; directPlanned: number; directReceived: number | null; walletIncome: number;
+  walletSurcharge: number; externalSurcharge: number; promotionCode: string | null; promotionDiscount: number;
+  ownerShare: number | null; platformShare: number | null; sponsorIncome: number; platformFee?: number;
+  revenue?: OwnerTripRevenue; tripRevenue?: number; directTotalReceived?: number; totalReceived: number;
+};
+export type OwnerPromotionFinancials = {
+  promotionId: number; name: string; code: string; trips: number; discount: number; ownerShare: number; platformShare: number;
+};
+export type OwnerAnalyticsBreakdown = {
+  cash?: OwnerCashBreakdown | null; bookings?: AnalyticsPage<OwnerBookingFinancials> | null; promotions?: OwnerPromotionFinancials[] | null;
+  cancellations?: OwnerCancellationBreakdown | null;
+};
+export type OwnerCancellationBooking = {
+  id: number; bookingCode: string; vehicleId: number; vehicleName: string; licensePlate: string;
+  lastRecordedAt: string; compensation: number; walletSurcharge: number; externalSurcharge: number;
+  adjustments: number; totalIncome: number;
+  transactions: { recordedAt: string; type: string; amount: number }[];
+};
+export type OwnerCancellationBreakdown = { totalIncome: number; bookings: AnalyticsPage<OwnerCancellationBooking> };
