@@ -88,6 +88,7 @@ import PayOsQrSheet, { payOsReturnUrl, type PayOsSheetData } from "@/features/pa
 import RiskScoreBadge from "@/features/booking/components/RiskScoreBadge";
 import type { DisputeCreatePrefill } from "@/features/disputes/screens/DisputesScreen";
 import { createCustomerReview, getBookingReviews, hasReviewed, type ReviewResponse } from "@/features/review/reviewService";
+import ReviewReplyBox from "@/features/review/components/ReviewReplyBox";
 import CreateDisputeScreen from "@/features/disputes/screens/CreateDisputeScreen";
 import DisputeDetailScreen from "@/features/disputes/screens/DisputeDetailScreen";
 import { getApiErrorMessage } from "@/services/apiClient";
@@ -1049,7 +1050,7 @@ export default function TripDetailScreen({
               <DetailCard>
                 <DetailSectionHeader
                   icon={Star}
-                  title={t("booking:detail.reviewTripTitle")}
+                  title={t("mobile:memberParity.review.tripTitle")}
                   subtitle={alreadyReviewed ? t("mobile:trip.detail.reviewThanksSubtitle") : t("mobile:trip.detail.reviewShareSubtitle")}
                 />
                 {!alreadyReviewed ? (
@@ -1064,7 +1065,7 @@ export default function TripDetailScreen({
                     />
                   </View>
                 ) : null}
-                {bookingReviews.filter((review) => review.reviewType === "Customer").map((review) => (
+                {bookingReviews.map((review) => (
                   <View key={review.id} style={styles.reviewItem}>
                     <View style={styles.reviewHeader}>
                       {review.reviewerAvatar ? <Image source={{ uri: review.reviewerAvatar }} style={styles.reviewAvatar} /> : <View style={styles.reviewAvatarFallback}><Text style={styles.reviewAvatarText}>{(review.reviewerName || t("booking:detail.roleCustomer")).slice(0, 1).toUpperCase()}</Text></View>}
@@ -1072,6 +1073,9 @@ export default function TripDetailScreen({
                       <Text style={styles.reviewDate}>{new Date(review.createdAt).toLocaleDateString("vi-VN")}</Text>
                     </View>
                     {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+                    <ReviewReplyBox reviewId={review.id} revieweeId={review.revieweeId} reply={review.reply} canReply={review.revieweeId === booking.customerId && review.reviewerId !== booking.customerId}
+                      onSaved={updated => setBookingReviews(items => items.map(item => item.id === updated.id ? updated : item))}
+                      onReload={() => { void load(); }} />
                   </View>
                 ))}
                 {alreadyReviewed && bookingReviews.filter((review) => review.reviewType === "Customer").length === 0 ? <Text style={styles.muted}>{t("booking:detail.reviewSubmitted")}</Text> : null}

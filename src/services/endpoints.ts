@@ -168,6 +168,7 @@ export const endpoints = {
     payDepositWithWallet: (bookingId: number) => `/api/payments/wallet/deposit/${bookingId}`,
   },
   reviews: {
+    reply: (id: number) => `/api/reviews/${id}/reply`,
     customer: "/api/reviews/customer",
     owner: "/api/reviews/owner",
     byBooking: (id: number) => `/api/reviews/booking/${id}`,

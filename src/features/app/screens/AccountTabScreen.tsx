@@ -5,6 +5,7 @@ import {
   BadgePercent,
   Bell,
   BarChart3,
+  CalendarDays,
   Bot,
   ChevronRight,
   ChevronUp,
@@ -88,6 +89,7 @@ export default function AccountTabScreen({
   ownerVerificationOnOpen = false,
   onOwnerVerificationOpened,
   onAnalyticsPress,
+  onCalendarPress,
   user,
   initialDisputes,
   onConsumedDisputes,
@@ -99,6 +101,7 @@ export default function AccountTabScreen({
   ownerVerificationOnOpen?: boolean;
   onOwnerVerificationOpened?: () => void;
   onAnalyticsPress?: () => void;
+  onCalendarPress?: () => void;
   user: AuthUser;
   initialDisputes?: DisputeCreatePrefill | null;
   onConsumedDisputes?: () => void;
@@ -271,6 +274,7 @@ export default function AccountTabScreen({
       title: t("mobile:account.sections.manage"),
       items: [
         { key: "notifications", label: t("common:notifications.title"), icon: Bell, accent: theme.brand, value: unreadCount > 0 ? t("mobile:account.status.unreadCount", { total: unreadCount }) : undefined, onPress: () => useNotificationStore.setState({ centerOpen: true }) },
+        ...(canViewOwnerAnalytics && onCalendarPress ? [{ key: "fleet-calendar", label: t("mobile:memberParity.calendar.open"), icon: CalendarDays, accent: theme.brand, onPress: onCalendarPress }] : []),
         { key: "wallet", label: t("account:quickLinks.wallet.title"), icon: Wallet, accent: "#059669", onPress: onWalletPress },
         ...(activeRole === "Customer" && user.roles.includes("Customer") ? [{ key: "favorites", label: t("mobile:account.menu.favorites"), icon: Heart, accent: "#E11D48", onPress: openFavoriteVehicles }] : []),
         { key: "deals", label: t("mobile:account.menu.deals"), icon: BadgePercent, accent: "#D97706" },

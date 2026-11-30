@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { parseBookingTarget } from "./utils/target";
 
-export type PushBooking = { bookingId: number; roleTarget: "Customer" | "Owner"; userId: number; requestId: string };
+export type PushBooking = { bookingId: number; roleTarget: "Customer" | "Owner"; userId: number; requestId: string; kind?: "booking" | "chat"; roomId?: string };
 export const usePushNavigation = create<{ pending: PushBooking | null; clear: () => void }>(set => ({
   pending: null, clear: () => set({ pending: null }),
 }));

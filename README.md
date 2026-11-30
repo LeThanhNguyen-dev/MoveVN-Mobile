@@ -6,6 +6,8 @@ Tài liệu này hướng dẫn cách cài đặt môi trường, đăng nhập 
 
 Luồng đặt xe và bàn giao: [Booking, check-in/check-out trên mobile](docs/BOOKING.md).
 
+Phản hồi đánh giá, lịch đội xe và mở màn hình từ thông báo: [Chức năng thành viên](docs/MEMBER_FEATURE_PARITY.md).
+
 ## Yêu cầu môi trường
 
 Cần cài đặt sẵn các công cụ sau:

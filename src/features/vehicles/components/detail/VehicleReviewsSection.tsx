@@ -13,6 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppText from "@/components/AppText";
 import type { ReviewResponse } from "@/features/review/reviewService";
+import ReviewReplyBox from "@/features/review/components/ReviewReplyBox";
 import DetailSectionHeader from "./DetailSectionHeader";
 import { detailFont, useDetailTheme } from "./detailTheme";
 
@@ -98,6 +99,7 @@ function ReviewCard({
       <AppText style={styles.reviewComment} numberOfLines={full ? undefined : 4}>
         {review.comment?.trim() || t("mobile:vehicleDetail.reviews.noComment")}
       </AppText>
+      <ReviewReplyBox reviewId={review.id} reply={review.reply} />
     </View>
   );
 }
