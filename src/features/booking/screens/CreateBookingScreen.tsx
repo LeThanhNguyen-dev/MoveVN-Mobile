@@ -435,7 +435,7 @@ export default function CreateBookingScreen({
               <CheckoutTripCard
                 availabilityError={availabilityError}
                 availabilityLoading={availabilityLoading}
-                dailyPrice={pricePerDay}
+                dailyPrice={quote?.averageDailyPrice ?? pricePerDay}
                 days={days}
                 endDate={endDate ?? ""}
                 nextAvailableDate={nextAvailableDate}
