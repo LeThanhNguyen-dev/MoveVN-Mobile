@@ -29,7 +29,7 @@ const ALLOWED_TAGS = new Set([
   "figcaption",
 ]);
 
-const DANGEROUS_BLOCKS = [
+const DROP_CONTENT = new Set([
   "script",
   "iframe",
   "object",
@@ -44,44 +44,79 @@ const DANGEROUS_BLOCKS = [
   "textarea",
   "canvas",
   "noscript",
-];
+  "noembed",
+  "noframes",
+  "plaintext",
+  "template",
+  "xmp",
+]);
 
-/**
- * Lightweight port of MoveVN-FrontEnd `sanitizeCmsHtml` (DOMPurify-based).
- * Allows normal rich text including CMS-uploaded images; strips scripts,
- * iframes, style blocks, event-handler/style/data attributes and
- * non-http(s)/mailto/tel link targets. Disallowed tags are unwrapped
- * (inner content kept), dangerous blocks are removed entirely.
- */
+const VOID_TAGS = new Set(["br", "hr", "img"]);
+
+const ATTRIBUTES_BY_TAG = new Map<string, ReadonlySet<string>>([
+  ["a", new Set(["href"])],
+  ["img", new Set(["src", "alt", "width", "height"])],
+  ["td", new Set(["colspan", "rowspan"])],
+  ["th", new Set(["colspan", "rowspan", "scope"])],
+]);
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function safeUrl(value: string, isLink: boolean): string | null {
+  const url = value.trim();
+  if (/[\u0000-\u001F\u007F]/.test(url)) return null;
+  if (url.startsWith("//")) return `https:${url}`;
+  if (/^https?:\/\//i.test(url) || (isLink && /^(mailto|tel):/i.test(url))) return url;
+  return null;
+}
+
+/** Rebuild display-only HTML from parsed nodes before passing it to the WebView. */
 export function sanitizeCmsHtml(html: string): string {
   if (!html) return "";
-  let out = html.replace(/<!--[\s\S]*?-->/g, "");
+  const fragment = parseFragment(html);
+  const pending: (DefaultTreeAdapterTypes.ChildNode | string)[] = fragment.childNodes.slice().reverse();
+  const output: string[] = [];
 
-  for (const tag of DANGEROUS_BLOCKS) {
-    out = out.replace(new RegExp(`<${tag}[^>]*>[\\s\\S]*?<\\/${tag}\\s*>`, "gi"), "");
-    out = out.replace(new RegExp(`<\\/?${tag}[^>]*\\/?>`, "gi"), "");
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if (typeof node === "string") {
+      output.push(node);
+      continue;
+    }
+    if (defaultTreeAdapter.isTextNode(node)) {
+      output.push(escapeHtml(node.value));
+      continue;
+    }
+    if (!defaultTreeAdapter.isElementNode(node) || node.namespaceURI !== htmlNamespace.NS.HTML) continue;
+
+    const tag = node.tagName;
+    if (DROP_CONTENT.has(tag)) continue;
+    if (ALLOWED_TAGS.has(tag)) {
+      const allowedAttributes = ATTRIBUTES_BY_TAG.get(tag);
+      output.push(`<${tag}`);
+      for (const attr of node.attrs) {
+        if (attr.namespace || (attr.name !== "title" && !allowedAttributes?.has(attr.name))) continue;
+        const value = attr.name === "href" || attr.name === "src"
+          ? safeUrl(attr.value, attr.name === "href")
+          : attr.value;
+        if (value !== null) output.push(` ${attr.name}="${escapeHtml(value)}"`);
+      }
+      output.push(">");
+      if (VOID_TAGS.has(tag)) continue;
+      pending.push(`</${tag}>`);
+    }
+    for (let index = node.childNodes.length - 1; index >= 0; index--) {
+      pending.push(node.childNodes[index]!);
+    }
   }
 
-  // Event handlers, inline styles, data-* attributes.
-  out = out.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-  out = out.replace(/\s+style\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-  out = out.replace(/\s+data-[a-z-]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-
-  // Only safe link/image targets survive (same policy as web).
-  out = out.replace(
-    /\s+(href|src)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-    (_match, attr: string, _quoted: string, doubleQuoted: string, singleQuoted: string, bare: string) => {
-      const url = String(doubleQuoted ?? singleQuoted ?? bare ?? "").trim();
-      if (/^(https?:|mailto:|tel:)/i.test(url)) return ` ${attr}="${url}"`;
-      if (/^\/\//.test(url)) return ` ${attr}="https:${url}"`;
-      return "";
-    },
-  );
-
-  // Unwrap any tag outside the allowlist, keeping its inner content.
-  out = out.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)(\s[^>]*)?\/?>/g, (match, tag: string) =>
-    ALLOWED_TAGS.has(tag.toLowerCase()) ? match : "",
-  );
-
-  return out;
+  return output.join("");
 }
+import { defaultTreeAdapter, html as htmlNamespace, parseFragment, type DefaultTreeAdapterTypes } from "parse5";
+

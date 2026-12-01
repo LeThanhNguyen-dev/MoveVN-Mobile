@@ -3,7 +3,7 @@ import { sanitizeCmsHtml } from "@/features/cms/utils/sanitize";
 import { sectionLinesToHtml } from "@/features/cms/utils/content";
 
 describe("cms sanitize", () => {
-  it("keeps https images and links like the web DOMPurify policy", () => {
+  it("keeps https images and supported links", () => {
     const html = sanitizeCmsHtml(
       '<p>Hi</p><img src="https://res.cloudinary.com/x/a.jpg" alt="a" />'
       + '<a href="https://move.vn/p">x</a><a href="mailto:support@movevn.com">m</a>',
@@ -31,6 +31,33 @@ describe("cms sanitize", () => {
 
   it("returns empty string for empty input", () => {
     expect(sanitizeCmsHtml("")).toBe("");
+  });
+
+  it("rebuilds rich text with only attributes allowed for each tag", () => {
+    const html = sanitizeCmsHtml(
+      '<section><h2 title="Nhận &amp; trả xe">Quy định</h2>'
+      + '<img src="//images.example.test/car.jpg" alt=\'Ảnh "xe" &lt;số 1&gt;\' width="640" data-label="cover">'
+      + '<table><tr><th scope="col" colspan="2">Giá</th></tr></table>'
+      + '<a href="tel:19001234" src="https://example.test" target="_blank">Gọi</a>'
+      + '<p id="summary" title=\'5 > 3\'>Điều kiện</p></section>',
+    );
+
+    expect(html).toBe(
+      '<h2 title="Nhận &amp; trả xe">Quy định</h2>'
+      + '<img src="https://images.example.test/car.jpg" alt="Ảnh &quot;xe&quot; &lt;số 1&gt;" width="640">'
+      + '<table><tbody><tr><th scope="col" colspan="2">Giá</th></tr></tbody></table>'
+      + '<a href="tel:19001234">Gọi</a><p title="5 &gt; 3">Điều kiện</p>',
+    );
+  });
+
+  it("keeps escaped text inert and removes foreign content and unsupported image sources", () => {
+    const html = sanitizeCmsHtml(
+      '<p>&lt;em&gt;Ví dụ&lt;/em&gt;</p><svg><title>SVG</title></svg>'
+      + '<img src="mailto:help@example.test" alt="Ảnh">'
+      + '<template><p>Nội dung ẩn</p></template><p>Hiển thị',
+    );
+
+    expect(html).toBe('<p>&lt;em&gt;Ví dụ&lt;/em&gt;</p><img alt="Ảnh"><p>Hiển thị</p>');
   });
 });
 
