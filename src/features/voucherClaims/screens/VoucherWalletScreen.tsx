@@ -1,3 +1,4 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { TicketPercent, Wallet } from "lucide-react-native";
@@ -5,7 +6,6 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -357,7 +357,7 @@ export default function VoucherWalletScreen({ onUseNow }: { onUseNow?: () => voi
 
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator color={theme.brand} size="large" />
+            <ScooterLoading />
           </View>
         ) : usable.length === 0 ? (
           <View style={styles.emptyBox}>

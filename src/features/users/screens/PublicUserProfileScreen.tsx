@@ -1,3 +1,4 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { Image } from "expo-image";
 import {
   ArrowDownUp,
@@ -467,7 +468,7 @@ export default function PublicUserProfileScreen({
       <View style={styles.root}>
         <ProfileHeader onBack={onBack} title={t("users:page.current")} />
         <View style={styles.centerBox}>
-          <ActivityIndicator color={theme.brand} size="large" />
+          <ScooterLoading />
         </View>
       </View>
     );

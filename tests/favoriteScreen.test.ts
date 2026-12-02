@@ -9,6 +9,7 @@ import {
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+vi.mock("@/components/ScooterLoading", () => ({ default: () => React.createElement("ScooterLoading") }));
 const mocks = vi.hoisted(() => ({
   userId: 1,
   role: "Customer",
@@ -307,6 +308,18 @@ it("loads the next page, retains existing cards and does not open a vehicle when
   expect(mocks.open).not.toHaveBeenCalled();
   await press("Xem xe Honda City 1 2025");
   expect(mocks.open).toHaveBeenCalledWith(1);
+});
+
+it("shows a scooter while loading more favorites without removing saved cards", async () => {
+  const next = favoriteDeferred<ReturnType<typeof favoritePage>>();
+  mocks.list.mockResolvedValueOnce(favoritePage([favoriteVehicle(1)], 1, 13)).mockReturnValueOnce(next.promise);
+  await mount();
+  await press("Xem thêm xe yêu thích");
+  expect(text()).toContain("Honda City 1 2025");
+  expect(JSON.stringify(tree!.toJSON())).toContain("ScooterLoading");
+  await act(async () => next.resolve(favoritePage([favoriteVehicle(2)], 2, 13)));
+  expect(text()).toContain("Honda City 2 2025");
+  expect(JSON.stringify(tree!.toJSON())).not.toContain("ScooterLoading");
 });
 
 it("intercepts Android back on the root favorites screen instead of closing the app", async () => {

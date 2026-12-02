@@ -5,6 +5,7 @@ import type { NotificationItem } from "@/features/notifications/types";
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+vi.mock("@/components/ScooterLoading", () => ({ default: () => React.createElement("ScooterLoading") }));
 const mocks = vi.hoisted(() => ({ list: vi.fn(), count: vi.fn(), read: vi.fn(), readAll: vi.fn() }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({
   getAuthUser: () => ({ userId: 1 }), getSessionGeneration: () => 0, getToken: () => "test-token",

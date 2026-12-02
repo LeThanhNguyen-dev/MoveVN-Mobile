@@ -3,7 +3,6 @@ import { ArrowLeft, CalendarDays, Check, ChevronDown, List, Map as MapIcon, MapP
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
@@ -23,7 +22,7 @@ import type { ExploreStackParamList } from "@/navigation/types";
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 import VehicleListCard, { formatVehicleCurrency } from "@/features/vehicles/components/VehicleListCard";
-import VehicleCardSkeleton from "@/features/vehicles/components/VehicleCardSkeleton";
+import ScooterLoading from "@/components/ScooterLoading";
 import VehicleSearchMap from "@/features/vehicles/components/VehicleSearchMap";
 import VehicleFilterSheet, {
   EMPTY_FILTERS,
@@ -124,6 +123,8 @@ export default function VehicleListScreen({
   const [aiElapsed, setAiElapsed] = useState(0);
   const aiTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const skipNextFetchRef = useRef(false);
+  const requestVersion = useRef(0);
+  const retryAiQuery = useRef<string | null>(null);
 
   useRefreshFavoritesOnFocus();
 
@@ -140,6 +141,10 @@ export default function VehicleListScreen({
       sort: string,
       loc: { areaId?: number; province: string; district: string; startDate: string; endDate: string },
     ) => {
+      const version = ++requestVersion.current;
+      retryAiQuery.current = null;
+      setAiSearching(false);
+      stopAiTimer();
       if (replace) {
         setLoading(true);
         setError("");
@@ -171,6 +176,7 @@ export default function VehicleListScreen({
           startDate: loc.startDate || undefined,
           endDate: loc.endDate || undefined,
         });
+        if (version !== requestVersion.current) return;
         setItems((prev) => (replace ? result.items : [...prev, ...result.items]));
         setPage(result.page);
         setTotalPages(result.totalPages);
@@ -183,10 +189,12 @@ export default function VehicleListScreen({
           );
         }
       } catch {
-        if (replace) setError(t("mobile:vehicleList.list.loadError"));
+        if (version === requestVersion.current && replace) setError(t("mobile:vehicleList.list.loadError"));
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (version === requestVersion.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [t],
@@ -233,11 +241,13 @@ export default function VehicleListScreen({
     }
   }
 
-  useEffect(() => () => stopAiTimer(), []);
+  useEffect(() => () => { requestVersion.current++; stopAiTimer(); }, []);
 
   async function runAiSearch(pageNum = 1, replace = true, queryOverride?: string, filtersOverride?: VehicleListFilters) {
     const query = (queryOverride ?? aiQuery).trim();
     if (!query || aiSearching) return;
+    const version = ++requestVersion.current;
+    if (replace) retryAiQuery.current = query;
     const activeFilters = filtersOverride ?? filters;
     aiSearchHasResultRef.current = false;
     setAiResultSignature("");
@@ -276,6 +286,7 @@ export default function VehicleListScreen({
           radiusKm: activeFilters.radiusKm ? Number(activeFilters.radiusKm) : null,
         },
       });
+      if (version !== requestVersion.current) return;
       if (!response) throw new Error("Missing AI search response.");
 
       const applied = response.appliedFilters;
@@ -318,17 +329,21 @@ export default function VehicleListScreen({
       if (replace) setAiSearchVersion((version) => version + 1);
       aiSearchHasResultRef.current = true;
     } catch {
+      if (version !== requestVersion.current) return;
       setAiResultSignature("failed");
       if (replace) setError(t("mobile:vehicleList.ai.searchError"));
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
-      setAiSearching(false);
-      stopAiTimer();
+      if (version === requestVersion.current) {
+        setLoading(false);
+        setLoadingMore(false);
+        setAiSearching(false);
+        stopAiTimer();
+      }
     }
   }
 
   function openDetail(vehicleId: number) {
+    if (loading || error) return;
     navigation.navigate("VehicleDetail", {
       vehicleId,
       startDate,
@@ -341,7 +356,7 @@ export default function VehicleListScreen({
       openDetail(vehicleId);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [navigation, startDate, endDate],
+    [navigation, startDate, endDate, loading, error],
   );
 
   const renderCard = useCallback(
@@ -599,7 +614,7 @@ export default function VehicleListScreen({
           <View style={styles.listHeader}>
             {aiSearching && loading ? (
               <View style={styles.aiSearchingRow}>
-                <ActivityIndicator size="small" color={theme.brand} />
+                <ScooterLoading size="inline" />
                 <AppText numberOfLines={2} style={styles.aiSummary}>
                   {t("vehicleList:ai.searching", { seconds: aiElapsed })}
                 </AppText>
@@ -632,7 +647,7 @@ export default function VehicleListScreen({
                     : t("mobile:vehicleList.list.countFound", { total: totalCount })}
               </AppText>
               {loading && items.length > 0 ? (
-                <ActivityIndicator size="small" color={theme.brand} />
+                <ScooterLoading size="inline" />
               ) : null}
               <Pressable onPress={() => setSortVisible(true)} style={styles.sortButton}>
                 <AppText numberOfLines={1} style={styles.sortText}>
@@ -641,18 +656,19 @@ export default function VehicleListScreen({
                 <ChevronDown color={theme.muted} size={15} />
               </Pressable>
             </View>
-            {error ? <AppText style={styles.error}>{error}</AppText> : null}
+            {error ? <View>
+              <AppText style={styles.error}>{error}</AppText>
+              <Pressable accessibilityRole="button" style={styles.resetButton} onPress={() => {
+                if (retryAiQuery.current) void runAiSearch(1, true, retryAiQuery.current);
+                else void fetchPage(1, true, filters, sortBy, currentLoc);
+              }}><AppText style={styles.resetText}>{t("common:retry")}</AppText></Pressable>
+            </View> : null}
           </View>
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.skeletons}>
-              <VehicleCardSkeleton />
-              <VehicleCardSkeleton />
-              <VehicleCardSkeleton />
-              <VehicleCardSkeleton />
-            </View>
-          ) : (
+            <ScooterLoading />
+          ) : error ? undefined : (
             <View style={styles.center}>
               <AppText display style={styles.emptyTitle}>{t("vehicleList:results.emptyTitle")}</AppText>
               <AppText style={styles.muted}>{t("mobile:vehicleList.list.emptyHint")}</AppText>
@@ -670,7 +686,7 @@ export default function VehicleListScreen({
         }
         ListFooterComponent={
           loadingMore ? (
-            <ActivityIndicator color={theme.brand} style={styles.moreLoader} />
+            <ScooterLoading size="compact" style={styles.moreLoader} />
           ) : undefined
         }
       /> : (
