@@ -9,22 +9,21 @@ import { formatVietnamDateTime } from "../bookingDisplay";
 import CheckoutSummary from "./CheckoutSummary";
 import InspectionFinancialSummary from "./InspectionFinancialSummary";
 import InspectionPdfButton from "./InspectionPdfButton";
-import InspectionPhoto from "./InspectionPhoto";
-import { DetailCard, DetailDivider, DetailNotice, DetailPill, DetailSectionHeader, DetailStat } from "./detail/BookingDetailUI";
+import { DetailDivider, DetailNotice, DetailPill, DetailStat } from "./detail/BookingDetailUI";
+import { HandoverCard } from "./HandoverUI";
+import { handoverFont as f, handoverPalette, handoverStyles as s } from "./handoverTheme";
+import { Image } from "react-native";
 
 export default function InspectionReportCard({ booking, report }: { booking?: BookingResponse; report: InspectionReportResponse }) {
   const { t } = useTranslation();
   const { theme } = useTheme();
+  const p = handoverPalette(theme);
   const [selected, setSelected] = useState<string | null>(null);
+  const selectedPhoto = report.images.find(photo => photo.imageUrl === selected);
   const tone = report.requiresRevision ? "danger" : report.isCustomerConfirmed ? "mint" : "warn";
   const statusLabel = report.requiresRevision ? t("mobile:inspection.report.statusRevision") : report.isCustomerConfirmed ? t("booking:inspection.statusConfirmed") : t("booking:inspection.statusAwaiting");
-  return <DetailCard>
-    <DetailSectionHeader
-      icon={ClipboardCheck}
-      subtitle={t("mobile:inspection.report.subtitle", { time: formatVietnamDateTime(report.createdAt) })}
-      title={t(report.type === "CheckIn" ? "mobile:inspection.report.titleCheckIn" : "mobile:inspection.report.titleCheckOut")}
-      right={<DetailPill label={`v${report.version ?? 1}`} tone="brand" />}
-    />
+  return <HandoverCard title={t(report.type === "CheckIn" ? "mobile:inspection.report.titleCheckIn" : "mobile:inspection.report.titleCheckOut")} hint={t("mobile:inspection.report.subtitle", { time: formatVietnamDateTime(report.createdAt) })} tag={`v${report.version ?? 1}`}>
+    <View style={s.body}>
 
     <View style={styles.statusRow}>
       <DetailPill label={statusLabel} tone={tone} />
@@ -70,15 +69,16 @@ export default function InspectionReportCard({ booking, report }: { booking?: Bo
           onPress={() => setSelected(photo.imageUrl)}
           style={styles.photo}
         >
-          <Text style={{ color: theme.muted, marginBottom: 4 }}>{t(`bookingGuide:labels.${photo.photoCategory ?? "Other"}`)}</Text>
-          <InspectionPhoto key={photo.imageUrl} uri={photo.imageUrl} label={t("booking:inspection.gallery.alt", { index: index + 1 })} />
+          <Image source={{ uri: photo.imageUrl }} accessibilityLabel={t("booking:inspection.gallery.alt", { index: index + 1 })} resizeMode="contain" style={{ width: "100%", height: 96, backgroundColor: p.surfaceAlt }} />
+          <View style={{ flexDirection: "row", alignItems: "center", padding: 8, gap: 6 }}><Text style={{ color: p.text, fontFamily: f.medium, fontSize: 11, flex: 1 }}>{t(`bookingGuide:labels.${photo.photoCategory ?? "Other"}`)}</Text><Camera size={12} color={p.muted} /></View>
         </Pressable>
       ))}
     </View>
     <Text style={[styles.hint, { color: theme.muted }]}>{t("mobile:inspection.report.photosHint")}</Text>
 
-    {selected ? <PhotoViewer uri={selected} onClose={() => setSelected(null)} /> : null}
-  </DetailCard>;
+    {selected ? <PhotoViewer uri={selected} label={selectedPhoto?.photoCategory ? t(`bookingGuide:labels.${selectedPhoto.photoCategory}`) : t("mobile:inspection.design.imageTitle", { index: Math.max(1, report.images.findIndex(photo => photo.imageUrl === selected) + 1) })} onClose={() => setSelected(null)} /> : null}
+    </View>
+  </HandoverCard>;
 }
 
 const styles = StyleSheet.create({
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   photosHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   photosTitle: { fontSize: 12, fontWeight: "700" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  photo: { width: "48%" },
+  photo: { width: "48%", borderWidth: 1, borderColor: "#e7e9ef", borderRadius: 10, overflow: "hidden" },
   hint: { fontSize: 10, lineHeight: 14 },
   viewer: { flex: 1, backgroundColor: "#0B0714" },
   viewerActions: { padding: 16 },

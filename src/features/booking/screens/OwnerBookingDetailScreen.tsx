@@ -1,3 +1,5 @@
+import { HandoverHeader, HandoverTrip, HandoverCard } from "../components/HandoverUI";
+import { handoverStyles } from "../components/handoverTheme";
 import ScooterLoading from "@/components/ScooterLoading";
 import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
@@ -227,6 +229,7 @@ export default function OwnerBookingDetailScreen({
   const ownerSettlement = ownerEscrowSettlement(booking);
   const ownerEscrowStatus = escrowStatusPresentation(ownerSettlement.status);
   const activeHandoverReport = handover === "CheckIn" ? checkInReport : checkOutReport;
+  const ScreenHeader = handover ? HandoverHeader : DetailHeader;
 
   const checkInActions = <>
         {actions.createCheckIn && (
@@ -255,10 +258,10 @@ export default function OwnerBookingDetailScreen({
   </>;
 
   return (
-    <View style={styles.screen}>
-      <DetailHeader
-        kicker={handover ? t("mobile:ownerBooking.detail.kicker") : undefined}
-        title={handover ? (handover === "CheckIn" ? t("booking:detail.handoverCheckIn") : t("booking:detail.handoverCheckOut")) : t("mobile:ownerBooking.detail.kicker")}
+    <View style={[styles.screen, handover && { backgroundColor: theme.mode === "dark" ? theme.background : "#f6f7fa" }]}>
+      <ScreenHeader
+        kicker={handover ? `${handover === "CheckIn" ? "CHECK-IN" : "CHECK-OUT"} · ${t("mobile:inspection.design.owner")}` : undefined}
+        title={handover ? t(handover === "CheckIn" ? "mobile:inspection.design.pickupTitle" : "mobile:inspection.design.returnTitle") : t("mobile:ownerBooking.detail.kicker")}
         onBack={handleBack}
         right={
           <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:ownerBooking.detail.chatA11y")} onPress={() => navigation.navigate("BookingChat", { bookingId })} style={styles.headerChat}>
@@ -268,42 +271,26 @@ export default function OwnerBookingDetailScreen({
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {handover ? (
-          <View style={styles.body}>
-            <DetailCard>
-              <View style={styles.handoverHead}>
-                <View style={[styles.handoverIcon, { backgroundColor: handover === "CheckIn" ? p.brandSoft : p.mintSoft }]}>
-                  {handover === "CheckIn"
-                    ? <KeyRound color={p.brand} size={20} strokeWidth={2.1} />
-                    : <PackageCheck color={p.mint} size={20} strokeWidth={2.1} />}
-                </View>
-                <View style={styles.handoverBody}>
-                  <Text style={styles.handoverCode}>{booking.bookingCode}</Text>
-                  <Text style={styles.handoverVehicle} numberOfLines={1}>{booking.vehicleName || t("mobile:ownerBooking.detail.vehicleFallback", { id: booking.vehicleId })}</Text>
-                </View>
-                <DetailPill
-                  label={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? t("booking:status.confirmed") : activeHandoverReport.requiresRevision ? t("mobile:trip.detail.reportStatusRevision") : t("booking:detail.reportAwaiting")) : t("booking:detail.noReport")}
-                  tone={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? "mint" : activeHandoverReport.requiresRevision ? "danger" : "warn") : "neutral"}
-                />
-              </View>
-              <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reloadReport")} disabled={busy !== null} onPress={() => void load()} />
-            </DetailCard>
+          <View style={handoverStyles.content}>
+            <HandoverTrip booking={booking} status={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? t("booking:status.confirmed") : activeHandoverReport.requiresRevision ? t("mobile:trip.detail.reportStatusRevision") : t("booking:detail.reportAwaiting")) : t("booking:detail.noReport")} />
+            <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reloadReport")} disabled={busy !== null} onPress={() => void load()} />
 
             {!dataReady ? <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.staleTitle")} tone="warn">{t("mobile:trip.detail.staleBodyHandover")}</DetailNotice> : null}
 
             {activeHandoverReport ? (
               <InspectionReportCard booking={booking} report={activeHandoverReport} />
             ) : (
-              <DetailCard>
+              <HandoverCard padded>
                 <DetailSectionHeader
                   icon={handover === "CheckIn" ? KeyRound : PackageCheck}
                   title={t("booking:detail.noReport")}
                   subtitle={t("mobile:ownerBooking.handover.placeholderSubtitle")}
                 />
                 <Text style={styles.hint}>{t("mobile:trip.detail.reportPlaceholderHint")}</Text>
-              </DetailCard>
+              </HandoverCard>
             )}
 
-            <DetailCard>
+            <HandoverCard padded>
               <DetailSectionHeader
                 icon={handover === "CheckIn" ? KeyRound : PackageCheck}
                 tone={handover === "CheckIn" ? "brand" : "mint"}
@@ -311,7 +298,7 @@ export default function OwnerBookingDetailScreen({
                 subtitle={t("mobile:trip.detail.confirmHandoverSubtitle")}
               />
               {handover === "CheckIn" ? checkInActions : checkOutActions}
-            </DetailCard>
+            </HandoverCard>
           </View>
         ) : <>
 
