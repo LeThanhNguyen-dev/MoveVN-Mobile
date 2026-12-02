@@ -1,3 +1,4 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
@@ -168,8 +169,7 @@ export default function ContractDetailScreen({
       <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
         {phase === "loading" ? (
           <View style={styles.center}>
-            <ActivityIndicator color={p.brand} />
-            <Text style={styles.centerText}>{t("mobile:contract.detail.loadingContent")}</Text>
+            <ScooterLoading />
           </View>
         ) : phase === "locked" ? (
           <View style={[styles.paper, styles.lockedPaper]}>

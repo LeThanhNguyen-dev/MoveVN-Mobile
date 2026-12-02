@@ -1,3 +1,4 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
 import InspectionSummaryLink from "../components/InspectionSummaryLink";
@@ -13,7 +14,7 @@ import { OutstandingSurcharge } from "../components/CheckoutSummary";import Chec
 import { isDepositExpired, parseServerDate } from "../bookingDisplay";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator, AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+  AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { ViewInstance } from "react-native";
 import TourOverlay from "@/features/onboarding/components/TourOverlay";
 import { useBookingTour } from "@/features/onboarding/bookingTour";
@@ -528,7 +529,7 @@ export default function TripDetailScreen({
           onBack={handleBack}
         />
         <View style={styles.center}>
-          {loading ? <ActivityIndicator color={theme.brand} /> : <Text style={styles.muted}>{t("mobile:trip.detail.loadFailed")}</Text>}
+          {loading ? <ScooterLoading /> : <Text style={styles.muted}>{t("mobile:trip.detail.loadFailed")}</Text>}
         </View>
       </View>
     );

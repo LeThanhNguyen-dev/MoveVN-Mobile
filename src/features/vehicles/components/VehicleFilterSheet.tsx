@@ -1,15 +1,35 @@
-import { Search, X } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Bike,
+  Car,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Layers,
+  LayoutGrid,
+  MapPin,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "lucide-react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Animated,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
-} from "react-native"
+} from "react-native";
 import AppText from "@/components/AppText";
 import { useTranslation } from "react-i18next";
 import { localizedOption } from "@/i18n/liveLabels";
@@ -20,10 +40,14 @@ import type { CatalogBrand, CatalogModel } from "@/features/vehicles/types";
 import {
   getCatalogBrands,
   getCatalogModels,
+  normalizeSearchText,
 } from "@/features/vehicles/services/catalogService";
 import AddressAutocomplete from "@/features/locations/components/AddressAutocomplete";
-import { DualRangeSlider, SingleSlider, SliderCaption } from "@/features/vehicles/components/FilterSlider";
-import { formatVehicleCurrency } from "@/features/vehicles/components/VehicleListCard";
+import {
+  DualRangeSlider,
+  SingleSlider,
+  SliderCaption,
+} from "@/features/vehicles/components/FilterSlider";
 
 export type VehicleListFilters = {
   type: "" | "Car" | "Motorbike";
@@ -85,7 +109,11 @@ export const CAR_BODY_TYPES = [
   localizedOption("SUV", "vehicleList", "options.bodyTypes.suv"),
   localizedOption("Hatchback", "vehicleList", "options.bodyTypes.hatchback"),
   localizedOption("Coupe", "vehicleList", "options.bodyTypes.coupe"),
-  localizedOption("Convertible", "vehicleList", "options.bodyTypes.convertible"),
+  localizedOption(
+    "Convertible",
+    "vehicleList",
+    "options.bodyTypes.convertible",
+  ),
   localizedOption("Pickup", "vehicleList", "options.bodyTypes.pickup"),
   localizedOption("MPV/Minivan", "vehicleList", "options.bodyTypes.mpv"),
   localizedOption("Wagon", "vehicleList", "options.bodyTypes.wagon"),
@@ -124,117 +152,299 @@ type VehicleFilterSheetProps = {
   onClose: () => void;
 };
 
+type Picker = "brand" | "model";
+const COMMON_SEATS = ["4", "5", "7"];
+const BIKE_MAX_PRICE = 300_000;
+const BIKE_FUELS = new Set(["Gasoline", "Electric"]);
+
+function clampRadius(value: string): number {
+  const radius = value ? Number(value) : 10;
+  return Math.min(
+    MAX_RADIUS_KM,
+    Math.max(MIN_RADIUS_KM, Number.isFinite(radius) ? radius : 10),
+  );
+}
+
+function compatibleFilters(filters: VehicleListFilters): VehicleListFilters {
+  if (filters.type === "Motorbike") {
+    return {
+      ...filters,
+      seatCount: "",
+      transmission: "",
+      bodyType: "",
+      fuelType: BIKE_FUELS.has(filters.fuelType) ? filters.fuelType : "",
+    };
+  }
+  return filters.type === "Car" ? { ...filters, bikeType: "" } : { ...filters };
+}
+
+function normalizedFilters(filters: VehicleListFilters): VehicleListFilters {
+  const low = Math.min(
+    MAX_PRICE_LIMIT,
+    Math.max(0, Number(filters.minPrice) || 0),
+  );
+  const high = filters.maxPrice
+    ? Math.min(MAX_PRICE_LIMIT, Math.max(low, Number(filters.maxPrice) || 0))
+    : MAX_PRICE_LIMIT;
+  return compatibleFilters({
+    ...filters,
+    minPrice: filters.minPrice ? String(low) : "",
+    maxPrice: filters.maxPrice ? String(high) : "",
+    radiusKm: String(clampRadius(filters.radiusKm)),
+  });
+}
+
 export default function VehicleFilterSheet({
   visible,
   initial,
   initialAiQuery,
   searching,
-  resultCount,
   onApply,
   onClose,
 }: VehicleFilterSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const slideAnim = useRef(new Animated.Value(0)).current;
-
-  const [draft, setDraft] = useState<VehicleListFilters>(initial);
+  const closing = useRef(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const locationY = useRef(0);
+  const [draft, setDraft] = useState(() => compatibleFilters(initial));
   const [draftAiQuery, setDraftAiQuery] = useState(initialAiQuery);
   const [brands, setBrands] = useState<CatalogBrand[]>([]);
   const [models, setModels] = useState<CatalogModel[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(false);
-
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [brandError, setBrandError] = useState(false);
+  const [modelError, setModelError] = useState(false);
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [moreSeats, setMoreSeats] = useState(false);
+  const [moreBikes, setMoreBikes] = useState(false);
   const [sliding, setSliding] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    setDraft(initial);
+    const next = compatibleFilters(initial);
+    closing.current = false;
+    setDraft(next);
     setDraftAiQuery(initialAiQuery);
-    let cancelled = false;
-    async function load() {
-      setLoadingBrands(true);
-      try {
-        const data = await getCatalogBrands(initial.type || undefined);
-        if (!cancelled) setBrands(data);
-      } catch {
-        if (!cancelled) setBrands([]);
-      } finally {
-        if (!cancelled) setLoadingBrands(false);
-      }
-    }
-    void load();
-    Animated.timing(slideAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
-    return () => {
-      cancelled = true;
-    };
+    setPicker(null);
+    setSliding(false);
+    setMoreSeats(
+      Boolean(next.seatCount && !COMMON_SEATS.includes(next.seatCount)),
+    );
+    setMoreBikes(
+      BIKE_TYPE_OPTIONS.slice(3).some((o) => o.value === next.bikeType),
+    );
+    setAdvancedOpen(
+      Boolean(next.fuelType || next.transmission || next.bodyType),
+    );
+    setLocationOpen(
+      Boolean(next.pickupAddress || (next.customerLat && next.customerLng)),
+    );
+    slideAnim.setValue(0);
+    const animation = Animated.timing(slideAnim, {
+      toValue: 1,
+      duration: 230,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+    // Reopening starts a fresh draft; parent updates while open must not replace edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   useEffect(() => {
-    if (!visible || !draft.brandId) {
-      setModels([]);
-      return;
-    }
+    if (!visible) return;
     let cancelled = false;
-    getCatalogModels(Number(draft.brandId))
+    setBrands([]);
+    setLoadingBrands(true);
+    setBrandError(false);
+    getCatalogBrands(draft.type || undefined)
       .then((data) => {
-        if (!cancelled) setModels(data);
+        if (!cancelled)
+          setBrands(
+            data.filter((b) => !draft.type || b.vehicleType === draft.type),
+          );
       })
       .catch(() => {
-        if (!cancelled) setModels([]);
+        if (!cancelled) setBrandError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBrands(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [visible, draft.brandId]);
+  }, [visible, draft.type, catalogRetry]);
+
+  useEffect(() => {
+    setModels([]);
+    setModelError(false);
+    if (!visible || !draft.brandId) {
+      setLoadingModels(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingModels(true);
+    getCatalogModels(Number(draft.brandId))
+      .then((data) => {
+        if (!cancelled)
+          setModels(data.filter((m) => String(m.brandId) === draft.brandId));
+      })
+      .catch(() => {
+        if (!cancelled) setModelError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingModels(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, draft.brandId, catalogRetry]);
 
   function handleClose() {
-    Animated.timing(slideAnim, { toValue: 0, duration: 200, useNativeDriver: true }).start(() =>
-      onClose(),
-    );
+    if (closing.current) return;
+    closing.current = true;
+    Keyboard.dismiss();
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) onClose();
+    });
   }
 
-  function set<K extends keyof VehicleListFilters>(key: K, value: VehicleListFilters[K]) {
+  function handleBack() {
+    if (picker) {
+      Keyboard.dismiss();
+      setPicker(null);
+    } else handleClose();
+  }
+
+  function set<K extends keyof VehicleListFilters>(
+    key: K,
+    value: VehicleListFilters[K],
+  ) {
     setDraft((prev) => ({ ...prev, [key]: value }));
   }
 
+  function changeType(type: VehicleListFilters["type"]) {
+    if (type === draft.type) return;
+    setDraft((prev) =>
+      compatibleFilters({
+        ...prev,
+        type,
+        brandId: "",
+        brandName: "",
+        modelId: "",
+        modelName: "",
+        seatCount: "",
+        bodyType: "",
+        bikeType: "",
+        transmission: "",
+        minPrice: "",
+        maxPrice: "",
+      }),
+    );
+    setMoreSeats(false);
+    setMoreBikes(false);
+    setSliding(false);
+  }
+
   function handleClear() {
-    setDraft(EMPTY_FILTERS);
+    Keyboard.dismiss();
+    setDraft((prev) => ({ ...EMPTY_FILTERS, type: prev.type }));
     setDraftAiQuery("");
-    setModels([]);
+    setMoreSeats(false);
+    setMoreBikes(false);
+    setAdvancedOpen(false);
+    setLocationOpen(false);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
   }
 
-  function handleSelectPickupAddress(address: string, latitude: number | null, longitude: number | null) {
-    set("pickupAddress", address);
-    set("customerLat", latitude != null ? String(latitude) : "");
-    set("customerLng", longitude != null ? String(longitude) : "");
-    if (latitude != null && longitude != null && !draft.radiusKm) set("radiusKm", "10");
+  function openPicker(next: Picker) {
+    Keyboard.dismiss();
+    setPickerQuery("");
+    setPicker(next);
   }
 
-  const priceLow = draft.minPrice ? Number(draft.minPrice) : MIN_PRICE_LIMIT;
-  const priceHigh = draft.maxPrice ? Number(draft.maxPrice) : MAX_PRICE_LIMIT;
-  const radiusValue = draft.radiusKm ? Number(draft.radiusKm) : 10;
-  const showBodyType = draft.type !== "Motorbike";
-  const showBikeType = draft.type !== "Car";
-  const translateY = slideAnim.interpolate({ inputRange: [0, 1], outputRange: [600, 0] });
-
-  function formatCompact(v: number): string {
-    return `${v.toLocaleString("vi-VN")}đ`;
+  function selectCatalog(value: string, label: string) {
+    setDraft((prev) =>
+      picker === "brand"
+        ? {
+            ...prev,
+            brandId: value,
+            brandName: value ? label : "",
+            modelId: "",
+            modelName: "",
+          }
+        : { ...prev, modelId: value, modelName: value ? label : "" },
+    );
+    Keyboard.dismiss();
+    setPicker(null);
   }
 
-  function normalizePriceBounds() {
-    const lo = draft.minPrice ? Math.max(MIN_PRICE_LIMIT, Math.min(Number(draft.minPrice), priceHigh)) : MIN_PRICE_LIMIT;
-    const hi = draft.maxPrice ? Math.min(MAX_PRICE_LIMIT, Math.max(Number(draft.maxPrice), lo)) : MAX_PRICE_LIMIT;
-    set("minPrice", lo <= MIN_PRICE_LIMIT ? "" : String(lo));
-    set("maxPrice", hi >= MAX_PRICE_LIMIT ? "" : String(hi));
-  }
-
-  function normalizeRadius() {
-    const v = draft.radiusKm ? Number(draft.radiusKm) : 10;
-    const clamped = Math.min(MAX_RADIUS_KM, Math.max(MIN_RADIUS_KM, Number.isFinite(v) ? v : 10));
-    set("radiusKm", String(clamped));
-  }
+  const priceLimit = Math.min(
+    MAX_PRICE_LIMIT,
+    Math.max(
+      draft.type === "Motorbike" ? BIKE_MAX_PRICE : MAX_PRICE_LIMIT,
+      Number(draft.minPrice) || 0,
+      Number(draft.maxPrice) || 0,
+    ),
+  );
+  const priceLow = Math.min(
+    priceLimit,
+    Number(draft.minPrice) || MIN_PRICE_LIMIT,
+  );
+  const priceHigh = Math.max(
+    priceLow,
+    Math.min(priceLimit, draft.maxPrice ? Number(draft.maxPrice) : priceLimit),
+  );
+  const hasCoordinates = Boolean(draft.customerLat && draft.customerLng);
+  const radiusValue = clampRadius(draft.radiusKm);
+  const formatNumber = (value: string | number) =>
+    value === ""
+      ? ""
+      : Number(value).toLocaleString(
+          i18n.language === "en" ? "en-US" : "vi-VN",
+        );
+  const fuelOptions =
+    draft.type === "Motorbike"
+      ? FUEL_OPTIONS.filter((o) => BIKE_FUELS.has(o.value))
+      : FUEL_OPTIONS;
+  const advancedSummary = [
+    draft.fuelType && getFuelLabel(draft.fuelType),
+    draft.type === "Car" &&
+      draft.transmission &&
+      getTransmissionLabel(draft.transmission),
+    draft.type === "Car" &&
+      draft.bodyType &&
+      (CAR_BODY_TYPES.find((option) => option.value === draft.bodyType)
+        ?.label ??
+        draft.bodyType),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const pickerLoading = picker === "brand" ? loadingBrands : loadingModels;
+  const pickerError = picker === "brand" ? brandError : modelError;
+  const selectedId = picker === "brand" ? draft.brandId : draft.modelId;
+  const catalogOptions = (picker === "brand" ? brands : models).map((item) => ({
+    value: String(item.id),
+    label: item.name,
+  }));
+  const pickerOptions = [
+    { value: "", label: t("vehicleList:options.all") },
+    ...catalogOptions,
+  ].filter((o) =>
+    normalizeSearchText(o.label).includes(normalizeSearchText(pickerQuery)),
+  );
 
   function renderChips(
     options: { value: string; label: string }[],
@@ -243,26 +453,24 @@ export default function VehicleFilterSheet({
   ) {
     return (
       <View style={styles.chipWrap}>
-        <Pressable
-          onPress={() => onPick("")}
-          style={[styles.chip, !current && styles.chipActive]}
-        >
-          <AppText style={[styles.chipText, !current && styles.chipTextActive]}>
-            {t("vehicleList:options.all")}
-          </AppText>
-        </Pressable>
-        {options.map((o) => {
-          const active = current === o.value;
-          return (
-            <Pressable
-              key={o.value}
-              onPress={() => onPick(active ? "" : o.value)}
-              style={[styles.chip, active && styles.chipActive]}
+        {options.map((o) => (
+          <Pressable
+            key={o.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: current === o.value }}
+            onPress={() => onPick(current === o.value ? "" : o.value)}
+            style={[styles.chip, current === o.value && styles.chipActive]}
+          >
+            <AppText
+              style={[
+                styles.chipText,
+                current === o.value && styles.chipTextActive,
+              ]}
             >
-              <AppText style={[styles.chipText, active && styles.chipTextActive]}>{o.label}</AppText>
-            </Pressable>
-          );
-        })}
+              {o.label}
+            </AppText>
+          </Pressable>
+        ))}
       </View>
     );
   }
@@ -274,421 +482,996 @@ export default function VehicleFilterSheet({
       statusBarTranslucent
       navigationBarTranslucent
       animationType="fade"
-      onRequestClose={handleClose}
+      onRequestClose={handleBack}
     >
-      <View style={styles.overlay}>
-      <Pressable style={styles.backdrop} onPress={handleClose} accessibilityLabel={t("mobile:vehicleList.filters.closeAria")} />
-      <Animated.View
-        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16), transform: [{ translateY }] }]}
+      <KeyboardAvoidingView
+        style={styles.overlay}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
+        <Pressable
+          style={styles.backdrop}
+          onPress={handleClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("mobile:vehicleList.filters.closeAria")}
+        />
+        <Animated.View
+          accessibilityViewIsModal
+          style={[
+            styles.sheet,
+            {
+              paddingBottom: Math.max(insets.bottom, 16),
+              transform: [
+                {
+                  translateY: slideAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [600, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
           <View style={styles.handle} />
           <View style={styles.header}>
-            <AppText display style={styles.headerTitle}>{t("vehicleList:filters.toggle")}</AppText>
-            <Pressable onPress={handleClose} style={styles.closeButton}>
-              <X color={theme.muted} size={18} />
+            {picker ? (
+              <Pressable
+                onPress={handleBack}
+                style={styles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel={t(
+                  "mobile:vehicleList.filters.backToFilters",
+                )}
+              >
+                <ArrowLeft color={theme.text} size={21} />
+              </Pressable>
+            ) : null}
+            <AppText accessibilityRole="header" style={styles.headerTitle}>
+              {picker === "brand"
+                ? t("mobile:vehicleList.filters.chooseBrand")
+                : picker === "model"
+                  ? t("mobile:vehicleList.filters.chooseModel")
+                  : t("mobile:vehicleList.filters.title")}
+            </AppText>
+            <Pressable
+              onPress={handleClose}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel={t("mobile:vehicleList.filters.closeAria")}
+            >
+              <X color={theme.muted} size={20} />
             </Pressable>
           </View>
 
-          <ScrollView
-            style={styles.body}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            scrollEnabled={!sliding}
-          >
-            <AppText style={styles.label}>{t("mobile:vehicleList.filters.smartSearch")}</AppText>
-            <View style={styles.searchBox}>
-              <Search color={theme.placeholder} size={15} />
-              <TextInput
-                value={draftAiQuery}
-                onChangeText={setDraftAiQuery}
-                placeholder={t("mobile:vehicleList.filters.smartSearchPlaceholder")}
-                placeholderTextColor={theme.placeholder}
-                style={styles.searchInput}
-              />
-              {draftAiQuery ? (
-                <Pressable onPress={() => setDraftAiQuery("")} accessibilityLabel={t("mobile:vehicleList.filters.clearSmartSearchAria")}>
-                  <X color={theme.muted} size={16} />
-                </Pressable>
-              ) : null}
-            </View>
-
-            <AddressAutocomplete
-              value={draft.pickupAddress}
-              onChange={(text) => set("pickupAddress", text)}
-              onSelect={(selected) => handleSelectPickupAddress(selected.address, selected.latitude, selected.longitude)}
-              onManualChange={() => {
-                set("customerLat", "");
-                set("customerLng", "");
-              }}
-              label={t("vehicleList:filters.pickupAddress")}
-              placeholder={t("mobile:vehicleList.filters.pickupPlaceholder")}
-            />
-
-            <View style={styles.sectionHead}>
-              <AppText style={styles.sectionLabel}>{t("vehicleList:radius.label")}</AppText>
-              <View style={styles.kmBox}>
+          {picker ? (
+            <View style={styles.pickerBody}>
+              <View style={styles.pickerSearch}>
+                <Search size={18} color={theme.muted} />
                 <TextInput
-                  value={draft.radiusKm}
-                  onChangeText={(v) => set("radiusKm", v.replace(/[^0-9]/g, ""))}
-                  onBlur={normalizeRadius}
-                  keyboardType="numeric"
-                  style={styles.kmInput}
+                  testID="filter-catalog-search"
+                  value={pickerQuery}
+                  onChangeText={setPickerQuery}
+                  placeholder={
+                    picker === "brand"
+                      ? t("mobile:vehicleList.filters.searchBrand")
+                      : t("mobile:vehicleList.filters.searchModel")
+                  }
+                  accessibilityLabel={
+                    picker === "brand"
+                      ? t("mobile:vehicleList.filters.searchBrand")
+                      : t("mobile:vehicleList.filters.searchModel")
+                  }
+                  placeholderTextColor={theme.placeholder}
+                  style={styles.searchInput}
+                  autoCorrect={false}
                 />
-                <AppText style={styles.kmSuffix}>km</AppText>
-              </View>
-            </View>
-            <SingleSlider
-              min={MIN_RADIUS_KM}
-              max={MAX_RADIUS_KM}
-              step={1}
-              value={radiusValue}
-              onChange={(v) => set("radiusKm", String(v))}
-              onDragStateChange={setSliding}
-            />
-            <SliderCaption left="1km" right="200km" />
-            {!draft.customerLat || !draft.customerLng ? (
-              <AppText style={styles.hint}>{t("mobile:vehicleList.filters.radiusHint")}</AppText>
-            ) : null}
-
-            <AppText style={styles.label}>{t("vehicleList:filters.type")}</AppText>
-            <View style={styles.chipRow}>
-              {[
-                { value: "", label: t("vehicleList:options.all") },
-                { value: "Car", label: t("common:car") },
-                { value: "Motorbike", label: t("common:motorbike") },
-              ].map((o) => {
-                const active = draft.type === o.value;
-                return (
+                {pickerQuery ? (
                   <Pressable
-                    key={o.label}
-                    onPress={() => {
-                      set("type", o.value as VehicleListFilters["type"]);
-                      set("brandId", "");
-                      set("brandName", "");
-                      set("modelId", "");
-                      set("modelName", "");
-                      set("bodyType", "");
-                      set("bikeType", "");
-                      setModels([]);
-                      getCatalogBrands(o.value || undefined)
-                        .then(setBrands)
-                        .catch(() => setBrands([]));
-                    }}
-                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setPickerQuery("")}
+                    style={styles.smallIconButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(
+                      "mobile:vehicleList.filters.clearCatalogSearch",
+                    )}
                   >
-                    <AppText style={[styles.chipText, active && styles.chipTextActive]}>{o.label}</AppText>
+                    <X size={17} color={theme.muted} />
                   </Pressable>
-                );
-              })}
+                ) : null}
+              </View>
+              {pickerLoading ? (
+                <View style={styles.pickerState}>
+                  <ActivityIndicator color={theme.brand} />
+                  <AppText style={styles.hint}>
+                    {t("mobile:vehicleList.filters.loadingOptions")}
+                  </AppText>
+                </View>
+              ) : pickerError ? (
+                <View style={styles.pickerState}>
+                  <AppText style={styles.hint}>
+                    {t("mobile:vehicleList.filters.optionsError")}
+                  </AppText>
+                  <Pressable
+                    onPress={() => setCatalogRetry((v) => v + 1)}
+                    style={styles.retryButton}
+                    accessibilityRole="button"
+                  >
+                    <AppText style={styles.linkText}>
+                      {t("common:retry")}
+                    </AppText>
+                  </Pressable>
+                </View>
+              ) : (
+                <FlatList
+                  data={pickerOptions}
+                  keyExtractor={(item) => item.value || "all"}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  renderItem={({ item }) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        selected: selectedId === item.value,
+                      }}
+                      onPress={() => selectCatalog(item.value, item.label)}
+                      style={styles.pickerOption}
+                    >
+                      <AppText
+                        style={[
+                          styles.pickerOptionText,
+                          selectedId === item.value && styles.selectedText,
+                        ]}
+                      >
+                        {item.label}
+                      </AppText>
+                      {selectedId === item.value ? (
+                        <Check size={20} color={theme.brand} />
+                      ) : null}
+                    </Pressable>
+                  )}
+                  ListEmptyComponent={
+                    <AppText style={styles.emptyText}>
+                      {t("mobile:vehicleList.filters.noOptions")}
+                    </AppText>
+                  }
+                />
+              )}
             </View>
+          ) : (
+            <>
+              <ScrollView
+                ref={scrollRef}
+                style={styles.body}
+                contentContainerStyle={styles.bodyContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                scrollEnabled={!sliding}
+              >
+                <View style={styles.typeSwitch}>
+                  {(
+                    [
+                      {
+                        value: "",
+                        label: t("vehicleList:options.all"),
+                        Icon: LayoutGrid,
+                      },
+                      { value: "Car", label: t("common:car"), Icon: Car },
+                      {
+                        value: "Motorbike",
+                        label: t("common:motorbike"),
+                        Icon: Bike,
+                      },
+                    ] as const
+                  ).map(({ value, label, Icon }) => (
+                    <Pressable
+                      key={value}
+                      testID={`filter-type-${value || "all"}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: draft.type === value }}
+                      onPress={() => changeType(value)}
+                      style={[
+                        styles.typeOption,
+                        draft.type === value && styles.typeOptionActive,
+                      ]}
+                    >
+                      <Icon
+                        size={18}
+                        color={draft.type === value ? theme.brand : theme.muted}
+                      />
+                      <AppText
+                        numberOfLines={1}
+                        style={[
+                          styles.typeText,
+                          draft.type === value && styles.selectedText,
+                        ]}
+                      >
+                        {label}
+                      </AppText>
+                    </Pressable>
+                  ))}
+                </View>
 
-            <AppText style={styles.label}>{t("vehicleList:filters.brand")}</AppText>
-            {loadingBrands ? (
-              <ActivityIndicator color={theme.brand} style={styles.loader} />
-            ) : (
-              <View style={styles.chipWrap}>
-                <Pressable
-                  onPress={() => {
-                    set("brandId", "");
-                    set("brandName", "");
-                    set("modelId", "");
-                    set("modelName", "");
+                <View style={styles.section}>
+                  <View style={styles.aiHeading}>
+                    <AppText style={styles.sectionLabel}>
+                      {t("mobile:vehicleList.filters.smartSearch")}
+                    </AppText>
+                    <View style={styles.aiBadge}>
+                      <AppText style={styles.aiBadgeText}>AI</AppText>
+                    </View>
+                  </View>
+                  <View style={styles.searchBox}>
+                    <Sparkles color={theme.brand} size={18} />
+                    <TextInput
+                      testID="filter-ai-query"
+                      value={draftAiQuery}
+                      onChangeText={setDraftAiQuery}
+                      accessibilityLabel={t(
+                        "mobile:vehicleList.filters.smartSearch",
+                      )}
+                      placeholder={
+                        draft.type === "Motorbike"
+                          ? t(
+                              "mobile:vehicleList.filters.smartSearchBikePlaceholder",
+                            )
+                          : t(
+                              "mobile:vehicleList.filters.smartSearchPlaceholder",
+                            )
+                      }
+                      placeholderTextColor={theme.placeholder}
+                      style={styles.searchInput}
+                      returnKeyType="done"
+                    />
+                    {draftAiQuery ? (
+                      <Pressable
+                        onPress={() => setDraftAiQuery("")}
+                        style={styles.smallIconButton}
+                        accessibilityRole="button"
+                        accessibilityLabel={t(
+                          "mobile:vehicleList.filters.clearSmartSearchAria",
+                        )}
+                      >
+                        <X color={theme.muted} size={17} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+
+                <View style={styles.section}>
+                  <View style={styles.sectionHead}>
+                    <AppText style={styles.sectionLabel}>
+                      {t("mobile:vehicleList.filters.rentalPrice")}
+                    </AppText>
+                    <AppText style={styles.sectionUnit}>
+                      {t("mobile:vehicleList.map.perDaySuffix")}
+                    </AppText>
+                  </View>
+                  <View style={styles.priceInputs}>
+                    <View style={styles.priceField}>
+                      <AppText style={styles.miniLabel}>
+                        {t("vehicleList:price.from")}
+                      </AppText>
+                      <View style={styles.priceValue}>
+                        <TextInput
+                          testID="filter-min-price"
+                          value={formatNumber(draft.minPrice)}
+                          onChangeText={(v) =>
+                            set("minPrice", v.replace(/[^0-9]/g, ""))
+                          }
+                          onBlur={() =>
+                            setDraft((prev) => normalizedFilters(prev))
+                          }
+                          placeholder="0"
+                          accessibilityLabel={t("vehicleList:price.minAria")}
+                          placeholderTextColor={theme.placeholder}
+                          keyboardType="number-pad"
+                          style={styles.priceInput}
+                        />
+                        <AppText style={styles.currency}>đ</AppText>
+                      </View>
+                    </View>
+                    <AppText style={styles.priceDash}>–</AppText>
+                    <View style={styles.priceField}>
+                      <AppText style={styles.miniLabel}>
+                        {t("vehicleList:price.to")}
+                      </AppText>
+                      <View style={styles.priceValue}>
+                        <TextInput
+                          testID="filter-max-price"
+                          value={formatNumber(draft.maxPrice)}
+                          onChangeText={(v) =>
+                            set("maxPrice", v.replace(/[^0-9]/g, ""))
+                          }
+                          onBlur={() =>
+                            setDraft((prev) => normalizedFilters(prev))
+                          }
+                          placeholder={t(
+                            "mobile:vehicleList.filters.noPriceLimit",
+                          )}
+                          accessibilityLabel={t("vehicleList:price.maxAria")}
+                          placeholderTextColor={theme.placeholder}
+                          keyboardType="number-pad"
+                          style={styles.priceInput}
+                        />
+                        <AppText style={styles.currency}>đ</AppText>
+                      </View>
+                    </View>
+                  </View>
+                  <DualRangeSlider
+                    min={MIN_PRICE_LIMIT}
+                    max={priceLimit}
+                    step={draft.type === "Motorbike" ? 10_000 : PRICE_STEP}
+                    low={priceLow}
+                    high={priceHigh}
+                    onLowChange={(v) =>
+                      set("minPrice", v <= MIN_PRICE_LIMIT ? "" : String(v))
+                    }
+                    onHighChange={(v) =>
+                      set("maxPrice", v >= priceLimit ? "" : String(v))
+                    }
+                    onDragStateChange={setSliding}
+                  />
+                  <SliderCaption
+                    left="0đ"
+                    right={`${formatNumber(priceLimit)}đ+`}
+                  />
+                </View>
+
+                <View
+                  onLayout={(event) => {
+                    locationY.current = event.nativeEvent.layout.y;
                   }}
-                  style={[styles.chip, !draft.brandId && styles.chipActive]}
+                  style={[styles.accordion, styles.locationSection]}
                 >
-                  <AppText style={[styles.chipText, !draft.brandId && styles.chipTextActive]}>
-                    {t("vehicleList:options.all")}
+                  <Pressable
+                    testID="filter-location-toggle"
+                    onPress={() => setLocationOpen((v) => !v)}
+                    style={styles.disclosure}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: locationOpen }}
+                  >
+                    <MapPin size={18} color={theme.muted} />
+                    <AppText style={styles.rowLabel}>
+                      {t("mobile:vehicleList.filters.location")}
+                    </AppText>
+                    <AppText numberOfLines={1} style={styles.rowValue}>
+                      {hasCoordinates
+                        ? `${draft.radiusKm || "10"} km`
+                        : t("mobile:vehicleList.filters.addAddress")}
+                    </AppText>
+                    {locationOpen ? (
+                      <ChevronUp size={16} color={theme.placeholder} />
+                    ) : (
+                      <ChevronDown size={16} color={theme.placeholder} />
+                    )}
+                  </Pressable>
+                  {locationOpen ? (
+                    <View style={styles.accordionBody}>
+                      <AddressAutocomplete
+                        value={draft.pickupAddress}
+                        locale={i18n.language === "en" ? "en" : "vi"}
+                        onChange={(value) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            pickupAddress: value,
+                            customerLat: "",
+                            customerLng: "",
+                          }))
+                        }
+                        onSelect={(selected) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            pickupAddress: selected.address,
+                            customerLat:
+                              selected.latitude != null
+                                ? String(selected.latitude)
+                                : "",
+                            customerLng:
+                              selected.longitude != null
+                                ? String(selected.longitude)
+                                : "",
+                            radiusKm: prev.radiusKm || "10",
+                          }))
+                        }
+                        onManualChange={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            customerLat: "",
+                            customerLng: "",
+                          }))
+                        }
+                        onFocusInput={() =>
+                          scrollRef.current?.scrollTo({
+                            y: locationY.current,
+                            animated: true,
+                          })
+                        }
+                        label={t("vehicleList:filters.pickupAddress")}
+                        placeholder={t(
+                          "mobile:vehicleList.filters.pickupPlaceholder",
+                        )}
+                      />
+                      {hasCoordinates ? (
+                        <View style={styles.radiusSection}>
+                          <View style={styles.sectionHead}>
+                            <AppText style={styles.radiusLabel}>
+                              {t("vehicleList:radius.label")}
+                            </AppText>
+                            <View style={styles.kmBox}>
+                              <TextInput
+                                testID="filter-radius"
+                                value={draft.radiusKm}
+                                onChangeText={(v) =>
+                                  set("radiusKm", v.replace(/[^0-9]/g, ""))
+                                }
+                                onBlur={() =>
+                                  setDraft((prev) => normalizedFilters(prev))
+                                }
+                                accessibilityLabel={t(
+                                  "vehicleList:radius.aria",
+                                )}
+                                keyboardType="number-pad"
+                                style={styles.kmInput}
+                              />
+                              <AppText style={styles.sectionUnit}>km</AppText>
+                            </View>
+                          </View>
+                          <SingleSlider
+                            min={MIN_RADIUS_KM}
+                            max={MAX_RADIUS_KM}
+                            step={1}
+                            value={radiusValue}
+                            onChange={(v) => set("radiusKm", String(v))}
+                            onDragStateChange={setSliding}
+                          />
+                          <SliderCaption left="1 km" right="200 km" />
+                        </View>
+                      ) : (
+                        <AppText style={styles.hint}>
+                          {t("mobile:vehicleList.filters.radiusHint")}
+                        </AppText>
+                      )}
+                    </View>
+                  ) : null}
+                </View>
+
+                {draft.type === "Car" ? (
+                  <View style={styles.section}>
+                    <AppText style={styles.sectionTitle}>
+                      {t("vehicleList:filters.seats")}
+                    </AppText>
+                    {renderChips(
+                      (moreSeats ? SEAT_OPTIONS : COMMON_SEATS).map(
+                        (value) => ({
+                          value,
+                          label: t("vehicleList:options.seats", {
+                            seats: value,
+                          }),
+                        }),
+                      ),
+                      draft.seatCount,
+                      (v) => set("seatCount", v),
+                    )}
+                    <Pressable
+                      testID="filter-more-seats"
+                      onPress={() => setMoreSeats((v) => !v)}
+                      style={styles.moreButton}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: moreSeats }}
+                    >
+                      <AppText style={styles.moreText}>
+                        {moreSeats
+                          ? t("mobile:vehicleList.filters.showLess")
+                          : t("mobile:vehicleList.filters.moreSeats")}
+                      </AppText>
+                      {moreSeats ? (
+                        <ChevronUp size={14} color={theme.muted} />
+                      ) : (
+                        <ChevronDown size={14} color={theme.muted} />
+                      )}
+                    </Pressable>
+                  </View>
+                ) : draft.type === "Motorbike" ? (
+                  <View style={styles.section}>
+                    <AppText style={styles.sectionTitle}>
+                      {t("vehicleList:filters.bikeType")}
+                    </AppText>
+                    {renderChips(
+                      moreBikes
+                        ? BIKE_TYPE_OPTIONS
+                        : BIKE_TYPE_OPTIONS.slice(0, 3),
+                      draft.bikeType,
+                      (v) => set("bikeType", v),
+                    )}
+                    <Pressable
+                      testID="filter-more-bikes"
+                      onPress={() => setMoreBikes((v) => !v)}
+                      style={styles.moreButton}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: moreBikes }}
+                    >
+                      <AppText style={styles.moreText}>
+                        {moreBikes
+                          ? t("mobile:vehicleList.filters.showLess")
+                          : t("mobile:vehicleList.filters.moreBikeTypes")}
+                      </AppText>
+                      {moreBikes ? (
+                        <ChevronUp size={14} color={theme.muted} />
+                      ) : (
+                        <ChevronDown size={14} color={theme.muted} />
+                      )}
+                    </Pressable>
+                  </View>
+                ) : null}
+
+                <View style={styles.rows}>
+                  <Pressable
+                    testID="filter-brand"
+                    onPress={() => openPicker("brand")}
+                    style={styles.disclosure}
+                    accessibilityRole="button"
+                  >
+                    <ShieldCheck size={18} color={theme.muted} />
+                    <AppText style={styles.rowLabel}>
+                      {t("vehicleList:filters.brand")}
+                    </AppText>
+                    <AppText
+                      numberOfLines={1}
+                      style={[
+                        styles.rowValue,
+                        Boolean(draft.brandId) && styles.selectedText,
+                      ]}
+                    >
+                      {draft.brandName || t("vehicleList:options.all")}
+                    </AppText>
+                    <ChevronRight size={16} color={theme.placeholder} />
+                  </Pressable>
+                  <Pressable
+                    testID="filter-model"
+                    disabled={!draft.brandId}
+                    accessibilityState={{ disabled: !draft.brandId }}
+                    onPress={() => openPicker("model")}
+                    style={[
+                      styles.disclosure,
+                      styles.rowBorder,
+                      !draft.brandId && styles.disabledRow,
+                    ]}
+                    accessibilityRole="button"
+                  >
+                    <Layers size={18} color={theme.muted} />
+                    <AppText style={styles.rowLabel}>
+                      {t("vehicleList:filters.model")}
+                    </AppText>
+                    <AppText
+                      numberOfLines={1}
+                      style={[
+                        styles.rowValue,
+                        Boolean(draft.modelId) && styles.selectedText,
+                      ]}
+                    >
+                      {draft.modelName ||
+                        (draft.brandId
+                          ? t("vehicleList:options.all")
+                          : t("vehicleList:filters.chooseBrandFirst"))}
+                    </AppText>
+                    <ChevronRight size={16} color={theme.placeholder} />
+                  </Pressable>
+                </View>
+
+                <View style={styles.accordion}>
+                  <Pressable
+                    testID="filter-advanced-toggle"
+                    onPress={() => setAdvancedOpen((v) => !v)}
+                    style={styles.disclosure}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: advancedOpen }}
+                  >
+                    <SlidersHorizontal size={18} color={theme.muted} />
+                    <AppText style={styles.rowLabel}>
+                      {t("mobile:vehicleList.filters.advanced")}
+                    </AppText>
+                    <AppText numberOfLines={1} style={styles.rowValue}>
+                      {advancedSummary ||
+                        t("mobile:vehicleList.filters.optional")}
+                    </AppText>
+                    {advancedOpen ? (
+                      <ChevronUp size={16} color={theme.placeholder} />
+                    ) : (
+                      <ChevronDown size={16} color={theme.placeholder} />
+                    )}
+                  </Pressable>
+                  {advancedOpen ? (
+                    <View style={styles.accordionBody}>
+                      <AppText style={styles.sectionTitle}>
+                        {t("vehicleList:filters.fuel")}
+                      </AppText>
+                      {renderChips(fuelOptions, draft.fuelType, (v) =>
+                        set("fuelType", v),
+                      )}
+                      {draft.type === "Car" ? (
+                        <>
+                          <AppText style={styles.advancedTitle}>
+                            {t("vehicleList:filters.transmission")}
+                          </AppText>
+                          {renderChips(
+                            TRANSMISSION_OPTIONS,
+                            draft.transmission,
+                            (v) => set("transmission", v),
+                          )}
+                          <AppText style={styles.advancedTitle}>
+                            {t("mobile:vehicleList.filters.bodyTypeLabel")}
+                          </AppText>
+                          {renderChips(CAR_BODY_TYPES, draft.bodyType, (v) =>
+                            set("bodyType", v),
+                          )}
+                        </>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              </ScrollView>
+              <View style={styles.footer}>
+                <Pressable
+                  testID="filter-reset"
+                  onPress={handleClear}
+                  style={styles.resetButton}
+                  accessibilityRole="button"
+                >
+                  <AppText style={styles.clearText}>
+                    {t("mobile:vehicleList.filters.reset")}
                   </AppText>
                 </Pressable>
-                {brands.map((b) => {
-                  const active = draft.brandId === String(b.id);
-                  return (
-                    <Pressable
-                      key={b.id}
-                      onPress={() => {
-                        set("brandId", active ? "" : String(b.id));
-                        set("brandName", active ? "" : b.name);
-                        set("modelId", "");
-                        set("modelName", "");
-                      }}
-                      style={[styles.chip, active && styles.chipActive]}
-                    >
-                      <AppText style={[styles.chipText, active && styles.chipTextActive]}>{b.name}</AppText>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-
-            {draft.brandId ? (
-              <>
-                <AppText style={styles.label}>{t("vehicleList:filters.model")}</AppText>
-                <View style={styles.chipWrap}>
-                  <Pressable
-                    onPress={() => {
-                      set("modelId", "");
-                      set("modelName", "");
-                    }}
-                    style={[styles.chip, !draft.modelId && styles.chipActive]}
-                  >
-                    <AppText style={[styles.chipText, !draft.modelId && styles.chipTextActive]}>
-                      {t("vehicleList:options.all")}
+                <Pressable
+                  testID="filter-apply"
+                  disabled={searching}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: searching, busy: searching }}
+                  onPress={() => {
+                    if (searching || closing.current) return;
+                    onApply(normalizedFilters(draft), draftAiQuery.trim());
+                    handleClose();
+                  }}
+                  style={[
+                    styles.doneButton,
+                    searching && styles.doneButtonDisabled,
+                  ]}
+                >
+                  {searching ? (
+                    <ActivityIndicator size="small" color={theme.onBrand} />
+                  ) : (
+                    <AppText style={styles.doneText}>
+                      {t("mobile:vehicleList.filters.viewResults")}
                     </AppText>
-                  </Pressable>
-                  {models.map((m) => {
-                    const active = draft.modelId === String(m.id);
-                    return (
-                      <Pressable
-                        key={m.id}
-                        onPress={() => {
-                          set("modelId", active ? "" : String(m.id));
-                          set("modelName", active ? "" : m.name);
-                        }}
-                        style={[styles.chip, active && styles.chipActive]}
-                      >
-                        <AppText style={[styles.chipText, active && styles.chipTextActive]}>
-                          {m.name}
-                        </AppText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </>
-            ) : null}
-
-            {showBodyType ? (
-              <>
-                <AppText style={styles.label}>{t("mobile:vehicleList.filters.bodyTypeLabel")}</AppText>
-                {renderChips(CAR_BODY_TYPES, draft.bodyType, (v) => set("bodyType", v))}
-              </>
-            ) : null}
-
-            {showBikeType ? (
-              <>
-                <AppText style={styles.label}>{t("vehicleList:filters.bikeType")}</AppText>
-                {renderChips(BIKE_TYPE_OPTIONS, draft.bikeType, (v) => set("bikeType", v))}
-              </>
-            ) : null}
-
-            <AppText style={styles.label}>{t("vehicleList:filters.fuel")}</AppText>
-            {renderChips(FUEL_OPTIONS, draft.fuelType, (v) => set("fuelType", v))}
-
-            <AppText style={styles.label}>{t("vehicleList:filters.transmission")}</AppText>
-            {renderChips(TRANSMISSION_OPTIONS, draft.transmission, (v) => set("transmission", v))}
-
-            <AppText style={styles.label}>{t("vehicleList:filters.seats")}</AppText>
-            <View style={styles.chipWrap}>
-              <Pressable
-                onPress={() => set("seatCount", "")}
-                style={[styles.chip, !draft.seatCount && styles.chipActive]}
-              >
-                <AppText style={[styles.chipText, !draft.seatCount && styles.chipTextActive]}>
-                  {t("vehicleList:options.all")}
-                </AppText>
-              </Pressable>
-              {SEAT_OPTIONS.map((s) => {
-                const active = draft.seatCount === s;
-                return (
-                  <Pressable
-                    key={s}
-                    onPress={() => set("seatCount", active ? "" : s)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <AppText style={[styles.chipText, active && styles.chipTextActive]}>
-                      {t("vehicleList:options.seats", { seats: s })}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.sectionHead}>
-              <AppText style={styles.sectionLabel}>{t("vehicleList:price.rangeLabel")}</AppText>
-              <AppText style={styles.sectionSummary}>
-                {formatCompact(priceLow)} – {formatCompact(priceHigh)}
-              </AppText>
-            </View>
-            <View style={styles.priceInputs}>
-              <View style={styles.priceField}>
-                <AppText style={styles.miniLabel}>{t("vehicleList:price.from")}</AppText>
-                <TextInput
-                  value={draft.minPrice}
-                  onChangeText={(v) => set("minPrice", v.replace(/[^0-9]/g, ""))}
-                  onBlur={normalizePriceBounds}
-                  placeholder="0"
-                  placeholderTextColor={theme.placeholder}
-                  keyboardType="numeric"
-                  style={styles.priceInput}
-                />
+                  )}
+                </Pressable>
               </View>
-              <View style={styles.priceField}>
-                <AppText style={styles.miniLabel}>{t("vehicleList:price.to")}</AppText>
-                <TextInput
-                  value={draft.maxPrice}
-                  onChangeText={(v) => set("maxPrice", v.replace(/[^0-9]/g, ""))}
-                  onBlur={normalizePriceBounds}
-                  placeholder="2.000.000"
-                  placeholderTextColor={theme.placeholder}
-                  keyboardType="numeric"
-                  style={styles.priceInput}
-                />
-              </View>
-            </View>
-            <DualRangeSlider
-              min={MIN_PRICE_LIMIT}
-              max={MAX_PRICE_LIMIT}
-              step={PRICE_STEP}
-              low={priceLow}
-              high={priceHigh}
-              onLowChange={(v) => set("minPrice", v <= MIN_PRICE_LIMIT ? "" : String(v))}
-              onHighChange={(v) => set("maxPrice", v >= MAX_PRICE_LIMIT ? "" : String(v))}
-              onDragStateChange={setSliding}
-            />
-            <SliderCaption left="0đ" right="2.000.000đ" />
-            <View style={styles.bottomPad} />
-          </ScrollView>
-
-          <View style={styles.footer}>
-            <Pressable onPress={handleClear}>
-              <AppText style={styles.clearText}>{t("mobile:vehicleList.filters.reset")}</AppText>
-            </Pressable>
-            <Pressable
-              disabled={searching}
-              onPress={() => {
-                onApply(draft, draftAiQuery.trim());
-                handleClose();
-              }}
-              style={[styles.doneButton, searching && styles.doneButtonDisabled]}
-            >
-              {searching ? <ActivityIndicator size="small" color={theme.onBrand} /> : (
-                <AppText style={styles.doneText}>
-                  {t("vehicleList:filters.apply")}{resultCount !== undefined ? ` (${resultCount})` : ""}
-                </AppText>
-              )}
-            </Pressable>
-          </View>
+            </>
+          )}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: theme.overlay },
+    overlay: {
+      flex: 1,
+      justifyContent: "flex-end",
+      backgroundColor: theme.overlay,
+    },
     backdrop: { ...StyleSheet.absoluteFill },
     sheet: {
       width: "100%",
-      height: "82%",
+      height: "87%",
       backgroundColor: theme.surface,
-      borderTopLeftRadius: 20,
-      borderTopRightRadius: 20,
-      paddingHorizontal: 20,
-      paddingTop: 8,
-      paddingBottom: 16,
+      borderTopLeftRadius: 26,
+      borderTopRightRadius: 26,
+      paddingTop: 9,
+      overflow: "hidden",
     },
     handle: {
       alignSelf: "center",
-      width: 44,
-      height: 5,
+      width: 36,
+      height: 4,
       borderRadius: 3,
       backgroundColor: theme.border,
-      marginBottom: 10,
+      marginBottom: 3,
     },
-    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "800" },
-    closeButton: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: theme.surfaceAlt,
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingLeft: 20,
+      paddingRight: 10,
+      minHeight: 54,
+      gap: 5,
+    },
+    headerTitle: {
+      flex: 1,
+      color: theme.text,
+      fontSize: 20,
+      fontWeight: "700",
+      letterSpacing: -0.5,
+      paddingVertical: 9,
+    },
+    iconButton: {
+      width: 44,
+      height: 44,
       alignItems: "center",
       justifyContent: "center",
     },
-    body: { flex: 1, marginTop: 8 },
-    label: { color: theme.text, fontSize: 13, fontWeight: "800", marginTop: 14, marginBottom: 8 },
-    searchBox: {
+    smallIconButton: {
+      minWidth: 32,
+      minHeight: 40,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    body: { flex: 1 },
+    bodyContent: { paddingHorizontal: 20, paddingTop: 5, paddingBottom: 16 },
+    typeSwitch: {
+      flexDirection: "row",
+      backgroundColor: theme.surfaceAlt,
+      padding: 4,
+      borderRadius: 14,
+      gap: 3,
+    },
+    typeOption: {
+      flex: 1,
+      minHeight: 44,
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-      borderRadius: 12,
-      backgroundColor: theme.input,
-      paddingHorizontal: 12,
-      height: 44,
+      justifyContent: "center",
+      gap: 6,
+      borderRadius: 10,
+      paddingHorizontal: 4,
     },
-    searchInput: { flex: 1, color: theme.text, fontSize: 14 },
+    typeOptionActive: { backgroundColor: theme.surface },
+    typeText: {
+      color: theme.muted,
+      fontSize: 13,
+      fontWeight: "600",
+      flexShrink: 1,
+    },
+    selectedText: { color: theme.brand },
+    section: { marginTop: 20 },
     sectionHead: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 14,
-      marginBottom: 8,
+      gap: 7,
+      marginBottom: 12,
     },
-    sectionLabel: { color: theme.text, fontSize: 13, fontWeight: "800" },
-    sectionSummary: { color: theme.muted, fontSize: 11, fontWeight: "600" },
-    priceInputs: { flexDirection: "row", gap: 8, marginBottom: 6 },
-    priceField: { flex: 1, gap: 4 },
-    miniLabel: { color: theme.muted, fontSize: 11, fontWeight: "600" },
-    priceInput: {
-      height: 44,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-      borderRadius: 12,
-      backgroundColor: theme.input,
-      paddingHorizontal: 12,
+    sectionLabel: { color: theme.text, fontSize: 14, fontWeight: "700" },
+    sectionTitle: {
       color: theme.text,
       fontSize: 14,
+      fontWeight: "700",
+      marginBottom: 11,
+    },
+    sectionUnit: { color: theme.muted, fontSize: 12 },
+    aiHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 7,
+      marginBottom: 10,
+    },
+    aiBadge: {
+      borderRadius: 4,
+      paddingHorizontal: 5,
+      paddingVertical: 2,
+      backgroundColor: theme.brandSoft,
+    },
+    aiBadgeText: { color: theme.brand, fontSize: 10, fontWeight: "700" },
+    searchBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 9,
+      borderWidth: 1,
+      borderColor: theme.brandBorder,
+      borderRadius: 13,
+      backgroundColor: theme.input,
+      paddingLeft: 12,
+      paddingRight: 6,
+      minHeight: 48,
+    },
+    searchInput: {
+      flex: 1,
+      minWidth: 0,
+      color: theme.text,
+      fontSize: 14,
+      paddingVertical: 12,
+    },
+    priceInputs: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: 12,
+    },
+    priceField: {
+      flex: 1,
+      minWidth: 0,
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 7,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 12,
+    },
+    miniLabel: { color: theme.muted, fontSize: 11 },
+    priceValue: { flexDirection: "row", alignItems: "center", gap: 3 },
+    priceInput: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 4,
+      color: theme.text,
+      fontSize: 16,
+      fontWeight: "600",
+    },
+    currency: { color: theme.muted, fontSize: 12 },
+    priceDash: { color: theme.placeholder, fontSize: 15 },
+    chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    chip: {
+      minHeight: 42,
+      paddingVertical: 10,
+      paddingHorizontal: 13,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: theme.border,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    chipActive: {
+      backgroundColor: theme.brandSoft,
+      borderColor: theme.brandBorder,
+    },
+    chipText: { color: theme.muted, fontSize: 13, fontWeight: "500" },
+    chipTextActive: { color: theme.brand, fontWeight: "700" },
+    moreButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      minHeight: 36,
+      gap: 5,
+      paddingTop: 2,
+    },
+    moreText: { color: theme.muted, fontSize: 12 },
+    rows: {
+      marginTop: 18,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: theme.border,
+    },
+    disclosure: {
+      minHeight: 56,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 10,
+    },
+    rowLabel: { color: theme.text, fontSize: 14, flexShrink: 1 },
+    rowValue: {
+      marginLeft: "auto",
+      maxWidth: "43%",
+      flexShrink: 1,
+      color: theme.muted,
+      fontSize: 12,
+      textAlign: "right",
+    },
+    rowBorder: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: theme.divider,
+    },
+    disabledRow: { opacity: 0.5 },
+    accordion: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: theme.border,
+    },
+    locationSection: {
+      marginTop: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border,
+    },
+    accordionBody: { paddingTop: 2, paddingBottom: 18 },
+    advancedTitle: {
+      color: theme.text,
+      fontSize: 14,
+      fontWeight: "700",
+      marginTop: 18,
+      marginBottom: 11,
+    },
+    radiusSection: { marginTop: 16 },
+    radiusLabel: {
+      color: theme.text,
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "600",
     },
     kmBox: {
       flexDirection: "row",
       alignItems: "center",
-      width: 96,
-      height: 38,
-      borderWidth: StyleSheet.hairlineWidth,
+      gap: 4,
+      width: 85,
+      minHeight: 42,
+      paddingHorizontal: 10,
+      borderWidth: 1,
       borderColor: theme.border,
       borderRadius: 10,
-      backgroundColor: theme.input,
-      paddingHorizontal: 10,
     },
-    kmInput: { flex: 1, color: theme.text, fontSize: 14, fontWeight: "700" },
-    kmSuffix: { color: theme.placeholder, fontSize: 12 },
-    chipRow: { flexDirection: "row", gap: 8 },
-    chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    chip: {
-      paddingHorizontal: 14,
-      height: 36,
-      borderRadius: 18,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-      alignItems: "center",
-      justifyContent: "center",
+    kmInput: {
+      flex: 1,
+      paddingVertical: 7,
+      color: theme.text,
+      fontSize: 15,
+      fontWeight: "600",
     },
-    chipActive: { backgroundColor: theme.brand, borderColor: theme.brand },
-    chipText: { color: theme.muted, fontSize: 13, fontWeight: "700" },
-    chipTextActive: { color: theme.onBrand },
-    loader: { marginVertical: 8 },
-    hint: { color: theme.muted, fontSize: 12, marginTop: 6 },
-    bottomPad: { height: 12 },
+    hint: { color: theme.muted, fontSize: 12, lineHeight: 19, marginTop: 10 },
     footer: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      paddingTop: 12,
+      gap: 18,
+      paddingHorizontal: 20,
+      paddingTop: 13,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.divider,
-      marginTop: 8,
+      borderTopColor: theme.border,
     },
-    clearText: { color: theme.muted, fontSize: 13, fontWeight: "700" },
+    resetButton: {
+      minHeight: 48,
+      justifyContent: "center",
+      paddingHorizontal: 4,
+    },
+    clearText: { color: theme.muted, fontSize: 13, fontWeight: "600" },
     doneButton: {
-      height: 44,
-      paddingHorizontal: 22,
-      borderRadius: 12,
+      flex: 1,
+      minHeight: 48,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      borderRadius: 13,
       backgroundColor: theme.brand,
       alignItems: "center",
       justifyContent: "center",
     },
     doneButtonDisabled: { opacity: 0.55 },
-    doneText: { color: theme.onBrand, fontSize: 14, fontWeight: "800" },
+    doneText: {
+      color: theme.onBrand,
+      fontSize: 14,
+      fontWeight: "700",
+      textAlign: "center",
+    },
+    pickerBody: { flex: 1, paddingHorizontal: 20 },
+    pickerSearch: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 9,
+      paddingLeft: 12,
+      paddingRight: 6,
+      backgroundColor: theme.input,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 12,
+      marginTop: 5,
+      marginBottom: 10,
+    },
+    pickerOption: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      minHeight: 55,
+      paddingVertical: 14,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.divider,
+    },
+    pickerOptionText: { flex: 1, color: theme.text, fontSize: 15 },
+    pickerState: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+    },
+    retryButton: { minHeight: 44, padding: 12, marginTop: 6 },
+    linkText: { color: theme.brand, fontSize: 14, fontWeight: "600" },
+    emptyText: {
+      color: theme.muted,
+      fontSize: 14,
+      lineHeight: 22,
+      textAlign: "center",
+      paddingVertical: 30,
+    },
   });

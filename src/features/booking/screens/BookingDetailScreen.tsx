@@ -1,9 +1,10 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import CheckoutConfirmation from "../components/CheckoutConfirmation";
 import CheckoutEditor from "../components/CheckoutEditor";
 import { OutstandingSurcharge } from "../components/CheckoutSummary";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, AppState, BackHandler, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, BackHandler, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
 import { CalendarDays, CircleCheck, ClipboardCheck, Clock3, CreditCard, KeyRound, MapPin, PackageCheck, ReceiptText, RefreshCw, RotateCcw, Send, ShieldCheck, TriangleAlert, Wallet, XCircle } from "lucide-react-native";
 import { useTheme } from "@/theme/useTheme";
@@ -182,7 +183,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
       title={t("mobile:bookingDetail.header.title")}
       onBack={() => { if (!lock.current) onBack(); }}
     />
-    {!booking && loading ? <View style={styles.center}><ActivityIndicator color={theme.brand} /><Text style={styles.muted}>{t("mobile:bookingDetail.header.loading")}</Text></View> :
+    {!booking && loading ? <View style={styles.center}><ScooterLoading /></View> :
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { if (!lock.current) void load(); }} tintColor={theme.brand} />}>
         {error ? <DetailNotice icon={TriangleAlert} title={t("mobile:bookingDetail.header.loadErrorTitle")} tone="danger">
           {error}

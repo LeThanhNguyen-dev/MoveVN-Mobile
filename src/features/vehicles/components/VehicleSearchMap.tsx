@@ -2,7 +2,6 @@ import { Image } from "expo-image";
 import { Bike, Car, ChevronUp, MapPin } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Linking,
   PanResponder,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native"
 import AppText from "@/components/AppText";
+import ScooterLoading from "@/components/ScooterLoading";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
@@ -114,6 +114,7 @@ export default function VehicleSearchMap({
   const [result, setResult] = useState<MapResult>(() => cachedResult(cacheKey)?.result ?? aiPreview ?? { items: [], totalCount: 0 });
   const [loading, setLoading] = useState(() => !cachedResult(cacheKey)?.result);
   const [error, setError] = useState(false);
+  const [retryVersion, setRetryVersion] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [clusterIds, setClusterIds] = useState<number[] | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -130,7 +131,8 @@ export default function VehicleSearchMap({
       ? aiPreview : null;
     if (completePreview) saveResult(cacheKey, completePreview);
     const cached = completePreview ?? cachedResult(cacheKey)?.result;
-    setResult(cached ?? (aiQuery ? aiPreview : null) ?? { items: [], totalCount: 0 });
+    if (cached) setResult(cached);
+    else if (aiQuery && aiPreview) setResult(aiPreview);
     setLoading(!cached);
     setError(false);
     setSelectedId(null);
@@ -145,7 +147,14 @@ export default function VehicleSearchMap({
         .finally(() => { if (active) setLoading(false); });
     }, aiQuery ? 0 : 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [cacheKey, params, aiQuery, aiFilters, aiSearching, aiPreview]);
+  }, [cacheKey, params, aiQuery, aiFilters, aiSearching, aiPreview, retryVersion]);
+
+  const busy = loading || aiSearching;
+
+  function retry() {
+    if (error) setRetryVersion((value) => value + 1);
+    if (mapError) webRef.current?.reload();
+  }
 
   const located = useMemo(() => result.items.filter(isLocated), [result.items]);
   const points = useMemo<MapVehiclePoint[]>(() => located.map((vehicle) => ({
@@ -199,6 +208,8 @@ export default function VehicleSearchMap({
       if (!message || typeof message !== "object" || !("type" in message)) return;
       if (message.type === "ready") {
         setMapReady(true);
+      } else if (busy || error) {
+        return;
       } else if (message.type === "select" && "id" in message && Number.isInteger(message.id)
         && located.some((vehicle) => vehicle.id === message.id)) {
         setSelectedId(message.id as number);
@@ -250,9 +261,9 @@ export default function VehicleSearchMap({
           <AppText style={styles.attributionLink} onPress={() => void Linking.openURL("https://carto.com/attribution/")}>CARTO</AppText>
         </AppText>
       </View>
-      {loading ? (
+      {busy && !error && !mapError ? (
         <View style={styles.loadingBadge}>
-          <ActivityIndicator size="small" color={theme.brand} />
+          <ScooterLoading size="inline" />
           <AppText style={styles.loadingText}>{t("mobile:vehicleList.map.loading")}</AppText>
         </View>
       ) : null}
@@ -261,6 +272,9 @@ export default function VehicleSearchMap({
           <AppText style={styles.errorText}>{mapError
             ? t("mobile:vehicleList.map.mapError")
             : t("mobile:vehicleList.map.vehiclesError")}</AppText>
+          <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
+            <AppText style={styles.retryText}>{t("common:retry")}</AppText>
+          </Pressable>
         </View>
       ) : null}
       <View style={[styles.sheet, { height: sheetHeight, paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -272,7 +286,8 @@ export default function VehicleSearchMap({
             <View style={styles.sheetHandle} />
             <View style={styles.sheetTitleRow}>
               <View style={styles.sheetTitleWrap}>
-                <AppText display style={styles.sheetTitle}>{clusterIds
+                <AppText display style={styles.sheetTitle}>{busy && !result.items.length
+                  ? t("mobile:vehicleList.map.loading") : clusterIds
                   ? t("vehicleList:map.vehiclesAtLocation", { total: visibleVehicles.length })
                   : t("mobile:vehicleList.map.onMapCount", { total: located.length })}</AppText>
                 {expanded && result.totalCount > located.length ? (
@@ -287,12 +302,13 @@ export default function VehicleSearchMap({
         </View>
         {expanded ? (
           <FlatList
+            accessibilityState={{ busy }}
             data={visibleVehicles}
             keyExtractor={(vehicle) => String(vehicle.id)}
             contentContainerStyle={styles.vehicleList}
             renderItem={({ item }) => (
               <View style={[styles.vehicleRow, selectedId === item.id && styles.vehicleRowSelected]}>
-                <Pressable onPress={() => focusVehicle(item.id)} style={styles.vehicleRowMain}>
+                <Pressable disabled={busy || error} onPress={() => focusVehicle(item.id)} style={styles.vehicleRowMain}>
                   {item.featuredImage ? <Image source={{ uri: item.featuredImage }} style={styles.rowImage} contentFit="cover" />
                     : <View style={styles.rowImageFallback}>{item.vehicleType === "Motorbike"
                       ? <Bike size={25} color={theme.brand} /> : <Car size={25} color={theme.brand} />}</View>}
@@ -306,12 +322,19 @@ export default function VehicleSearchMap({
                     {item.distanceKm != null ? <AppText style={styles.vehicleDistance}>{t("mobile:vehicleList.map.distance", { distance: item.distanceKm.toFixed(1) })}</AppText> : null}
                   </View>
                 </Pressable>
-                <Pressable onPress={() => onOpenVehicle(item.id)} style={styles.detailLink} accessibilityLabel={t("mobile:vehicleList.viewVehicleAria", { title: `${item.brandName} ${item.modelName}` })}>
+                <Pressable disabled={busy || error} onPress={() => onOpenVehicle(item.id)} style={styles.detailLink} accessibilityLabel={t("mobile:vehicleList.viewVehicleAria", { title: `${item.brandName} ${item.modelName}` })}>
                   <AppText style={styles.detailLinkText}>{t("common:viewVehicle")}</AppText>
                 </Pressable>
               </View>
             )}
-            ListEmptyComponent={!loading ? <AppText style={styles.emptyText}>{t("vehicleList:map.empty")}</AppText> : undefined}
+            ListEmptyComponent={busy ? <ScooterLoading size="small" /> : error ? (
+              <View style={styles.emptyState}>
+                <AppText style={styles.errorText}>{t("mobile:vehicleList.map.vehiclesError")}</AppText>
+                <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
+                  <AppText style={styles.retryText}>{t("common:retry")}</AppText>
+                </Pressable>
+              </View>
+            ) : <AppText style={styles.emptyText}>{t("vehicleList:map.empty")}</AppText>}
           />
         ) : null}
       </View>
@@ -330,6 +353,9 @@ const createStyles = (theme: Theme) => StyleSheet.create({
   loadingText: { color: theme.text, fontSize: 12, fontWeight: "700" },
   errorBadge: { position: "absolute", top: 12, alignSelf: "center", borderRadius: 10, backgroundColor: theme.errorSoft, paddingHorizontal: 12, paddingVertical: 8 },
   errorText: { color: theme.error, fontSize: 12, fontWeight: "700" },
+  emptyState: { alignItems: "center", padding: 16, gap: 8 },
+  retry: { alignSelf: "center", paddingHorizontal: 14, paddingVertical: 9 },
+  retryText: { color: theme.brand, fontSize: 13, fontWeight: "700" },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden", elevation: 8 },
   sheetHandleArea: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 7 },
   sheetHandle: { alignSelf: "center", width: 38, height: 4, borderRadius: 2, backgroundColor: theme.border, marginBottom: 7 },
