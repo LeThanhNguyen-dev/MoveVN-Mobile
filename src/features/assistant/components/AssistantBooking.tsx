@@ -4,8 +4,8 @@ import { memo, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, StyleSheet, Text as NativeText, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 
-import type { Theme } from "@/theme/tokens";
-import { useTheme } from "@/theme/useTheme";
+import type { AssistantTheme as Theme } from "../assistantTheme";
+import { useAssistantTheme as useTheme } from "../assistantTheme";
 import { assistantFailure } from "../assistantService";
 import { actionIsExpired } from "@/features/assistant/assistantProtocol";
 import {
@@ -328,17 +328,17 @@ export const AgentBlocks = memo(function AgentBlocks({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    quoteCard: { gap: 4, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface },
-    paymentCard: { gap: 8, marginTop: 8, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 12, padding: 12, backgroundColor: theme.brandSoft },
-    confirmCard: { gap: 8, marginTop: 8, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface },
-    cardTitle: { color: theme.text, fontSize: 13, fontWeight: "800" },
-    body: { color: theme.text, fontSize: 12, lineHeight: 18 },
+    quoteCard: { gap: 4, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 14, backgroundColor: theme.surface },
+    paymentCard: { gap: 8, marginTop: 8, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 16, padding: 14, backgroundColor: theme.brandSoft },
+    confirmCard: { gap: 8, marginTop: 8, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 14, backgroundColor: theme.surface },
+    cardTitle: { color: theme.text, fontSize: 14, fontWeight: "800" },
+    body: { color: theme.text, fontSize: 14, lineHeight: 22 },
     muted: { color: theme.muted, fontSize: 12 },
-    total: { color: theme.text, fontSize: 13, fontWeight: "800" },
+    total: { color: theme.text, fontSize: 14, fontWeight: "800" },
     warn: { color: "#92400e", backgroundColor: "#fef3c7", fontSize: 12, borderRadius: 8, padding: 8 },
     error: { color: theme.danger, fontSize: 12 },
-    primaryButton: { borderRadius: 12, backgroundColor: theme.brand, paddingVertical: 12, alignItems: "center" },
+    primaryButton: { borderRadius: 13, backgroundColor: theme.brand, minHeight: 48, justifyContent: "center", paddingVertical: 12, alignItems: "center" },
     disabled: { opacity: 0.4 },
-    primaryText: { color: "#fff", fontSize: 13, fontWeight: "800" },
-    link: { color: theme.brand, fontSize: 12, fontWeight: "700" },
+    primaryText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+    link: { color: theme.accent, fontSize: 12, fontWeight: "700" },
   });

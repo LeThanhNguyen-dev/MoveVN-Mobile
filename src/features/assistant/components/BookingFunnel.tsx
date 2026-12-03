@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
-import { useTheme } from "@/theme/useTheme";
+import { useAssistantTheme as useTheme } from "../assistantTheme";
 import { Text, TextInput, Pressable, useAssistantLocale } from "../assistantLocale";
 import { assistantDate, rentalParts, rentalInstant } from "../assistantLanguage";
 import { resolveBookingPeriod, type RentalPeriod } from "../assistantBookingPeriod";
@@ -90,12 +90,12 @@ export default function BookingFunnel({ conversationId, vehicles, revision, init
     lock.current = true; setBusy(true); setError("");
     try { await save(draft, slots, true); } finally { lock.current = false; setBusy(false); }
   }
-  const button = { padding: 14, borderRadius: 12, backgroundColor: theme.brandSoft, marginVertical: 4 };
+  const button = { padding: 14, borderRadius: 12, backgroundColor: theme.brandSoft, marginVertical: 4, minHeight: 48 };
   const text = { color: theme.text, fontSize: 14 };
-  const input = { color: theme.text, backgroundColor: theme.input, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12 };
+  const input = { color: theme.text, backgroundColor: theme.input, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 12, minHeight: 48, fontSize: 16 };
   return <View style={{ flex: 1, backgroundColor: theme.background }}>
-    <View style={{ padding: 16, flexDirection: "row", justifyContent: "space-between" }}><Text style={text}>Đặt xe nhanh</Text><Pressable onPress={onClose}><Text style={{ color: theme.brand }}>Đóng</Text></Pressable></View>
-    <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 16, gap: 8 }}>{steps.map((label, index) => <Text key={label} style={{ color: step === index ? theme.brand : theme.muted }}>{index + 1}. {label}</Text>)}</View>
+    <View style={{ padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: theme.brandSoft, borderBottomWidth: 1, borderBottomColor: theme.divider }}><Text style={[text, { fontSize: 17, fontWeight: "800" }]}>Đặt xe nhanh</Text><Pressable onPress={onClose} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}><Text style={{ color: theme.accent }}>Đóng</Text></Pressable></View>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>{steps.map((label, index) => <Text key={label} style={{ color: step === index ? theme.onBrand : theme.muted, backgroundColor: step === index ? theme.brand : theme.input, borderRadius: 12, overflow: "hidden", paddingHorizontal: 10, paddingVertical: 8, fontSize: 12, fontWeight: "700" }}>{index + 1}. {label}</Text>)}</View>
     <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
       {!!error && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error}</Text>}
       {!loaded ? <ActivityIndicator color={theme.brand} /> : draft?.bookingId ? <BookingPaymentCard conversationId={conversationId} bookingId={draft.bookingId} onViewBooking={openBooking} /> : <>
@@ -123,6 +123,6 @@ export default function BookingFunnel({ conversationId, vehicles, revision, init
         {step === 4 && draft && <ConfirmationCard conversationId={conversationId} proposal={draft} onViewBooking={openBooking} />}
       </>}
     </ScrollView>
-    {loaded && !draft?.bookingId && <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 16 }}><Pressable disabled={!step || busy} onPress={() => setStep(value => value - 1)}><Text style={{ color: !step || busy ? theme.muted : theme.brand }}>Quay lại</Text></Pressable>{step < 4 && <Pressable disabled={busy} onPress={() => next()}><Text style={{ color: theme.brand }}>{busy ? "Đang lưu…" : "Tiếp tục"}</Text></Pressable>}</View>}
+    {loaded && !draft?.bookingId && <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 16 }}><Pressable disabled={!step || busy} onPress={() => setStep(value => value - 1)} style={{ minHeight: 48, padding: 12, justifyContent: "center" }}><Text style={{ color: !step || busy ? theme.muted : theme.brand }}>Quay lại</Text></Pressable>{step < 4 && <Pressable disabled={busy} onPress={() => next()} style={{ minHeight: 48, paddingHorizontal: 20, justifyContent: "center", backgroundColor: theme.brand, borderRadius: 14, opacity: busy ? .5 : 1 }}><Text style={{ color: theme.onBrand, fontSize: 14, fontWeight: "800" }}>{busy ? "Đang lưu…" : "Tiếp tục"}</Text></Pressable>}</View>}
   </View>;
 }

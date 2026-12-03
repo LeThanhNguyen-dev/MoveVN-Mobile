@@ -2,12 +2,14 @@ import { Pressable, AssistantLocaleProvider, useAssistantLanguagePreference } fr
 import { useMemo, useRef } from "react";
 import { Animated, Dimensions, KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { Bot, X } from "lucide-react-native";
+import { X } from "lucide-react-native";
 
-import type { Theme } from "@/theme/tokens";
-import { useTheme } from "@/theme/useTheme";
+import type { AssistantTheme as Theme } from "../assistantTheme";
+import { useAssistantTheme as useTheme } from "../assistantTheme";
 import AssistantScreen, { type QuickBookParams } from "@/features/assistant/screens/AssistantScreen";
 import { useAssistantUi } from "@/features/assistant/useAssistantUi";
+
+import AssistantMascot from "./AssistantMascot";
 
 const FAB_SIZE = 56;
 const DEFAULT_RIGHT = 18;
@@ -105,7 +107,7 @@ export default function AssistantFab({
               onPressOut={() => Animated.spring(pressScale, { toValue: 1, useNativeDriver: true, speed: 40, bounciness: 10 }).start()}
               style={styles.fab}
             >
-              <Bot color="#fff" size={26} />
+              <AssistantMascot size={48} mood="wink" animated={!chatOpen} />
             </Pressable>
           </Animated.View>
           <Pressable
@@ -177,13 +179,15 @@ const createStyles = (theme: Theme) =>
     fab: {
       width: FAB_SIZE,
       height: FAB_SIZE,
-      borderRadius: FAB_SIZE / 2,
-      backgroundColor: theme.brand,
+      borderRadius: 19,
+      borderWidth: 1,
+      borderColor: theme.brandBorder,
+      backgroundColor: theme.launcher,
       alignItems: "center",
       justifyContent: "center",
       elevation: 6,
       shadowColor: theme.shadow,
-      shadowOpacity: 0.3,
+      shadowOpacity: 0.2,
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 4 },
     },
@@ -194,7 +198,7 @@ const createStyles = (theme: Theme) =>
       width: 22,
       height: 22,
       borderRadius: 11,
-      backgroundColor: "rgba(0, 0, 0, 0.55)",
+      backgroundColor: theme.brand,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -211,7 +215,7 @@ const createStyles = (theme: Theme) =>
       maxWidth: 560,
       height: "90%",
       minHeight: 0,
-      borderRadius: 22,
+      borderRadius: 26,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
       backgroundColor: theme.background,

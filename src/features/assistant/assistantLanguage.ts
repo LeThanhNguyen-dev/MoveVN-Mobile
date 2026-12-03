@@ -54,6 +54,7 @@ const en: Record<string, string> = {
   "Câu trả lời chưa hữu ích": "Unhelpful response",
   "Chưa nhận được câu trả lời": "No response received yet",
   "MoveVN đang tìm câu trả lời…": "MoveVN is finding an answer…",
+  "Đang gửi tin nhắn…": "Sending message…",
   "Đang tìm xe…": "Finding cars…",
   "Đang kiểm tra ngày trống…": "Checking availability…",
   "Đang tính giá chuyến đi…": "Calculating your quote…",
