@@ -364,7 +364,7 @@ export default function DisputeDetailScreen({
         >
           <View style={styles.stack}>
             {detail.inspectionReports.map((report) => (
-              <InspectionReportCard key={report.id} report={report} />
+              <InspectionReportCard key={report.id} report={report} checkInReport={detail.inspectionReports.find(item => item.type === "CheckIn")} />
             ))}
           </View>
         </Collapsible>

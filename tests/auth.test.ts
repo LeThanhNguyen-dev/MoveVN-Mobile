@@ -60,6 +60,15 @@ describe("Authentication lifecycle", () => {
     expect(app.getToken()).toBeNull();
   });
 
+  it.each(["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"])("shows a connection error for %s without publishing a login session", async code => {
+    const app = await setup();
+    app.bareApiClient.defaults.adapter = async config => { throw new AxiosError("timeout of 20000ms exceeded", code, config); };
+    const failure = await app.service.login({ email: "test@example.com", password: "password" }).catch(error => error);
+    expect(app.service.toApiError(failure).code).toBe("NETWORK");
+    expect(app.service.toApiError(failure).message).not.toContain("20000ms");
+    expect(app.getToken()).toBeNull();
+  });
+
   it("shares a refresh across concurrent 401 requests, rotates tokens and retries", async () => {
     const app = await setup();
     await app.setSession(session());

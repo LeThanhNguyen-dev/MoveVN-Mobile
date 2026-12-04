@@ -25,7 +25,7 @@
       "damageDescriptionPlaceholder": "Vị trí, mức độ hư hại…",
       "photosSectionTitle": "Ảnh xe ({{selected}}/{{total}})",
       "photosSectionSubtitle": "Bắt buộc ít nhất 1 ảnh có watermark",
-      "photosIntro": "Chụp ảnh trực tiếp bằng camera, tối đa 12 ảnh. Kiểm tra watermark ngày giờ trên từng ảnh trước khi gửi.",
+      "photosIntro": "Chụp ảnh trực tiếp bằng camera, tối đa 20 ảnh. Kiểm tra watermark ngày giờ trên từng ảnh trước khi gửi.",
       "photoAlt": "Ảnh chụp xe {{index}} đã có watermark",
       "removePhotoAria": "Xóa ảnh {{index}}",
       "removePhoto": "Xóa / chụp lại",
@@ -50,6 +50,7 @@
       "noDamageBody": "Tình trạng xe được ghi nhận bình thường tại thời điểm lập biên bản.",
       "photosTitle": "Ảnh biên bản ({{total}})",
       "photosHint": "Chạm vào ảnh để kiểm tra ngày giờ và tình trạng xe.",
+      "noPhotos": "Biên bản chưa có ảnh đính kèm.",
       "photoAlt": "Ảnh biên bản xe"
     },
     "camera": {

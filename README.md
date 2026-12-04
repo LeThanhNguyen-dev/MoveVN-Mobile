@@ -6,6 +6,12 @@ Tài liệu này hướng dẫn cách cài đặt môi trường, đăng nhập 
 
 Luồng đặt xe và bàn giao: [Booking, check-in/check-out trên mobile](docs/BOOKING.md).
 
+Khi chạy Expo ở chế độ phát triển, API HTTP dùng IP nội bộ sẽ tự lấy địa chỉ máy
+đang chạy Expo, giữ nguyên cổng và đường dẫn trong `EXPO_PUBLIC_API_BASE_URL`.
+Nhờ đó đổi Wi-Fi không còn khiến app gọi IP cũ. Nếu backend chạy trên máy khác,
+đặt `EXPO_PUBLIC_API_FOLLOW_EXPO_HOST=false` để dùng nguyên địa chỉ đã cấu hình.
+API HTTPS, tên miền và bản build production luôn giữ nguyên địa chỉ cấu hình.
+
 ## Yêu cầu môi trường
 
 Cần cài đặt sẵn các công cụ sau:

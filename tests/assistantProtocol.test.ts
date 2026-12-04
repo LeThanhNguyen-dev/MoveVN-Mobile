@@ -4,6 +4,35 @@ import * as web from "../../MoveVN-FrontEnd/src/features/assistant/assistantProt
 
 for (const [platform, protocol] of [["mobile", mobile], ["web", web]] as const) {
   describe(`${platform} assistant protocol`, () => {
+    it("preserves the original vehicle reference through failed history and retry polling", () => {
+      const context = { vehicleId: 42, source: "assistant_card" as const, sourceMessageId: "source-message-1" };
+      const decodeHistory = protocol.decodeHistory as typeof mobile.decodeHistory;
+      const page = decodeHistory({ items: [{ id: "user:failed", role: "user" as const, requestId: "failed", content: "Cho tôi biết thêm về xe này",
+        createdAt: "2026-12-04T00:00:00Z", status: "Failed", answer: null, context }] });
+      expect(page.items[0]!.context).toEqual(context);
+      expect(protocol.decodeMessage({ id: "failed", status: "Failed", context }).context).toEqual(context);
+      expect(protocol.decodeMessage({ id: "bad", status: "Failed", context: { vehicleId: -1, source: "assistant_card" } }).context).toBeUndefined();
+      expect(protocol.applyMessageResult(page.items, protocol.decodeMessage({ id: "failed", status: "Processing" }))[0]!.context).toEqual(context);
+    });
+    it("restores the persistent vehicle through card-free replies and respects a cleared snapshot", () => {
+      const selectedVehicle = { id: 42, name: "Lexus NX" };
+      const decode = (selected: unknown) => protocol.decodeAnswer({ content: "Đã ghi nhận", selectedVehicle: selected, cards: [], sources: [], actions: [] })!;
+      const items = [{ answer: decode(selectedVehicle) }, { answer: decode(selectedVehicle) }];
+      expect(protocol.conversationSelectedVehicle(items)).toEqual(selectedVehicle);
+      expect(protocol.conversationSelectedVehicle([...items, { answer: decode(null) }])).toBeNull();
+      expect(protocol.conversationSelectedVehicle([{ answer: decode({ id: -1, name: "Bad" }) }])).toBeNull();
+      expect(protocol.conversationSelectedVehicle([])).toBeNull();
+    });
+    it("keeps progressive booking times when intermediate replies contain no vehicle card", () => {
+      const periods = [
+        { startAt: "2090-06-21", endAt: "2090-06-23" },
+        { startAt: "2090-06-21T12:00:00+07:00", endAt: "2090-06-23" },
+        { startAt: "2090-06-21T12:00:00+07:00", endAt: "2090-06-23T12:00:00+07:00" },
+      ];
+      const items = periods.map((rentalPeriod, index) => ({ id: String(index), createdAt: "2090-06-21T00:00:00Z", role: "assistant" as const, status: "Completed" as const,
+        content: "Rental schedule", answer: protocol.decodeAnswer({ content: "Rental schedule", cards: [], sources: [], actions: [], rentalPeriod })! }));
+      expect(protocol.conversationBookingPeriod(items)).toEqual(periods[2]);
+    });
     it("keeps a legacy answer and ignores additive fields", () => {
       expect(protocol.decodeAnswer({ content: "Xin chào", sources: [], cards: [], actions: [], future: 1 })?.content).toBe("Xin chào");
     });

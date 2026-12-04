@@ -1,6 +1,7 @@
 export type CheckoutPaymentMethod = "Wallet" | "External";
 
 export interface BookingResponse {
+  vehicleType?: string | null;
   externalPendingSurchargeAmount?: number;
   externalPaidSurchargeAmount?: number;
   latePickupAcceptedAt?: string | null;
@@ -118,6 +119,7 @@ export interface BookingListRequest {
 }
 
 export interface CheckInOutImageResponse {
+  photoCategory?: string | null;
   id: number;
   bookingId: number;
   inspectionId?: number;

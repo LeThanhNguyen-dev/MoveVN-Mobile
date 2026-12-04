@@ -69,6 +69,27 @@ it("does not turn failed resource lookups into empty catalog or promotion messag
   expect(output).not.toContain("cần ngày nhận và trả để kiểm tra lịch trống");
 });
 
+it("asks about the selected card with its source message even while another vehicle page is open", async () => {
+  useAssistantUi.setState({ vehicleDetailId: 99 });
+  mocks.history.mockResolvedValue({ items: [{ ...message, requestId: "m1" }], totalCount: 1 });
+  await render();
+  await press("Hỏi về xe này");
+  expect(mocks.send).toHaveBeenCalledWith("c1", "Cho tôi biết thêm về xe này", expect.any(String), {
+    uiLocale: "vi", context: { vehicleId: 7, source: "assistant_card", sourceMessageId: "m1" },
+  });
+});
+
+it("retries the same card reference after a lost response even if the current vehicle page changes", async () => {
+  useAssistantUi.setState({ vehicleDetailId: 99 });
+  mocks.history.mockResolvedValue({ items: [{ ...message, requestId: "m1" }], totalCount: 1 });
+  mocks.send.mockRejectedValueOnce(new Error("offline"));
+  await render(); await press("Hỏi về xe này");
+  await act(async () => useAssistantUi.setState({ vehicleDetailId: 88 }));
+  await press("Thử lại");
+  expect(mocks.send.mock.calls[1]![2]).toBe(mocks.send.mock.calls[0]![2]);
+  expect(mocks.send.mock.calls[1]![3]).toEqual({ uiLocale: "vi", context: { vehicleId: 7, source: "assistant_card", sourceMessageId: "m1" } });
+});
+
 it("opens a policy source and returns to the conversation", async () => {
   await render(); await press("Chính sách thuê xe");
   const detail = tree.root.findByType("PolicyDetailScreen" as never);
@@ -332,4 +353,20 @@ it("opens consent rather than transferring immediately for a server handoff acti
   await press("Gặp nhân viên");
   expect(mocks.handoff).not.toHaveBeenCalled();
   expect(JSON.stringify(tree.toJSON())).toContain("Nhân viên sẽ được xem nội dung cuộc trò chuyện");
+});
+
+
+it("restores the selected car from history and clears it without using the current page", async () => {
+  useAssistantUi.setState({ vehicleDetailId: 99 });
+  const selected = { ...message, requestId: "m1", answer: { ...answer, cards: [], selectedVehicle: { id: 7, name: "Honda City" } } };
+  mocks.history.mockResolvedValue({ items: [selected], totalCount: 1 });
+  await render();
+  expect(JSON.stringify(tree.toJSON())).toContain("Đang trao đổi về xe");
+  expect(JSON.stringify(tree.toJSON())).toContain("Honda City");
+  const cleared = { ...message, id: "assistant:m2", requestId: "m2", answer: { ...answer, cards: [], selectedVehicle: null } };
+  mocks.history.mockResolvedValue({ items: [selected, cleared], totalCount: 2 });
+  mocks.send.mockResolvedValue({ id: "m2", status: "Completed", answer: cleared.answer });
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Bỏ chọn xe" }).props.onPress());
+  expect(mocks.send).toHaveBeenCalledWith("c1", "Bỏ chọn xe", expect.any(String), { uiLocale: "vi" });
+  expect(tree.root.findAllByProps({ accessibilityLabel: "Bỏ chọn xe" })).toHaveLength(0);
 });

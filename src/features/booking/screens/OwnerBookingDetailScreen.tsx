@@ -289,7 +289,7 @@ export default function OwnerBookingDetailScreen({
             {!dataReady ? <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.staleTitle")} tone="warn">{t("mobile:trip.detail.staleBodyHandover")}</DetailNotice> : null}
 
             {activeHandoverReport ? (
-              <InspectionReportCard booking={booking} report={activeHandoverReport} />
+              <InspectionReportCard checkInReport={reports.find(report => report.type === "CheckIn")} booking={booking} report={activeHandoverReport} />
             ) : (
               <DetailCard>
                 <DetailSectionHeader

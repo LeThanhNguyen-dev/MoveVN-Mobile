@@ -57,8 +57,8 @@ describe("Capture timestamp and inspection payload", () => {
   });
   it("enforces photo limits, integer odometer and damage descriptions", () => {
     expect(validateInspectionFields("0", false, "", 1)).toBeNull();
-    expect(validateInspectionFields("", false, "", 12)).toBeNull();
-    for (const count of [0, 13]) expect(validateInspectionFields("", false, "", count)).not.toBeNull();
+    expect(validateInspectionFields("", false, "", 20)).toBeNull();
+    for (const count of [0, 21]) expect(validateInspectionFields("", false, "", count)).not.toBeNull();
     for (const km of ["-1", "1.5", "km", "2147483648"]) expect(validateInspectionFields(km, false, "", 1)).not.toBeNull();
     expect(validateInspectionFields("1200", true, "  ", 1)).not.toBeNull();
     expect(validateInspectionFields("1200", true, "Trầy cửa trái", 1)).toBeNull();

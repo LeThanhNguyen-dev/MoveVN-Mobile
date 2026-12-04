@@ -19,6 +19,9 @@ import { deleteInspectionPhoto, type CapturedInspectionPhoto } from "../inspecti
 import type { BookingResponse, InspectionReportResponse } from "../types";
 import { BookingField } from "../components/BookingControls";
 import InspectionCameraModal from "../components/InspectionCameraModal";
+import InspectionComparison from "../components/InspectionComparison";
+import { type PhotoCategory } from "../inspectionComparison";
+import { groupInspectionPhotos, inspectionCaptureCategories, type InspectionPhotoGroup } from "../inspectionPhotoGroups";
 import { DetailCard, DetailHeader, DetailNotice, DetailPill, DetailSectionHeader } from "../components/detail/BookingDetailUI";
 import { detailFont as font } from "@/features/vehicles/components/detail/detailTheme";
 
@@ -39,11 +42,15 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
   const [photos, setPhotos] = useState<CapturedInspectionPhoto[]>([]);
   const photoFiles = useRef<CapturedInspectionPhoto[]>([]);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [photoCategory, setPhotoCategory] = useState<PhotoCategory>("Front");
+  const [photoGroup, setPhotoGroup] = useState<InspectionPhotoGroup>("outside");
   const [busy, setBusy] = useState(false);
   const saveLock = useRef(false);
   const alive = useRef(true);
   const [error, setError] = useState("");
   const validation = useMemo(() => validateInspectionFields(odometer, damageNoted, damageDescription, photos.length), [odometer, damageNoted, damageDescription, photos.length]);
+  const suggested = [...inspectionCaptureCategories(booking.vehicleType, "outside"), ...inspectionCaptureCategories(booking.vehicleType, "inside")];
+  const recorded = suggested.filter(category => photos.some(photo => photo.photoCategory === category)).length;
 
   useEffect(() => {
     alive.current = true;
@@ -65,7 +72,7 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
 
   function addPhoto(photo: CapturedInspectionPhoto) {
     if (!alive.current || photoFiles.current.length >= MAX_INSPECTION_PHOTOS) { deleteInspectionPhoto(photo.uri); return; }
-    photoFiles.current = [...photoFiles.current, photo]; setPhotos(photoFiles.current); setError("");
+    photoFiles.current = [...photoFiles.current, { ...photo, photoCategory }]; setPhotos(photoFiles.current); setError("");
   }
   function removePhoto(photo: CapturedInspectionPhoto) {
     deleteInspectionPhoto(photo.uri);
@@ -158,15 +165,36 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
       <DetailCard>
         <DetailSectionHeader title={t("mobile:inspection.form.photosSectionTitle", { selected: photos.length, total: MAX_INSPECTION_PHOTOS })} subtitle={t("mobile:inspection.form.photosSectionSubtitle")} />
         <Text style={styles.intro}>{t("mobile:inspection.form.photosIntro")}</Text>
-        <View style={styles.photos}>
-          {photos.map((photo, index) => <View key={photo.id} style={styles.photo}>
-            <InspectionPhoto key={photo.uri} uri={photo.uri} label={t("mobile:inspection.form.photoAlt", { index: index + 1 })} />
+        <Text style={styles.intro}>{t("booking:inspection.comparison.cameraOnly")}</Text>
+        <Text style={styles.fieldLabel}>{t("booking:inspection.gallery.recorded", { done: recorded, total: suggested.length })}</Text>
+        <View accessibilityRole="tablist" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {(["outside", "inside", "extra"] as const).map(group => <Pressable key={group} accessibilityRole="tab" accessibilityState={{ selected: photoGroup === group }} disabled={busy}
+            onPress={() => { setPhotoGroup(group); setPhotoCategory(inspectionCaptureCategories(booking.vehicleType, group)[0]!); }}
+            style={{ minHeight: 44, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: photoGroup === group ? theme.brand : theme.border, backgroundColor: photoGroup === group ? theme.brandSoft : theme.surfaceAlt }}>
+            <Text style={{ color: photoGroup === group ? theme.brand : theme.text, fontSize: 12, fontWeight: "700" }}>{t(`booking:inspection.gallery.groups.${group}`)}</Text>
+          </Pressable>)}
+        </View>
+        <Text style={styles.fieldLabel}>{t("booking:inspection.comparison.angle")}</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {inspectionCaptureCategories(booking.vehicleType, photoGroup).map(category => <Pressable key={category} accessibilityRole="button"
+            accessibilityState={{ selected: photoCategory === category }} disabled={busy} onPress={() => setPhotoCategory(category)}
+            style={{ minHeight: 44, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: photoCategory === category ? theme.brand : theme.border, backgroundColor: photoCategory === category ? theme.brandSoft : theme.surfaceAlt }}>
+            <Text style={{ color: photoCategory === category ? theme.brand : theme.text, fontSize: 12 }}>{t(`booking:inspection.comparison.angles.${category}`)}</Text>
+            {photos.some(photo => photo.photoCategory === category) ? <Text style={{ color: theme.muted, fontSize: 11 }}>{t("booking:inspection.comparison.count", { count: photos.filter(photo => photo.photoCategory === category).length })}</Text> : null}
+          </Pressable>)}
+        </View>
+        {groupInspectionPhotos(photos).map(group => <View key={group.key} style={{ gap: 8 }}>
+          <Text style={styles.fieldLabel}>{t(`booking:inspection.gallery.groups.${group.key}`)} · {t("booking:inspection.comparison.count", { count: group.photos.length })}</Text>
+          <View style={styles.photos}>{group.photos.map(photo => <View key={photo.id} style={styles.photo}>
+            <InspectionPhoto key={photo.uri} uri={photo.uri} label={t("mobile:inspection.form.photoAlt", { index: photos.indexOf(photo) + 1 })} />
+            <Text style={styles.fieldLabel}>{t(`booking:inspection.comparison.angles.${photo.photoCategory ?? "Other"}`)}</Text>
             <Text style={styles.photoTime}>{formatVietnamDateTime(photo.capturedAt)}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:inspection.form.removePhotoAria", { index: index + 1 })} disabled={busy} onPress={() => removePhoto(photo)} style={styles.remove}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:inspection.form.removePhotoAria", { index: photos.indexOf(photo) + 1 })} disabled={busy} onPress={() => removePhoto(photo)} style={styles.remove}>
               <Text style={styles.removeText}>{t("mobile:inspection.form.removePhoto")}</Text>
             </Pressable>
-          </View>)}
-        </View>
+          </View>)}</View>
+        </View>)}
+        <Text style={styles.intro}>{t("booking:inspection.gallery.capturing", { angle: t(`booking:inspection.comparison.angles.${photoCategory}`) })}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: busy || photos.length >= MAX_INSPECTION_PHOTOS }}
@@ -178,6 +206,9 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
         </Pressable>
       </DetailCard>
 
+      {type === "CheckOut" && reports.some(report => report.type === "CheckIn") ? <DetailCard>
+        <InspectionComparison before={reports.find(report => report.type === "CheckIn")?.images ?? []} after={photos.map(photo => ({ id: photo.id, imageUrl: photo.uri, photoCategory: photo.photoCategory }))} />
+      </DetailCard> : null}
       {error ? <DetailNotice title={t("mobile:inspection.form.errorTitle")} tone="danger">{error}</DetailNotice> : null}
 
       <Pressable

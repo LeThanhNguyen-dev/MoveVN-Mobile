@@ -1,11 +1,13 @@
 import { File } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import i18n from "@/i18n";
+import type { PhotoCategory } from "./inspectionComparison";
 import type { UploadFile } from "@/types/upload";
 import { MAX_INSPECTION_PHOTO_BYTES } from "./bookingDisplay";
 
 export type CapturedInspectionPhoto = {
-  source?: "camera" | "library";
+  source?: "camera";
+  photoCategory?: PhotoCategory;
   id: string;
   uri: string;
   capturedAt: string;
@@ -38,5 +40,5 @@ export function stampedInspectionPhoto(uri: string, capturedAt: string): Capture
     throw new Error(i18n.t("mobile:inspection.photo.size"));
   }
   const id = capturedAt.replace(/[^\d]/g, "");
-  return { id, uri, capturedAt, file: { uri, name: `inspection-${id}.jpg`, type: "image/jpeg" } };
+  return { id, uri, capturedAt, source: "camera", file: { uri, name: `inspection-${id}.jpg`, type: "image/jpeg" } };
 }

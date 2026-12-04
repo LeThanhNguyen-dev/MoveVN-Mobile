@@ -1,18 +1,19 @@
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { BookingResponse } from "@/features/booking/types";
+import type { BookingResponse, InspectionReportResponse } from "@/features/booking/types";
 import { themes } from "@/theme/tokens";
 
 vi.stubGlobal("React", React);
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 const mocks = vi.hoisted(() => ({ checkIn: vi.fn(), checkOut: vi.fn(), delete: vi.fn(), saved: vi.fn(), back: vi.fn(), resize: vi.fn(), library: vi.fn() }));
 vi.mock("react-native", () => ({
-  ActivityIndicator: "ActivityIndicator", Image: "Image", KeyboardAvoidingView: "KeyboardAvoidingView", Pressable: "Pressable", ScrollView: "ScrollView", Switch: "Switch", Text: "Text", TextInput: "TextInput", View: "View",
+  ActivityIndicator: "ActivityIndicator", Image: "Image", Modal: "Modal", KeyboardAvoidingView: "KeyboardAvoidingView", Pressable: "Pressable", ScrollView: "ScrollView", Switch: "Switch", Text: "Text", TextInput: "TextInput", View: "View",
   Platform: { OS: "android" }, StyleSheet: { create: (styles: unknown) => styles },
   Alert: { alert: vi.fn() }, BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
 }));
-vi.mock("lucide-react-native", () => ({ ArrowLeft: "ArrowLeft" }));
+vi.mock("lucide-react-native", () => Object.fromEntries(["ArrowLeft", "Check", "ChevronDown", "ChevronLeft", "ChevronRight", "ImageOff", "Maximize2", "X"].map(name => [name, name])));
+vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: "SafeAreaView" }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }));
 vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (_error: unknown, fallback: string) => fallback }));
 vi.mock("@/features/booking/bookingService", () => ({ createCheckInReport: mocks.checkIn, createCheckOutReport: mocks.checkOut }));
@@ -27,16 +28,33 @@ const photo = { id: "1", uri: "file:///stamped.jpg", capturedAt: "2026-10-04T02:
 beforeEach(() => vi.clearAllMocks());
 afterEach(async () => { if (tree) await act(async () => tree!.unmount()); tree = undefined; });
 function button(title: string) { return tree!.root.findAll((node) => (node.type as unknown) === "Pressable" && node.findAll((child) => (child.type as unknown) === "Text" && child.children.includes(title)).length > 0)[0]!; }
-async function mount(type: "CheckIn" | "CheckOut" = "CheckIn", overrides: Partial<BookingResponse> = {}) {
+async function mount(type: "CheckIn" | "CheckOut" = "CheckIn", overrides: Partial<BookingResponse> = {}, reports: InspectionReportResponse[] = []) {
   await act(async () => { tree = create(React.createElement(InspectionFormScreen, {
-    booking: { startDate: "2020-01-01T00:00:00Z", id: 42, bookingCode: "MVN-42", vehicleId: 3, ...overrides } as BookingResponse, type, onBack: mocks.back, onSaved: mocks.saved,
+    booking: { startDate: "2020-01-01T00:00:00Z", id: 42, bookingCode: "MVN-42", vehicleId: 3, ...overrides } as BookingResponse, type, reports, onBack: mocks.back, onSaved: mocks.saved,
   })); });
 }
-async function addPhoto() {
+async function addPhoto(captured = photo) {
   await act(async () => button("Chụp ảnh xe").props.onPress());
   const camera = tree!.root.find((node) => (node.type as unknown) === "CameraCapture");
-  await act(async () => { camera.props.onCaptured(photo); camera.props.onClose(); });
+  await act(async () => { camera.props.onCaptured(captured); camera.props.onClose(); });
 }
+
+it.each(["CheckIn", "CheckOut"] as const)("separates exterior, interior and extra camera angles for %s", async type => {
+  await mount(type, { vehicleType: "Car" });
+  expect(button("Phía trước")).toBeDefined();
+  await act(async () => button("Bên trong / đồng hồ").props.onPress());
+  await act(async () => button("Nội thất").props.onPress());
+  await addPhoto({ ...photo, id: "interior", uri: "file:///interior.jpg" });
+  await act(async () => button("Ảnh bổ sung / hư hỏng").props.onPress());
+  await act(async () => button("Chi tiết hư hỏng").props.onPress());
+  await addPhoto({ ...photo, id: "damage", uri: "file:///damage.jpg" });
+  if (type === "CheckOut") await act(async () => tree!.root.findAll(n => (n.type as unknown) === "TextInput")[0]!.props.onChangeText("2021-01-01 10:00"));
+  mocks[type === "CheckIn" ? "checkIn" : "checkOut"].mockResolvedValueOnce({ id: 7, type });
+  await act(async () => button("Gửi biên bản cho khách xác nhận").props.onPress());
+  const data = mocks[type === "CheckIn" ? "checkIn" : "checkOut"].mock.calls[0]![1] as FormData;
+  expect(data.getAll("photoCategories")).toEqual(["Interior", "Damage"]);
+  expect(data.getAll("capturedAts")).toEqual([photo.capturedAt, photo.capturedAt]);
+});
 
 it("keeps watermarked photos after upload failure so the owner can retry without recapturing", async () => {
   await mount(); await addPhoto();
@@ -49,6 +67,32 @@ it("keeps watermarked photos after upload failure so the owner can retry without
   mocks.checkIn.mockResolvedValueOnce(report);
   await act(async () => button("Gửi biên bản cho khách xác nhận").props.onPress());
   expect(mocks.saved).toHaveBeenCalledWith(report); expect(mocks.checkIn).toHaveBeenCalledTimes(2);
+});
+
+it("sends each camera angle with its photo and capture timestamp", async () => {
+  await mount();
+  await act(async () => button("Phía sau").props.onPress());
+  await addPhoto();
+  mocks.checkIn.mockResolvedValueOnce({ id: 7, type: "CheckIn" });
+  await act(async () => button("Gửi biên bản cho khách xác nhận").props.onPress());
+  const data = mocks.checkIn.mock.calls[0]![1] as FormData;
+  expect(data.getAll("images")).toHaveLength(1);
+  expect(data.getAll("photoCategories")).toEqual(["Rear"]);
+  expect(data.getAll("capturedAts")).toEqual([photo.capturedAt]);
+});
+
+it("compares pickup photos with fresh camera photos on mobile and can enlarge the original", async () => {
+  const original = "https://example.invalid/pickup.jpg";
+  await mount("CheckOut", {}, [{ id: 1, type: "CheckIn", images: [{ id: 1, imageUrl: original, photoCategory: "Front" }] } as InspectionReportResponse]);
+  expect(JSON.stringify(tree!.toJSON())).toContain("Chưa có ảnh góc này");
+  await addPhoto();
+  expect(JSON.stringify(tree!.toJSON())).not.toContain("Chưa có ảnh góc này");
+  const enlarge = tree!.root.find(node => (node.type as unknown) === "Pressable" && node.props.accessibilityLabel === "Xem ảnh lớn · Khi nhận xe · Phía trước");
+  await act(async () => enlarge.props.onPress());
+  const modal = tree!.root.find(node => (node.type as unknown) === "Modal");
+  expect(modal.find(node => (node.type as unknown) === "Image").props.source.uri).toBe(original);
+  await act(async () => modal.props.onRequestClose());
+  expect(tree!.root.findAll(node => (node.type as unknown) === "Modal")).toHaveLength(0);
 });
 
 it("blocks duplicate submissions and posts checkout to the checkout service", async () => {
