@@ -31,16 +31,14 @@ import {
   assistantError,
   assistantFailure as failure,
   createConversation,
-  getDraft,
   getHistory,
   getMessage,
   handoff,
   listConversations,
-  patchDraft,
   sendFeedback,
   sendQuestion,
 } from "@/features/assistant/assistantService";
-import type { AssistantAnswer, Conversation, DraftSlots, MessageResult, ResourceCard, TimelineItem } from "@/features/assistant/assistantService";
+import type { AssistantAnswer, Conversation, MessageResult, ResourceCard, TimelineItem } from "@/features/assistant/assistantService";
 import { answerActionsAllowed, applyMessageResult, assistantSendCanRetry, bookingPeriodFromCard, conversationBookingPeriod, isPendingMessage, pendingNotice } from "@/features/assistant/assistantProtocol";
 
 // Port từ FrontEnd AssistantWidget.tsx, gồm cả booking (đặt xe nhanh,
@@ -235,6 +233,7 @@ function AssistantContent({
 
   const [funnelOpen, setFunnelOpen] = useState(false);
   const [funnelPeriod, setFunnelPeriod] = useState<{ startAt?: string; endAt?: string }>({});
+  const [funnelSelection, setFunnelSelection] = useState<{ vehicleId?: number; promoCode?: string }>({});
   const [policySlug, setPolicySlug] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const attempt = useRef<{ key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: { vehicleId: number; source: "vehicle_detail" } } | null>(null);
@@ -568,8 +567,8 @@ function AssistantContent({
     }
   }
 
-  async function openQuickBook(patch?: Partial<DraftSlots>, suggestedPeriod: { startAt?: string; endAt?: string } = {}) {
-    if (!user || sendLock.current) return;
+  async function openQuickBook(selection: { vehicleId?: number; promoCode?: string } = {}, suggestedPeriod: { startAt?: string; endAt?: string } = {}) {
+    if (!user?.roles.includes("Customer") || sendLock.current || busy || pending || loading || conversation?.status === "Closed" || conversation?.status === "WaitingForStaff" || conversation?.status === "StaffActive") return;
     sendLock.current = true;
     setBusy(true);
     setError(null);
@@ -577,10 +576,9 @@ function AssistantContent({
       const current = conversation ?? (await createConversation());
       setConversation(current);
       hydrated.current = true;
-      if (patch && Object.keys(patch).length > 0) {
-        const existing = await getDraft(current.id);
-        await patchDraft(current.id, existing?.version ?? 0, patch);
-      }
+      // Opening a card is local UI, like web. Persist only after the customer
+      // reviews the form and continues, using the draft's current version.
+      setFunnelSelection(selection);
       setFunnelPeriod(conversationBookingPeriod(items, suggestedPeriod));
       setFunnelOpen(true);
     } catch (err) {
@@ -618,7 +616,7 @@ function AssistantContent({
       if (group.name.startsWith("vehicles.") && group.name !== "vehicles.reviews")
         for (const vehicle of group.data.items ?? [group.data]) if (vehicle.id) byId.set(vehicle.id, vehicle);
     }
-    return <AssistantLocaleProvider locale={locale}><BookingFunnel conversationId={conversation.id} vehicles={[...byId.values()]} revision={revision} initialPeriod={funnelPeriod} onClose={() => setFunnelOpen(false)} onViewBooking={onViewBooking} /></AssistantLocaleProvider>;
+    return <AssistantLocaleProvider locale={locale}><BookingFunnel key={`${conversation.id}:${funnelSelection.vehicleId ?? "choose"}`} conversationId={conversation.id} vehicles={[...byId.values()]} revision={revision} initialPeriod={funnelPeriod} initialVehicleId={funnelSelection.vehicleId} initialPromoCode={funnelSelection.promoCode} onClose={() => setFunnelOpen(false)} onViewBooking={onViewBooking} /></AssistantLocaleProvider>;
   }
 
   return (
@@ -648,9 +646,9 @@ function AssistantContent({
       {isCustomer && !!onQuickBook && !historyOpen && (
         <Pressable
           accessibilityLabel="Đặt xe nhanh"
-          disabled={busy || loading}
+          disabled={busy || pending || loading || staff || closed}
           onPress={() => void openQuickBook()}
-          style={[styles.bookingBanner, (busy || loading) && styles.disabled]}
+          style={[styles.bookingBanner, (busy || pending || loading || staff || closed) && styles.disabled]}
         >
           <CalendarCheck color="#fff" size={18} />
           <Text style={styles.bookingBannerText}>Đặt xe nhanh</Text>
