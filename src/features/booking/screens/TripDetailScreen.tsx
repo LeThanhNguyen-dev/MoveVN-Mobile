@@ -1,3 +1,6 @@
+import { HandoverHeader, HandoverTrip, HandoverCard, HandoverActionBar } from "../components/HandoverUI";
+import { handoverStyles } from "../components/handoverTheme";
+import ScooterLoading from "@/components/ScooterLoading";
 import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
 import InspectionSummaryLink from "../components/InspectionSummaryLink";
@@ -13,7 +16,7 @@ import { OutstandingSurcharge } from "../components/CheckoutSummary";import Chec
 import { isDepositExpired, parseServerDate } from "../bookingDisplay";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator, AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+  AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { ViewInstance } from "react-native";
 import TourOverlay from "@/features/onboarding/components/TourOverlay";
 import { useBookingTour } from "@/features/onboarding/bookingTour";
@@ -97,7 +100,6 @@ import { useGpsStore } from "@/features/gps/gpsStore";
 import { useGpsTrackingEnabled } from "@/features/systemConfig/configService";
 import { setGpsSharingConsent } from "@/features/gps/gpsService";
 import { clearStoredConsent, setStoredConsent } from "@/features/gps/gpsConsentStorage";
-import { getPublicVehicleImages } from "@/features/vehicles/services/publicVehicleService";
 
 type DetailRoute = RouteProp<TripsStackParamList, "TripDetail" | "TripHandover">;
 type DetailNav = NativeStackNavigationProp<TripsStackParamList>;
@@ -134,7 +136,6 @@ export default function TripDetailScreen({
   const [dataReady, setDataReady] = useState(false);
   const [actionError, setActionError] = useState("");
   const [booking, setBooking] = useState<BookingResponse | null>(null);
-  const [vehiclePhoto, setVehiclePhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
@@ -188,15 +189,6 @@ export default function TripDetailScreen({
     const request = ++loadId.current;
     try {
       const data = await getBookingById(bookingId);
-      // Không reset về null khi poll lại: nếu booking không có ảnh chính thì giữ
-      // ảnh đang hiển thị, tránh màn hình nháy placeholder → ảnh mỗi 30 giây.
-      setVehiclePhoto((prev) => data.vehicleImage ?? prev);
-      if (!data.vehicleImage) {
-        void getPublicVehicleImages(data.vehicleId).then((images) => {
-          const photo = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder)[0];
-          if (photo?.imageUrl) setVehiclePhoto((prevPhoto) => photo.imageUrl === prevPhoto ? prevPhoto : (prevPhoto ?? photo.imageUrl));
-        }).catch(() => undefined);
-      }
       const [reviewed, reviewList, topUp, inspectionList] = await Promise.all([
         hasReviewed(bookingId).catch(() => true),
         getBookingReviews(bookingId).catch(() => [] as ReviewResponse[]),
@@ -209,7 +201,7 @@ export default function TripDetailScreen({
       setBookingReviews(reviewList);
       setPendingTopUp(topUp);
       setReports(inspectionList);
-      if (data.status === "Approved") {
+      if (data.status === "Approved" && !data.restrictionCode) {
         getMyWallet()
           .then((w) => setWalletBalance(w.balance))
           .catch(() => setWalletBalance(null));
@@ -466,7 +458,7 @@ export default function TripDetailScreen({
       showAppAlert(t("mobile:trip.dialogs.cancelReasonRequiredTitle"), t("mobile:trip.dialogs.cancelReasonRequiredBody"));
       return;
     }
-    const ok = await runAction("cancel", () => cancelBooking(bookingId, cancelReason.trim()).then(() => undefined));
+    const ok = await runAction("cancel", () => cancelBooking(bookingId, cancelReason.trim(), cancelQuote).then(() => undefined));
     if (ok) {
       setCancelQuote(null);
       setCancelReason("");
@@ -528,7 +520,7 @@ export default function TripDetailScreen({
           onBack={handleBack}
         />
         <View style={styles.center}>
-          {loading ? <ActivityIndicator color={theme.brand} /> : <Text style={styles.muted}>{t("mobile:trip.detail.loadFailed")}</Text>}
+          {loading ? <ScooterLoading /> : <Text style={styles.muted}>{t("mobile:trip.detail.loadFailed")}</Text>}
         </View>
       </View>
     );
@@ -553,6 +545,35 @@ export default function TripDetailScreen({
   const progressPercent = progress ? Math.min(100, Math.max(0, Math.round((progress.elapsedDays / progress.totalDays) * 100))) : 0;
   const activeHandoverReport = handover === "CheckIn" ? checkInReport : checkOutReport;
 
+  const checkInConfirm = actions.confirmCheckIn && checkInReport ? (
+          <DetailButton
+            icon={KeyRound}
+            label={t("booking:inspection.agreeAndPickup")}
+            onPress={() => runAction("checkin", () => confirmCheckIn(bookingId, checkInReport.version ?? 1).then(() => undefined), t("mobile:trip.detail.confirmPickupSuccess"))}
+            disabled={!dataReady || actionBusy !== null}
+          />
+  ) : null;
+  const checkOutConfirm = actions.confirmCheckOut && checkOutReport ? (
+        <DetailButton
+          label={t("booking:inspection.reviewAndConfirmReturn")}
+          onPress={() => setCheckoutToConfirm(checkOutReport)}
+          disabled={!dataReady || actionBusy !== null}
+        />
+  ) : null;
+  const checkOutDispute = actions.disputeCheckOut ? (
+
+      <DetailButton
+        variant={handover ? "danger" : "ghost"}
+        icon={TriangleAlert}
+        label={t("mobile:trip.detail.disputeCheckout")}
+        onPress={() => {
+          setCreatedDisputeId(null);
+          setDisputeOpen(true);
+        }}
+        disabled={actionBusy !== null}
+      />
+
+  ) : null;
   const checkInActions = <>
     {(status === "DepositPaid" || status === "Confirmed") && (
       <>
@@ -562,12 +583,7 @@ export default function TripDetailScreen({
           </DetailNotice>
         ) : null}
         {actions.confirmCheckIn && checkInReport ? (
-          <DetailButton
-            icon={KeyRound}
-            label={t("booking:inspection.agreeAndPickup")}
-            onPress={() => runAction("checkin", () => confirmCheckIn(bookingId, checkInReport.version ?? 1).then(() => undefined), t("mobile:trip.detail.confirmPickupSuccess"))}
-            disabled={!dataReady || actionBusy !== null}
-          />
+          !handover ? checkInConfirm : null
         ) : (
           <Text style={styles.hint}>{booking.checkInUnavailableReason || t("mobile:trip.detail.waitingPickupReport")}</Text>
         )}
@@ -611,37 +627,22 @@ export default function TripDetailScreen({
         <DetailNotice icon={ShieldCheck} title={t("mobile:trip.detail.checkoutConsentTitle")} tone="brand">
           {t("mobile:trip.detail.checkoutConsent")}
         </DetailNotice>
-        <DetailButton
-          label={t("booking:inspection.reviewAndConfirmReturn")}
-          onPress={() => setCheckoutToConfirm(checkOutReport)}
-          disabled={!dataReady || actionBusy !== null}
-        />
+        {!handover ? checkOutConfirm : null}
       </>
     )}
-    {actions.disputeCheckOut && (
-      <DetailButton
-        variant="ghost"
-        icon={TriangleAlert}
-        label={t("mobile:trip.detail.disputeCheckout")}
-        onPress={() => {
-          setCreatedDisputeId(null);
-          setDisputeOpen(true);
-        }}
-        disabled={actionBusy !== null}
-      />
-    )}
+    {!handover ? checkOutDispute : null}
 
     <ReturnProgress booking={booking} report={checkOutReport} role="Customer" />
     <OutstandingSurcharge booking={booking} report={checkOutReport} role="Customer" onUpdated={load} onOpenWallet={() => navigation.navigate("BookingWallet")} />
   </>;
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, handover && { backgroundColor: theme.mode === "dark" ? theme.background : "#f6f7fa" }]}>
       {handover ? (
         <>
-          <DetailHeader
-            kicker={t("mobile:trip.detail.handoverKicker")}
-            title={handover === "CheckIn" ? t("booking:detail.handoverCheckIn") : t("booking:detail.handoverCheckOut")}
+          <HandoverHeader
+            kicker={`${handover === "CheckIn" ? "CHECK-IN" : "CHECK-OUT"} · ${t("mobile:inspection.design.customer")}`}
+            title={t(handover === "CheckIn" ? "mobile:inspection.design.pickupTitle" : "mobile:inspection.design.returnTitle")}
             onBack={handleBack}
             right={
               <Pressable
@@ -654,41 +655,25 @@ export default function TripDetailScreen({
               </Pressable>
             }
           />
-          <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-            <DetailCard>
-              <View style={styles.handoverHead}>
-                <View style={[styles.handoverIcon, { backgroundColor: handover === "CheckIn" ? p.brandSoft : p.mintSoft }]}>
-                  {handover === "CheckIn"
-                    ? <KeyRound color={p.brand} size={20} strokeWidth={2.1} />
-                    : <PackageCheck color={p.mint} size={20} strokeWidth={2.1} />}
-                </View>
-                <View style={styles.handoverBody}>
-                  <Text style={styles.handoverCode}>{booking.bookingCode}</Text>
-                  <Text style={styles.handoverVehicle} numberOfLines={1}>{booking.vehicleName || t("booking:list.vehicleFallback", { id: booking.vehicleId })}</Text>
-                </View>
-                <DetailPill
-                  label={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? t("booking:status.confirmed") : activeHandoverReport.requiresRevision ? t("mobile:trip.detail.reportStatusRevision") : t("mobile:trip.detail.reportStatusAwaiting")) : t("booking:detail.noReport")}
-                  tone={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? "mint" : activeHandoverReport.requiresRevision ? "danger" : "warn") : "neutral"}
-                />
-              </View>
-              <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reloadReport")} disabled={actionBusy !== null} onPress={() => void load()} />
-            </DetailCard>
+          <ScrollView contentContainerStyle={handoverStyles.content} showsVerticalScrollIndicator={false}>
+            <HandoverTrip booking={booking} status={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? t("booking:status.confirmed") : activeHandoverReport.requiresRevision ? t("mobile:trip.detail.reportStatusRevision") : t("mobile:trip.detail.reportStatusAwaiting")) : t("booking:detail.noReport")} />
+            <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reloadReport")} disabled={actionBusy !== null} onPress={() => void load()} />
 
             {!!actionError && <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.actionErrorTitle")} tone="danger">{actionError}</DetailNotice>}
             {!dataReady && <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.staleTitle")} tone="warn">{t("mobile:trip.detail.staleBodyHandover")}</DetailNotice>}
 
             {activeHandoverReport ? <InspectionReportCard booking={booking} report={activeHandoverReport} /> : (
-              <DetailCard>
+              <HandoverCard padded>
                 <DetailSectionHeader
                   icon={handover === "CheckIn" ? KeyRound : PackageCheck}
                   title={t("booking:detail.noReport")}
                   subtitle={t("mobile:trip.detail.reportPlaceholderSubtitle")}
                 />
                 <Text style={styles.hint}>{t("mobile:trip.detail.reportPlaceholderHint")}</Text>
-              </DetailCard>
+              </HandoverCard>
             )}
 
-            <DetailCard>
+            <HandoverCard padded>
               <DetailSectionHeader
                 icon={handover === "CheckIn" ? KeyRound : PackageCheck}
                 tone={handover === "CheckIn" ? "brand" : "mint"}
@@ -696,8 +681,11 @@ export default function TripDetailScreen({
                 subtitle={t("mobile:trip.detail.confirmHandoverSubtitle")}
               />
               {handover === "CheckIn" ? checkInActions : checkOutActions}
-            </DetailCard>
+            </HandoverCard>
           </ScrollView>
+          {(handover === "CheckIn" ? !!checkInConfirm : !!checkOutConfirm || !!checkOutDispute) ? <HandoverActionBar>
+            {handover === "CheckIn" ? checkInConfirm : <>{checkOutDispute}{checkOutConfirm}</>}
+          </HandoverActionBar> : null}
         </>
       ) : (
         <>
@@ -716,11 +704,19 @@ export default function TripDetailScreen({
             }
           />
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {booking.restrictionCode ? (
+            <DetailCard>
+              <Text style={styles.muted}>{t(`booking:restriction.${booking.restrictionCode}`)}</Text>
+              {["InProgress", "Returning", "Returned"].includes(booking.status) ? (
+                <Text style={styles.muted}>{t("booking:restriction.ongoing")}</Text>
+              ) : booking.canCancelForRestriction ? <Text style={styles.muted}>{t("booking:restriction.refund")}</Text> : null}
+            </DetailCard>
+          ) : null}
           <View ref={summaryCardRef} collapsable={false}>
             <BookingSummaryCard
               booking={booking}
               reports={reports}
-              imageUri={vehiclePhoto}
+              imageUri={booking.vehicleImage ?? null}
               onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
               onOpenUserProfile={(userId) => navigation.navigate("BookingUserProfile", { userId })}
             />
@@ -975,7 +971,7 @@ export default function TripDetailScreen({
               </DetailCard>
             ) : null}
 
-            {status === "Approved" ? (
+            {status === "Approved" && !booking.restrictionCode ? (
               <DetailCard>
                 <DetailSectionHeader
                   icon={Banknote}
@@ -1027,7 +1023,7 @@ export default function TripDetailScreen({
 
             <OutstandingSurcharge booking={booking} report={checkOutReport} role="Customer" onUpdated={load} onOpenWallet={() => navigation.navigate("BookingWallet")} />
 
-            <ContractBlock bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage={false} onChanged={() => load()} />
+            <ContractBlock restricted={!!booking.restrictionCode} bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage={false} onChanged={() => load()} />
 
             <DetailCard>
               <DetailSectionHeader icon={Camera} title={t("mobile:trip.detail.handoverKicker")} subtitle={t("mobile:trip.detail.handoverSectionSubtitle")} />

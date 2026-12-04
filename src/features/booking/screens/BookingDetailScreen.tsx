@@ -1,9 +1,11 @@
+import BookedVehicleDetails from "../components/detail/BookedVehicleDetails";
+import ScooterLoading from "@/components/ScooterLoading";
 import CheckoutConfirmation from "../components/CheckoutConfirmation";
 import CheckoutEditor from "../components/CheckoutEditor";
 import { OutstandingSurcharge } from "../components/CheckoutSummary";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, AppState, BackHandler, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, BackHandler, Image, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
 import { CalendarDays, CircleCheck, ClipboardCheck, Clock3, CreditCard, KeyRound, MapPin, PackageCheck, ReceiptText, RefreshCw, RotateCcw, Send, ShieldCheck, TriangleAlert, Wallet, XCircle } from "lucide-react-native";
 import { useTheme } from "@/theme/useTheme";
@@ -37,6 +39,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
   const { t } = useTranslation();
   const styles = createStyles(theme);
   const userId = useAuthStore((state) => state.user?.userId);
+  const [showVehicleDetails, setShowVehicleDetails] = useState(false);
   const [booking, setBooking] = useState<BookingResponse | null>(null);
   const [reports, setReports] = useState<InspectionReportResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,7 +157,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
         forfeited: formatMoney(quote.forfeitedAmount),
       }), [
         { text: t("mobile:bookingDetail.alerts.keepBooking"), style: "cancel" },
-        { text: t("mobile:bookingDetail.alerts.confirmCancel"), style: "destructive", onPress: () => void action(() => cancelBooking(bookingId), t("mobile:bookingDetail.alerts.cancelled")) },
+        { text: t("mobile:bookingDetail.alerts.confirmCancel"), style: "destructive", onPress: () => void action(() => cancelBooking(bookingId, undefined, quote), t("mobile:bookingDetail.alerts.cancelled")) },
       ]);
     } catch (err) { if (mounted.current) setError(getApiErrorMessage(err, t("mobile:bookingDetail.errors.cancelPolicy"))); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
@@ -182,7 +185,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
       title={t("mobile:bookingDetail.header.title")}
       onBack={() => { if (!lock.current) onBack(); }}
     />
-    {!booking && loading ? <View style={styles.center}><ActivityIndicator color={theme.brand} /><Text style={styles.muted}>{t("mobile:bookingDetail.header.loading")}</Text></View> :
+    {!booking && loading ? <View style={styles.center}><ScooterLoading /></View> :
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { if (!lock.current) void load(); }} tintColor={theme.brand} />}>
         {error ? <DetailNotice icon={TriangleAlert} title={t("mobile:bookingDetail.header.loadErrorTitle")} tone="danger">
           {error}
@@ -191,6 +194,14 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
         {message ? <DetailNotice icon={CircleCheck} title={t("mobile:bookingDetail.header.updated")} tone="mint">{message}</DetailNotice> : null}
 
         {booking ? <>
+          {booking.restrictionCode ? (
+            <DetailCard>
+              <Text style={styles.muted}>{t(`booking:restriction.${booking.restrictionCode}`)}</Text>
+              {["InProgress", "Returning", "Returned"].includes(booking.status) ? (
+                <Text style={styles.muted}>{t("booking:restriction.ongoing")}</Text>
+              ) : viewerRole === "Customer" && booking.canCancelForRestriction ? <Text style={styles.muted}>{t("booking:restriction.refund")}</Text> : null}
+            </DetailCard>
+          ) : null}
           <DetailCard>
             {booking.vehicleImage ? <Image source={{ uri: booking.vehicleImage }} style={styles.vehicleImage} resizeMode="cover" /> : null}
             <View style={styles.heroHead}>
@@ -201,6 +212,8 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
               </View>
               <DetailPill label={BOOKING_STATUS_LABELS[booking.status] || booking.status} tone={statusTone} />
             </View>
+            <DetailButton variant="ghost" label={t("booking:bookedVehicle.view")} onPress={() => setShowVehicleDetails(value => !value)} />
+            {showVehicleDetails ? <BookedVehicleDetails booking={booking} /> : null}
             <View style={styles.stats}>
               <DetailStat icon={CalendarDays} label={t("mobile:bookingDetail.hero.pickup")} value={formatVietnamDateTime(booking.startDate)} />
               <DetailStat icon={CalendarDays} label={t("mobile:bookingDetail.hero.return")} value={formatVietnamDateTime(booking.endDate)} />
@@ -228,7 +241,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
               right={<DetailPill label={formatMoney(booking.totalAmount)} tone="brand" />}
             />
             <View style={styles.actionsRow}>
-              <DetailButton icon={CircleCheck} label={t("mobile:bookingDetail.approve.approve")} disabled={loading || !!error} busy={busy} onPress={() => void action(() => approveBooking(bookingId), t("mobile:bookingDetail.approve.approved"))} style={styles.actionsCell} />
+              <DetailButton icon={CircleCheck} label={t("mobile:bookingDetail.approve.approve")} disabled={!!booking.restrictionCode || loading || !!error} busy={busy} onPress={() => void action(() => approveBooking(bookingId), t("mobile:bookingDetail.approve.approved"))} style={styles.actionsCell} />
               <DetailButton variant="secondary" icon={XCircle} label={t("mobile:bookingDetail.approve.reject")} disabled={busy || loading || !!error} onPress={() => setRejecting(!rejecting)} style={styles.actionsCell} />
             </View>
             {rejecting ? <>
@@ -237,7 +250,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
             </> : null}
           </DetailCard> : null}
 
-          {viewerRole === "Customer" && booking.status === "Approved" ? <DetailCard>
+          {viewerRole === "Customer" && !booking.restrictionCode && booking.status === "Approved" ? <DetailCard>
             <DetailSectionHeader icon={Wallet} title={t("mobile:bookingDetail.deposit.title")} subtitle={t("mobile:bookingDetail.deposit.subtitle")} />
             <DetailNotice icon={ShieldCheck} title={t("mobile:bookingDetail.deposit.noticeTitle")} tone="warn">
               {t("mobile:bookingDetail.deposit.noticeBody")}
@@ -264,7 +277,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
 
           {(["CheckIn", "CheckOut"] as const).map((type) => {
             const state = inspectionAvailability(booking, viewerRole ?? role, type, reports, now);
-            const revisionCase = type === "CheckIn" && role === "Customer" && booking.status === "DepositPaid" && !!state.report && !state.report.isCustomerConfirmed && !state.report.requiresRevision;
+            const revisionCase = !booking.restrictionCode && type === "CheckIn" && role === "Customer" && booking.status === "DepositPaid" && !!state.report && !state.report.isCustomerConfirmed && !state.report.requiresRevision;
             const editorCase = type === "CheckOut" && role === "Owner" && !!state.report;
             const noteCase = type === "CheckIn" && !state.pickupReached && booking.status === "DepositPaid";
             const waitingCase = (type === "CheckIn" && viewerRole === "Customer" && !state.report && booking.status === "DepositPaid")
@@ -313,7 +326,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
             </View>;
           })}
 
-          {viewerRole === "Customer" && ["Pending", "Approved", "DepositPaid"].includes(booking.status) ? <DetailCard>
+          {viewerRole === "Customer" && (booking.canCancelForRestriction || (!booking.restrictionCode && ["Pending", "Approved", "DepositPaid"].includes(booking.status))) ? <DetailCard>
             <DetailSectionHeader icon={TriangleAlert} title={t("mobile:bookingDetail.cancel.title")} subtitle={t("mobile:bookingDetail.cancel.subtitle")} />
             <DetailButton variant="danger" icon={TriangleAlert} label={t("mobile:bookingDetail.cancel.action")} disabled={busy || loading || !!error} onPress={() => void requestCancel()} />
           </DetailCard> : null}

@@ -1,3 +1,4 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Modal, Platform, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from "react-native"
@@ -228,12 +229,12 @@ export default function NotificationCenter({ userId }: { userId: number }) {
               <View style={styles.sectionRule} />
             </View>}
             renderItem={({ item }) => <NotificationRow item={item} now={now} onOpen={(value) => { void openItem(value); }} />}
-            ListEmptyComponent={state.loading ? <View style={styles.empty}><ActivityIndicator size="large" color={theme.brand} /><AppText style={styles.emptyText}>{t("mobile:notification.loading")}</AppText></View>
+            ListEmptyComponent={state.loading ? <View style={styles.empty}><ScooterLoading /></View>
               : state.error ? <View style={styles.empty}><CircleAlert size={38} color={theme.danger} /><AppText display style={styles.emptyTitle}>{t("mobile:notification.loadFailedTitle")}</AppText><AppText style={styles.emptyText}>{state.error}</AppText><Pressable accessibilityRole="button" onPress={() => { void loadNotificationPage(); }} style={styles.retry}><AppText style={styles.retryText}>{t("common:notifications.retry")}</AppText></Pressable></View>
                 : <View style={styles.empty}><View style={styles.emptyIcon}><BellOff size={36} color={theme.brand} /></View><AppText display style={styles.emptyTitle}>{state.filter === "unread" ? t("mobile:notification.emptyUnreadTitle") : t("common:notifications.emptyAll")}</AppText><AppText style={styles.emptyText}>{state.filter === "unread" ? t("mobile:notification.emptyUnreadText") : t("mobile:notification.emptyAllText")}</AppText></View>}
             ListFooterComponent={state.items.length > 0 ? <View style={styles.footer}>
               {state.page < state.totalPages || state.error ? <Pressable accessibilityRole="button" disabled={state.loadingMore || state.refreshing || state.loading} onPress={() => { void loadNotificationPage({ more: state.page < state.totalPages }); }} style={styles.retry}>
-                {state.loadingMore ? <ActivityIndicator color={theme.brand} /> : <AppText style={styles.retryText}>{state.error ? t("mobile:notification.retryLoad") : t("mobile:notification.loadMore")}</AppText>}
+                {state.loadingMore ? <ScooterLoading size="compact" /> : <AppText style={styles.retryText}>{state.error ? t("mobile:notification.retryLoad") : t("mobile:notification.loadMore")}</AppText>}
               </Pressable> : <AppText style={styles.footerText}>{t("mobile:notification.footerEnd")}</AppText>}
             </View> : undefined}
           />

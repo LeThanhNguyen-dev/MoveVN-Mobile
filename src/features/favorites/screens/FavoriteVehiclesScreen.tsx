@@ -1,6 +1,6 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { useCallback, useEffect, useMemo } from "react";
 import {
-  ActivityIndicator,
   BackHandler,
   FlatList,
   Pressable,
@@ -148,7 +148,7 @@ export default function FavoriteVehiclesScreen({
         ListEmptyComponent={
           state.loading || (!state.listLoaded && !state.listError) ? (
             <View style={styles.empty}>
-              <ActivityIndicator size="large" color={theme.brand} />
+              <ScooterLoading />
               <AppText style={styles.subtitle}>{t("mobile:favorites.loading")}</AppText>
             </View>
           ) : state.listError ? undefined : (
@@ -183,7 +183,7 @@ export default function FavoriteVehiclesScreen({
               style={styles.more}
             >
               {state.loadingMore ? (
-                <ActivityIndicator color={theme.brand} />
+                <ScooterLoading size="compact" />
               ) : (
                 <AppText style={styles.link}>{t("users:vehicles.loadMore")}</AppText>
               )}

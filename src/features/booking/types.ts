@@ -1,6 +1,18 @@
 export type CheckoutPaymentMethod = "Wallet" | "External";
 
+export interface BookingVehicleDetails {
+  year: number;
+  variantName?: string | null;
+  licensePlate?: string | null;
+  isPublicListing: boolean;
+  imageUrls: string[];
+}
+
 export interface BookingResponse {
+  vehicleDetails?: BookingVehicleDetails | null;
+  restrictionReason?: string | null;
+  restrictionCode?: "Vehicle" | "Owner" | "Customer" | "ReviewRequired" | null;
+  canCancelForRestriction?: boolean;
   externalPendingSurchargeAmount?: number;
   externalPaidSurchargeAmount?: number;
   latePickupAcceptedAt?: string | null;

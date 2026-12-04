@@ -124,10 +124,14 @@ it("captures iOS at the composition bounds so Retina scaling cannot leave a blan
   expect(button("Dùng ảnh này").props.disabled).toBe(false);
 });
 
-it("offers library selection when camera permission is denied", async () => {
-  mocks.permission.granted = false; await mount();
-  expect(host("CameraView")).toHaveLength(0);
-  expect(button("Chọn ảnh")).toBeDefined();
-  expect(button("Cho phép camera")).toBeDefined();
-  expect(mocks.takePicture).not.toHaveBeenCalled();
-});
+for (const platform of ["android", "ios"]) {
+  it(`only requests camera permission on ${platform} and never offers library selection`, async () => {
+    mocks.platform = platform;
+    mocks.permission.granted = false; await mount();
+    expect(host("CameraView")).toHaveLength(0);
+    expect(button("Chọn ảnh")).toBeUndefined();
+    expect(button("Cho phép camera")).toBeDefined();
+    expect(mocks.takePicture).not.toHaveBeenCalled();
+    expect(mocks.library).not.toHaveBeenCalled();
+  });
+}

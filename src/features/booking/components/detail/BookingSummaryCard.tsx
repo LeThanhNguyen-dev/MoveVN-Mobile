@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Car, CircleCheck, Clock3, KeyRound, PackageCheck, UserRound, Wallet } from "lucide-react-native";
@@ -11,6 +11,8 @@ import type { BookingResponse, InspectionReportResponse } from "@/features/booki
 import { actualHandoverTimes, formatVietnamDateTime } from "@/features/booking/bookingDisplay";
 import { bookingStatusLabel, formatDate, formatMoney } from "@/features/booking/utils/format";
 import { DetailPill, DetailStat, DetailSummaryCard } from "./BookingDetailUI";
+
+import BookedVehicleDetails from "./BookedVehicleDetails";
 
 type PillTone = "brand" | "mint" | "warn" | "danger" | "neutral";
 
@@ -38,6 +40,8 @@ export default function BookingSummaryCard({
   const { p } = useDetailTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(p), [p]);
+  const [showVehicle, setShowVehicle] = useState(false);
+  const toggleVehicle = () => setShowVehicle(value => !value);
   const actualTimes = actualHandoverTimes(booking, reports);
   const vehicleName = booking.vehicleName || t("booking:list.vehicleFallback", { id: booking.vehicleId });
   const ownerName = booking.ownerName || `#${booking.ownerId}`;
@@ -47,9 +51,9 @@ export default function BookingSummaryCard({
     <DetailSummaryCard style={styles.card}>
       <View style={styles.top}>
         <Pressable
-          accessibilityRole={onOpenVehicle ? "link" : undefined}
+          accessibilityRole="button" accessibilityState={{ expanded: showVehicle }}
           accessibilityLabel={t("mobile:trip.summary.viewVehicle", { name: vehicleName })}
-          onPress={onOpenVehicle}
+          onPress={toggleVehicle}
           style={styles.photoWrap}
         >
           {imageUri ? (
@@ -66,7 +70,7 @@ export default function BookingSummaryCard({
           <Text style={styles.kicker} numberOfLines={1}>
             {booking.bookingCode}
           </Text>
-          <Pressable accessibilityRole={onOpenVehicle ? "link" : undefined} onPress={onOpenVehicle}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showVehicle }} onPress={toggleVehicle}>
             <Text style={styles.title} numberOfLines={2}>
               {vehicleName}
             </Text>
@@ -97,6 +101,8 @@ export default function BookingSummaryCard({
           </View>
         </View>
       </View>
+
+      {showVehicle ? <BookedVehicleDetails booking={booking} onOpenListing={onOpenVehicle} /> : null}
 
       <View style={styles.facts}>
         <DetailStat icon={KeyRound} label={t("booking:detail.pickup")} value={formatDate(booking.startDate)} />

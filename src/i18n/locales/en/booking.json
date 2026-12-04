@@ -1,4 +1,23 @@
 {
+  "bookedVehicle": {
+    "view": "View vehicle details",
+    "year": "Model year",
+    "variant": "Variant",
+    "plate": "License plate",
+    "photo": "Vehicle photo {{number}}",
+    "listing": "View public listing",
+    "photosUnavailable": "No vehicle photos available."
+  },
+  "restriction": {
+    "title": "Booking needs assistance",
+    "Vehicle": "Vehicle handover is restricted.",
+    "Owner": "The owner’s account is restricted.",
+    "Customer": "The renter’s account is restricted.",
+    "ReviewRequired": "Staff need to review the vehicle documents.",
+    "refund": "You can cancel for free and receive a full refund of the funds held.",
+    "ongoing": "You can still return the vehicle. Contact support for handover assistance.",
+    "edit": "Some edits temporarily hide this vehicle for review. Please honour existing bookings under their original terms."
+  },
   "status": {
     "pending": "Pending approval",
     "approved": "Approved",

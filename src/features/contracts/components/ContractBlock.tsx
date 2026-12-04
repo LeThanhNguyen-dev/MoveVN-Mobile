@@ -44,12 +44,14 @@ import { getApiErrorMessage } from "@/services/apiClient";
 export default function ContractBlock({
   bookingId,
   bookingStatus,
+  restricted = false,
   userId,
   canManage,
   onChanged,
 }: {
   bookingId: number;
   bookingStatus?: string;
+  restricted?: boolean;
   userId: number;
   canManage: boolean;
   onChanged?: () => void;
@@ -153,7 +155,7 @@ export default function ContractBlock({
     } finally { actionLock.current = false; setFileBusy(false); }
   }
   const hasLive = contracts.some(c => ["Draft", "PendingSigning", "Overdue", "Active"].includes(c.status));
-  const canCreate = canManage && ["Approved", "DepositPaid", "Confirmed"].includes(bookingStatus ?? "") && !hasLive && !loadError;
+  const canCreate = !restricted && canManage && ["Approved", "DepositPaid", "Confirmed"].includes(bookingStatus ?? "") && !hasLive && !loadError;
 
   const latest = contracts.length > 0 ? contracts[contracts.length - 1] : null;
   const latestStatusLabel = latest ? CONTRACT_STATUS_LABELS[latest.status] ?? latest.status : "";
@@ -181,7 +183,7 @@ export default function ContractBlock({
         <Text style={cardStyles.muted}>{t("mobile:contract.block.empty")}</Text>
       ) : (
         contracts.map((c, index) => {
-          const signable = canSignContract(c, userId);
+          const signable = !restricted && canSignContract(c, userId);
           const customerSigned = c.customerSignStatus === "Signed";
           const ownerSigned = c.ownerSignStatus === "Signed";
           return (
@@ -217,7 +219,7 @@ export default function ContractBlock({
                   </Pressable>
                 )}
                 <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:contract.block.downloadA11y", { version: c.version })} onPress={() => void handleDownload(c)} disabled={fileBusy} style={cardStyles.button}><Text style={cardStyles.buttonText}>{t("contract:drawer.downloadPdf")}</Text></Pressable>
-                {canManage && c.id === contracts[contracts.length - 1]?.id && ["Active", "Overdue"].includes(c.status) ?
+                {!restricted && canManage && c.id === contracts[contracts.length - 1]?.id && ["Active", "Overdue"].includes(c.status) ?
                   <Pressable accessibilityRole="button" accessibilityLabel={t("contract:extend.title")} onPress={() => { setActionError(""); setDays("1"); setExtendTarget(c); }} style={cardStyles.button}><Text style={cardStyles.buttonText}>{t("contract:section.extend")}</Text></Pressable> : null}
                 {signable && (
                   <Pressable
@@ -227,7 +229,7 @@ export default function ContractBlock({
                     <Text style={[cardStyles.buttonText, cardStyles.primaryButtonText]}>{t("mobile:contract.block.sign")}</Text>
                   </Pressable>
                 )}
-                {canManage && c.status === "Draft" && !signable && (
+                {!restricted && canManage && c.status === "Draft" && !signable && (
                   <Pressable
                     onPress={() => handleSend(c)}
                     disabled={sendingId !== null}

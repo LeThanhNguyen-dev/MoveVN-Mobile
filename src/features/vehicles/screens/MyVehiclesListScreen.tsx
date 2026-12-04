@@ -1,8 +1,8 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { Bike, Car, Check, ChevronDown, Plus, Search, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
   Animated,
   FlatList,
   Keyboard,
@@ -294,7 +294,7 @@ export default function MyVehiclesListScreen({ onOpenDetail, onAdd, refreshToken
           )
         }
         ListFooterComponent={
-          loadingMore ? <ActivityIndicator color={theme.brand} style={styles.more} /> : undefined
+          loadingMore ? <ScooterLoading size="compact" style={styles.more} /> : undefined
         }
       />
       <Modal visible={statusPickerOpen} transparent animationType="fade" presentationStyle="overFullScreen" onRequestClose={() => setStatusPickerOpen(false)}>

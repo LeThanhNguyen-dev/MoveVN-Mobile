@@ -12,6 +12,7 @@ import { amendCheckout } from "../bookingService";
 import { returnTimeISO, validateCheckoutKm, vietnamInput } from "../checkoutRules";
 import type { BookingResponse, InspectionReportResponse } from "../types";
 import { BookingButton, BookingField } from "./BookingControls";
+import ReturnTimeField from "./ReturnTimeField";
 
 export default function CheckoutEditor({ booking, report, initialKm, onSaved }: { booking: BookingResponse; report: InspectionReportResponse; initialKm?: number; onSaved: () => Promise<void> }) {
   const { theme } = useTheme();
@@ -39,8 +40,7 @@ export default function CheckoutEditor({ booking, report, initialKm, onSaved }: 
   return <View style={{ gap: 8 }}>
     <BookingButton secondary title={t("booking:checkout.editButton")} disabled={busy} onPress={() => { setAdditionalSurcharges((report.additionalSurcharges ?? []).map(s => ({ termId: s.termId, quantity: s.quantity, note: s.note ?? "" }))); setApplyPolicy(false); setEditingVersion(report.version ?? 1); setAt(report.actualReturnAt ? vietnamInput(report.actualReturnAt) : vietnamInput()); setKm(report.odometerKm == null ? "" : String(report.odometerKm)); setFuel(report.fuelLevel ?? ""); setDamage(report.damageNoted); setDescription(report.damageDescription ?? ""); setReason(""); setError(""); setOpen(!open); }} />
     {open ? <>
-      <BookingField label={t("mobile:checkout.editor.handoverTime")} value={at} onChangeText={setAt} editable={!busy} />
-      <BookingButton secondary title={t("booking:checkout.editUseCurrentTime")} disabled={busy} onPress={() => setAt(vietnamInput())} />
+      <ReturnTimeField value={at} onChange={setAt} startDate={checkoutStartDate(booking)} disabled={busy} />
       <BookingField label={t("booking:checkout.editOdometer")} value={km} onChangeText={setKm} numeric editable={!busy} />
       <MileageFeePreview booking={booking} initialKm={initialKm} finalKm={km} />
       <CheckoutSurchargePicker booking={booking} value={additionalSurcharges} onChange={setAdditionalSurcharges} disabled={busy} />

@@ -718,6 +718,7 @@ export default function MyVehicleWizardScreen({ mode, vehicleId, onBack, onDone 
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
         automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
       >
+        {isEdit ? <AppText>{t("booking:restriction.edit")}</AppText> : null}
         {step === 0 ? (
           <View>
             <AppText display style={styles.groupTitle}>
