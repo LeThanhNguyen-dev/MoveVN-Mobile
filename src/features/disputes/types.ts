@@ -121,6 +121,7 @@ export type DisputeAuditLogItem = {
 };
 
 export type DisputeDetailResponse = DisputeListItem & {
+  ownerPayment?: DisputeOwnerPayment | null;
   followUpDueAt?: string | null;
   followUpStage?: string | null;
   followUpOverdue?: boolean;
@@ -130,6 +131,15 @@ export type DisputeDetailResponse = DisputeListItem & {
   auditLogs: DisputeAuditLogItem[];
   inspectionReports: InspectionReportResponse[];
   evidenceSubmissions: DisputeEvidenceSubmissionItem[];
+};
+
+export type DisputeOwnerPayment = {
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountHolderName: string;
+  amount: number;
+  transferContent: string;
+  qrCode?: string | null;
 };
 
 export type CreateTrafficFineRequest = {

@@ -38,6 +38,7 @@ import {
 import BookingAssistance from "@/features/booking/components/BookingAssistance";
 import CheckoutDecisionSummary from "@/features/disputes/components/CheckoutDecisionSummary";
 import TrafficFinePanel from "@/features/disputes/components/TrafficFinePanel";
+import OwnerPaymentCard from "@/features/disputes/components/OwnerPaymentCard";
 import {
   acceptDisputeResolution,
   addDisputeEvidence,
@@ -461,6 +462,9 @@ export default function DisputeDetailScreen({
           open={openSections.has("settlement")}
           onToggle={() => toggleSection("settlement")}
         >
+          {detail.compensationDirection === "CustomerPaysOwner" && partyRole === "Customer" && !detail.customerExternalConfirmed ? (
+            <OwnerPaymentCard payment={detail.ownerPayment} />
+          ) : null}
           {detail.compensationDirection === "CustomerPaysOwner" && partyRole === "Customer" && !detail.customerExternalConfirmed ? (
             <Text style={styles.body}>
               {t("disputes:settlementConfirm.externalFullAmount", { amount: formatDisputeMoney(detail.externalSettlementAmount) })}
