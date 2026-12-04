@@ -7,8 +7,8 @@ import { MAX_INSPECTION_PHOTO_BYTES } from "./bookingDisplay";
 import type { PhotoCategory } from "./inspectionGuide";
 
 export type CapturedInspectionPhoto = {
+  source?: "camera";
   photoCategory?: PhotoCategory;
-  source?: "camera" | "library";
   id: string;
   uri: string;
   capturedAt: string;
@@ -41,5 +41,5 @@ export function stampedInspectionPhoto(uri: string, capturedAt: string): Capture
     throw new Error(i18n.t("mobile:inspection.photo.size"));
   }
   const id = capturedAt.replace(/[^\d]/g, "");
-  return { id, uri, capturedAt, file: { uri, name: `inspection-${id}.jpg`, type: "image/jpeg" } };
+  return { id, uri, capturedAt, source: "camera", file: { uri, name: `inspection-${id}.jpg`, type: "image/jpeg" } };
 }

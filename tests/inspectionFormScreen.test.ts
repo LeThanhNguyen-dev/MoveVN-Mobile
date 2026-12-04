@@ -2,7 +2,7 @@ import { useAppDialogStore } from "@/components/appDialog/dialogStore";
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { BookingResponse } from "@/features/booking/types";
+import type { BookingResponse, InspectionReportResponse } from "@/features/booking/types";
 import { themes } from "@/theme/tokens";
 
 vi.stubGlobal("React", React);
@@ -13,9 +13,10 @@ vi.mock("react-native", () => ({
   Platform: { OS: "android" }, StyleSheet: { create: (styles: unknown) => styles },
   Alert: { alert: vi.fn() }, BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
 }));
-vi.mock("lucide-react-native", () => Object.fromEntries(["ArrowLeft","Camera","CalendarDays","Clock","ChevronLeft","Car","Check","ChevronDown","ChevronRight","CircleHelp","ClipboardCheck","ShieldCheck","Gauge","Plus","X"].map(name => [name,name])));
+vi.mock("lucide-react-native", () => Object.fromEntries(["ArrowLeft","Camera","CalendarDays","Clock","ChevronLeft","Car","Check","ChevronDown","ChevronRight","CircleHelp","ClipboardCheck","ShieldCheck","Gauge","Plus","ImageOff","Maximize2","X"].map(name => [name,name])));
 vi.mock("@/features/booking/components/InspectionAngleIllustration", () => ({ default: "GuideArt" }));
 vi.mock("@/features/vehicles/services/publicVehicleService", () => ({ getPublicVehicleImages: async () => [] }));
+vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: "SafeAreaView" }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }));
 vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (_error: unknown, fallback: string) => fallback }));
 vi.mock("@/features/booking/bookingService", () => ({ createCheckInReport: mocks.checkIn, createCheckOutReport: mocks.checkOut }));
@@ -31,9 +32,9 @@ const photo = { id: "1", uri: "file:///stamped.jpg", capturedAt: "2026-10-04T02:
 beforeEach(() => { vi.clearAllMocks(); useAppDialogStore.getState().clear(); });
 afterEach(async () => { if (tree) await act(async () => tree!.unmount()); tree = undefined; });
 function button(title: string) { return tree!.root.findAll((node) => (node.type as unknown) === "Pressable" && (node.props.accessibilityLabel === title || node.findAll((child) => (child.type as unknown) === "Text" && child.children.includes(title)).length > 0))[0]!; }
-async function mount(type: "CheckIn" | "CheckOut" = "CheckIn", overrides: Partial<BookingResponse> = {}) {
+async function mount(type: "CheckIn" | "CheckOut" = "CheckIn", overrides: Partial<BookingResponse> = {}, reports: InspectionReportResponse[] = []) {
   await act(async () => { tree = create(React.createElement(InspectionFormScreen, {
-    booking: { startDate: "2020-01-01T00:00:00Z", id: 42, bookingCode: "MVN-42", vehicleId: 3, ...overrides } as BookingResponse, type, onBack: mocks.back, onSaved: mocks.saved,
+    booking: { startDate: "2020-01-01T00:00:00Z", id: 42, bookingCode: "MVN-42", vehicleId: 3, ...overrides } as BookingResponse, type, reports, onBack: mocks.back, onSaved: mocks.saved,
   })); });
 }
 function submitConfirmed() {
@@ -43,11 +44,19 @@ function submitConfirmed() {
   if (dialog) { useAppDialogStore.getState().dismiss(dialog.id); dialog.buttons?.at(-1)?.onPress?.(); }
 }
 async function review() { await act(async () => button("Xác nhận").props.onPress()); }
-async function addPhoto() {
+async function addPhoto(captured = photo) {
   await act(async () => button("Hình ảnh").props.onPress());
   await act(async () => button("Chụp ảnh xe").props.onPress());
   const camera = tree!.root.find((node) => (node.type as unknown) === "CameraCapture");
-  await act(async () => { camera.props.onCaptured(photo); camera.props.onClose(); });
+  await act(async () => { camera.props.onCaptured(captured); camera.props.onClose(); });
+}
+
+async function addAnglePhoto(angle: string, captured = photo) {
+  await act(async () => button("Hình ảnh").props.onPress());
+  await act(async () => button(`Thêm ảnh ${angle}`).props.onPress());
+  await act(async () => button("Chụp ảnh").props.onPress());
+  const camera = tree!.root.find((node) => (node.type as unknown) === "CameraCapture");
+  await act(async () => { camera.props.onCaptured(captured); camera.props.onClose(); });
 }
 
 it("warns about missing suggested angles, keeps editing on cancel, and sends only after Send anyway", async () => {
@@ -88,6 +97,26 @@ it("replaces the selected angle without increasing the photo count", async () =>
   expect(form.getAll("photoCategories")).toEqual(["Front"]);
 });
 
+it.each(["CheckIn", "CheckOut"] as const)("separates exterior, interior and extra camera angles for %s", async type => {
+  await mount(type, { vehicleType: "Car" });
+  await act(async () => tree!.root.find(n => (n.type as unknown) === "Switch").props.onValueChange(true));
+  await act(async () => tree!.root.find(n => (n.type as unknown) === "TextInput" && n.props.multiline).props.onChangeText("Vết xước bên trái"));
+  await act(async () => button("Hình ảnh").props.onPress());
+  expect(button("Thêm ảnh Mặt trước")).toBeDefined();
+  await act(async () => button("Đồng hồ & nội thất · 2 góc").props.onPress());
+  await addAnglePhoto("Tổng quan nội thất", { ...photo, id: "interior", uri: "file:///interior.jpg" });
+  await act(async () => button("Thêm ảnh hư hỏng").props.onPress());
+  const camera = tree!.root.find((node) => (node.type as unknown) === "CameraCapture");
+  await act(async () => { camera.props.onCaptured({ ...photo, id: "damage", uri: "file:///damage.jpg" }); camera.props.onClose(); });
+  if (type === "CheckOut") await act(async () => tree!.root.findByType(ReturnTimeField).props.onChange("2021-01-01 10:00"));
+  mocks[type === "CheckIn" ? "checkIn" : "checkOut"].mockResolvedValueOnce({ id: 7, type });
+  await review();
+  await act(async () => submitConfirmed());
+  const data = mocks[type === "CheckIn" ? "checkIn" : "checkOut"].mock.calls[0]![1] as FormData;
+  expect(data.getAll("photoCategories")).toEqual(["Interior", "Damage"]);
+  expect(data.getAll("capturedAts")).toEqual([photo.capturedAt, photo.capturedAt]);
+});
+
 it("keeps watermarked photos after upload failure so the owner can retry without recapturing", async () => {
   await mount(); await addPhoto();
   mocks.checkIn.mockRejectedValueOnce(new Error("offline"));
@@ -101,6 +130,32 @@ it("keeps watermarked photos after upload failure so the owner can retry without
   await review();
   await act(async () => submitConfirmed());
   expect(mocks.saved).toHaveBeenCalledWith(report); expect(mocks.checkIn).toHaveBeenCalledTimes(2);
+});
+
+it("sends each camera angle with its photo and capture timestamp", async () => {
+  await mount();
+  await addAnglePhoto("Mặt sau");
+  mocks.checkIn.mockResolvedValueOnce({ id: 7, type: "CheckIn" });
+  await review();
+  await act(async () => submitConfirmed());
+  const data = mocks.checkIn.mock.calls[0]![1] as FormData;
+  expect(data.getAll("images")).toHaveLength(1);
+  expect(data.getAll("photoCategories")).toEqual(["Rear"]);
+  expect(data.getAll("capturedAts")).toEqual([photo.capturedAt]);
+});
+
+it("compares pickup photos with fresh camera photos on mobile and can enlarge the original", async () => {
+  const original = "https://example.invalid/pickup.jpg";
+  await mount("CheckOut", {}, [{ id: 1, type: "CheckIn", images: [{ id: 1, imageUrl: original, photoCategory: "Front" }] } as InspectionReportResponse]);
+  expect(JSON.stringify(tree!.toJSON())).toContain("Chưa có ảnh góc này");
+  await addAnglePhoto("Mặt trước");
+  expect(JSON.stringify(tree!.toJSON())).not.toContain("Chưa có ảnh góc này");
+  const enlarge = tree!.root.find(node => (node.type as unknown) === "Pressable" && node.props.accessibilityLabel === "Xem ảnh lớn · Khi nhận xe · Phía trước");
+  await act(async () => enlarge.props.onPress());
+  const modal = tree!.root.find(node => (node.type as unknown) === "Modal" && node.props.visible);
+  expect(modal.find(node => (node.type as unknown) === "Image").props.source.uri).toBe(original);
+  await act(async () => modal.props.onRequestClose());
+  expect(tree!.root.findAll(node => (node.type as unknown) === "Modal" && node.props.visible)).toHaveLength(0);
 });
 
 it("blocks duplicate submissions and posts checkout to the checkout service", async () => {

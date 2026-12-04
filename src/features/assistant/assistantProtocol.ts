@@ -1,3 +1,4 @@
+import type { AssistantInputContext as RetryReference } from "./assistantService";
 import { type AssistantLocale } from "./assistantLanguage";
 import type { AssistantAnswer, MessageResult, TimelineItem } from "./assistantService";
 
@@ -62,6 +63,7 @@ export function decodeAnswer(value: unknown): AssistantAnswer | null {
   if (!object(value) || !text(value.content) || value.content.length > 8000) return null;
   return {
     content: value.content,
+    ...(Object.prototype.hasOwnProperty.call(value, "selectedVehicle") ? { selectedVehicle: object(value.selectedVehicle) && Number.isSafeInteger(value.selectedVehicle.id) && Number(value.selectedVehicle.id) > 0 && text(value.selectedVehicle.name) ? { id: Number(value.selectedVehicle.id), name: value.selectedVehicle.name.slice(0, 200) } : null } : {}),
     replyLocale: value.replyLocale === "en" || value.replyLocale === "vi" ? value.replyLocale : undefined,
     rentalPeriod: object(value.rentalPeriod) ? bookingPeriodFromCard(value.rentalPeriod) : undefined,
     sources: list(value.sources).filter(object).filter(source => number(source.id) && number(source.version) && text(source.title) && text(source.slug) && typeof source.excerpt === "string").slice(0, 12),
@@ -71,9 +73,16 @@ export function decodeAnswer(value: unknown): AssistantAnswer | null {
     quickReplies: Array.isArray(value.quickReplies) ? value.quickReplies.filter(text).map(reply => reply.slice(0, 200)).slice(0, 6) : undefined,
   } as AssistantAnswer;
 }
+/** Retrying a read must keep the original vehicle and card provenance. */
+export function retryReference(value: unknown): RetryReference | undefined {
+  if (!object(value) || !Number.isSafeInteger(value.vehicleId) || Number(value.vehicleId) <= 0 || !["vehicle_detail", "assistant_card"].includes(String(value.source))) return undefined;
+  if (value.source === "assistant_card" && (typeof value.sourceMessageId !== "string" || !/^[a-zA-Z0-9:_-]{1,128}$/.test(value.sourceMessageId))) return undefined;
+  return { vehicleId: Number(value.vehicleId), source: value.source as RetryReference["source"], ...(typeof value.sourceMessageId === "string" ? { sourceMessageId: value.sourceMessageId } : {}) };
+}
+
 export function decodeMessage(value: unknown): MessageResult {
   if (!object(value) || !text(value.id) || !text(value.status)) throw new Error("AI_INVALID_RESPONSE");
-  return { ...value, id: value.id, status: value.status, errorCode: typeof value.errorCode === "string" ? value.errorCode : null, answer: decodeAnswer(value.answer) } as MessageResult;
+  return { ...value, context: retryReference(value.context), id: value.id, status: value.status, errorCode: typeof value.errorCode === "string" ? value.errorCode : null, answer: decodeAnswer(value.answer) } as MessageResult;
 }
 /** A definite client rejection needs a corrected request, rather than a blind resend. */
 export function assistantSendCanRetry(error: unknown): boolean {
@@ -82,7 +91,7 @@ export function assistantSendCanRetry(error: unknown): boolean {
 }
 export function decodeHistory<T extends { items: TimelineItem[] }>(page: T): T {
   if (!object(page) || !Array.isArray(page.items)) throw new Error("AI_INVALID_RESPONSE");
-  return { ...page, items: page.items.filter(object).filter(item => text(item.id) && ["user", "assistant", "staff"].includes(String(item.role)) && typeof item.content === "string").map(item => ({ ...item, answer: decodeAnswer(item.answer) })) } as T;
+  return { ...page, items: page.items.filter(object).filter(item => text(item.id) && ["user", "assistant", "staff"].includes(String(item.role)) && typeof item.content === "string").map(item => ({ ...item, context: retryReference(item.context), answer: decodeAnswer(item.answer) })) } as T;
 }
 export const isPendingMessage = (message: { status: string }) => ["Queued", "Processing"].includes(message.status);
 export function pendingNotice(message: AssistantLifecycle, now = Date.now(), locale?: AssistantLocale): string | null {
@@ -102,7 +111,7 @@ export function applyMessageResult(items: TimelineItem[], result: MessageResult)
   // Reconnect/history and status polling can race. A delayed queued result may
   // not regress a terminal message or re-enable its pending controls.
   if (existing && !isPendingMessage(existing) && isPendingMessage(result)) return items;
-  const next = items.map(item => item.role === "user" && item.requestId === result.id ? { ...item, ...result, id: item.id, role: item.role, content: item.content, requestId: result.id, answer: null } : item);
+  const next = items.map(item => item.role === "user" && item.requestId === result.id ? { ...item, ...result, context: result.context ?? item.context, id: item.id, role: item.role, content: item.content, requestId: result.id, answer: null } : item);
   if (result.status !== "Completed" || !result.answer) return next;
   const answer: TimelineItem = { ...result, id: `assistant:${result.id}`, role: "assistant", requestId: result.id, content: result.answer.content, createdAt: result.completedAt ?? new Date().toISOString(), answer: result.answer };
   const index = next.findIndex(item => item.role === "assistant" && item.requestId === result.id);
@@ -110,4 +119,13 @@ export function applyMessageResult(items: TimelineItem[], result: MessageResult)
   const question = next.findIndex(item => item.role === "user" && item.requestId === result.id);
   next.splice(question < 0 ? next.length : question + 1, 0, answer);
   return next;
+}
+
+/** Every new reply carries a snapshot, including null after an explicit clear. */
+export function conversationSelectedVehicle(items: Pick<TimelineItem, "answer">[]) {
+  for (let index = items.length - 1; index >= 0; index--) {
+    const answer = items[index]?.answer;
+    if (answer && Object.prototype.hasOwnProperty.call(answer, "selectedVehicle")) return answer.selectedVehicle ?? null;
+  }
+  return null;
 }

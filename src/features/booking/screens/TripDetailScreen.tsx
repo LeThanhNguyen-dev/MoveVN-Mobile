@@ -662,7 +662,7 @@ export default function TripDetailScreen({
             {!!actionError && <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.actionErrorTitle")} tone="danger">{actionError}</DetailNotice>}
             {!dataReady && <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.staleTitle")} tone="warn">{t("mobile:trip.detail.staleBodyHandover")}</DetailNotice>}
 
-            {activeHandoverReport ? <InspectionReportCard booking={booking} report={activeHandoverReport} /> : (
+            {activeHandoverReport ? <InspectionReportCard checkInReport={reports.find(report => report.type === "CheckIn")} booking={booking} report={activeHandoverReport} /> : (
               <HandoverCard padded>
                 <DetailSectionHeader
                   icon={handover === "CheckIn" ? KeyRound : PackageCheck}

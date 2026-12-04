@@ -28,6 +28,7 @@ import { deleteInspectionPhoto, type CapturedInspectionPhoto } from "../inspecti
 import type { BookingResponse, InspectionReportResponse } from "../types";
 import InspectionCameraModal from "../components/InspectionCameraModal";
 import { DetailNotice } from "../components/detail/BookingDetailUI";
+import InspectionComparison from "../components/InspectionComparison";
 
 export default function InspectionFormScreen({ booking, reports = [], type, onBack, onSaved }: {
   booking: BookingResponse; reports?: InspectionReportResponse[]; type: InspectionType; onBack: () => void; onSaved: (report: InspectionReportResponse) => void;
@@ -168,6 +169,7 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
             <Text style={[handoverStyles.hint, { color: p.muted, paddingHorizontal: 8 }]}>{t(`bookingGuide:labels.${photo.photoCategory ?? "Other"}`)}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:inspection.form.removePhotoAria", { index: index + 1 })} disabled={busy} onPress={() => removePhoto(photo)} style={{ minHeight: 36, padding: 8 }}><Text style={{ color: p.danger, fontSize: 11, fontFamily: handoverFont.medium }}>{t("mobile:inspection.form.removePhoto")}</Text></Pressable>
           </View>)}</View>
+          {checkout && reports.some(report => report.type === "CheckIn") ? <InspectionComparison before={reports.find(report => report.type === "CheckIn")?.images ?? []} after={photos.map(photo => ({ id: photo.id, imageUrl: photo.uri, photoCategory: photo.photoCategory }))} /> : null}
         </View>
         {step === 3 ? <View style={handoverStyles.body}><HandoverDraftReview booking={booking} odometer={odometer} fuel={fuelLevel} damage={damageNoted} description={damageDescription} photos={photos} returnAt={checkout ? actualReturnAt : undefined} initialKm={reports.find(r => r.type === "CheckIn")?.odometerKm} surcharges={additionalSurcharges} onEdit={changeStep} onView={setViewingPhoto} /></View> : null}
       </HandoverCard>

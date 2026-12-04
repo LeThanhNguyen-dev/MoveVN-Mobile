@@ -38,8 +38,8 @@ import {
   sendFeedback,
   sendQuestion,
 } from "@/features/assistant/assistantService";
-import type { AssistantAnswer, Conversation, MessageResult, ResourceCard, TimelineItem } from "@/features/assistant/assistantService";
-import { answerActionsAllowed, applyMessageResult, assistantSendCanRetry, bookingPeriodFromCard, conversationBookingPeriod, isPendingMessage, pendingNotice } from "@/features/assistant/assistantProtocol";
+import type { AssistantAnswer, AssistantInputContext, Conversation, MessageResult, ResourceCard, TimelineItem } from "@/features/assistant/assistantService";
+import { answerActionsAllowed, conversationSelectedVehicle, applyMessageResult, assistantSendCanRetry, bookingPeriodFromCard, conversationBookingPeriod, isPendingMessage, pendingNotice } from "@/features/assistant/assistantProtocol";
 
 // Port từ FrontEnd AssistantWidget.tsx, gồm cả booking (đặt xe nhanh,
 // xác nhận trong chat, thanh toán) như bản web.
@@ -204,6 +204,7 @@ function AssistantContent({
   const [items, setItems] = useState<TimelineItem[]>([]);
   const [sendingMessage, setSendingMessage] = useState<TimelineItem | null>(null);
   const timeline = useMemo(() => sendingMessage ? [...items, sendingMessage] : items, [items, sendingMessage]);
+  const selectedVehicle = conversationSelectedVehicle(items);
   const languageItem = [...items].reverse().find(item => item.answer?.replyLocale || item.replyLocale);
   const locale = languageItem?.answer?.replyLocale ?? languageItem?.replyLocale ?? preferredLocale;
   useEffect(() => { setAssistantRequestLocale(locale); return () => setAssistantRequestLocale(undefined); }, [locale]);
@@ -228,7 +229,7 @@ function AssistantContent({
   const acceptedMessages = useRef(new Map<string, TimelineItem>());
   const optimisticKeys = useRef(new Map<string, string>());
   const shownFailures = useRef(new Set<string>());
-  const attempts = useRef(new Map<string, { key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: { vehicleId: number; source: "vehicle_detail" } }>());
+  const attempts = useRef(new Map<string, { key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: AssistantInputContext }>());
   const serverOffset = useRef(0);
 
   const [funnelOpen, setFunnelOpen] = useState(false);
@@ -236,14 +237,14 @@ function AssistantContent({
   const [funnelSelection, setFunnelSelection] = useState<{ vehicleId?: number; promoCode?: string }>({});
   const [policySlug, setPolicySlug] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
-  const attempt = useRef<{ key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: { vehicleId: number; source: "vehicle_detail" } } | null>(null);
+  const attempt = useRef<{ key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: AssistantInputContext } | null>(null);
   const hydrated = useRef(false);
   const alive = useRef(true);
   const conversationEpoch = useRef(0);
   const sendLock = useRef(false);
   const listRef = useRef<FlatList>(null);
   const refreshSequence = useRef(0);
-  const sendLatest = useRef<(content: string) => Promise<void>>(async () => {});
+  const sendLatest = useRef<(content: string, locale?: AssistantLocale, reference?: AssistantInputContext) => Promise<void>>(async () => {});
   const earliestPage = useRef<number | null>(null);
   const storageKey = `movevn_assistant_${user?.userId}`;
   const vehicleDetailId = useAssistantUi(state => state.vehicleDetailId);
@@ -299,7 +300,7 @@ function AssistantContent({
     if (failed?.requestId && failed === rows[rows.length - 1] && !shownFailures.current.has(failed.requestId)) {
       shownFailures.current.add(failed.requestId);
       const result = await getMessage(selected.id, failed.requestId, signal);
-      if (alive.current && !signal?.aborted && sequence === refreshSequence.current) { retryAction.current = result.diagnostics?.retryable === false ? null : () => void sendLatest.current(failed.content); setError(assistantError(result.errorCode, result.replyLocale ?? localeRef.current)); }
+      if (alive.current && !signal?.aborted && sequence === refreshSequence.current) { retryAction.current = result.diagnostics?.retryable === false ? null : () => void sendLatest.current(failed.content, failed.replyLocale ?? localeRef.current, failed.context ?? result.context); setError(assistantError(result.errorCode, result.replyLocale ?? localeRef.current)); }
     }
   }, []);
 
@@ -406,7 +407,7 @@ function AssistantContent({
     return undefined;
   }, [timeline.length, pending, busy]);
 
-  async function send(content = draftRef.current, preferredLocale = localeRef.current) {
+  async function send(content = draftRef.current, preferredLocale = localeRef.current, reference?: AssistantInputContext) {
     if (!user || loading || conversation?.status === "Closed" || !content.trim() || content.trim().length > 2000 || sendLock.current) return;
     sendLock.current = true;
     setBusy(true);
@@ -423,8 +424,8 @@ function AssistantContent({
       if (!alive.current || epoch !== conversationEpoch.current) return;
       setConversation(current);
       hydrated.current = true;
-      const context = vehicleDetailId ? { vehicleId: vehicleDetailId, source: "vehicle_detail" as const } : undefined;
-      const attemptKey = [current.id, content.trim(), context?.source ?? "", context?.vehicleId ?? ""].join("\0");
+      const context = reference ?? (!selectedVehicle && vehicleDetailId ? { vehicleId: vehicleDetailId, source: "vehicle_detail" as const } : undefined);
+      const attemptKey = [current.id, content.trim(), context?.source ?? "", context?.vehicleId ?? "", context?.sourceMessageId ?? ""].join("\0");
       const request = attempts.current.get(attemptKey) ?? { key: attemptKey, conversationId: current.id, content: content.trim(), clientId: newClientId(), uiLocale: preferredLocale, context };
       attempt.current = request; attempts.current.set(attemptKey, request);
       const result = await sendQuestion(current.id, request.content, request.clientId, { uiLocale: request.uiLocale, ...(request.context ? { context: request.context } : {}) });
@@ -432,7 +433,7 @@ function AssistantContent({
       acceptedConversation = current;
       attempt.current = null; attempts.current.delete(attemptKey);
       retryAction.current = null;
-      const userMessage: TimelineItem = { ...result, id: `user:${result.id}`, requestId: result.id, role: "user", content: request.content, createdAt: result.acceptedAt ?? result.startedAt ?? result.completedAt ?? new Date().toISOString(), answer: null };
+      const userMessage: TimelineItem = { ...result, id: `user:${result.id}`, requestId: result.id, role: "user", context: request.context, content: request.content, createdAt: result.acceptedAt ?? result.startedAt ?? result.completedAt ?? new Date().toISOString(), answer: null };
       optimisticKeys.current.set(result.id, optimisticKey);
       acceptedMessages.current.set(result.id, userMessage);
       setSendingMessage(null);
@@ -453,7 +454,8 @@ function AssistantContent({
       setDraft(value => value.trim() ? value : content);
       const retryable = assistantSendCanRetry(err);
       if (!retryable && attempt.current) { attempts.current.delete(attempt.current.key); attempt.current = null; }
-      retryAction.current = retryable ? () => void send(content) : null;
+      const originalReference = attempt.current?.context ?? reference;
+      retryAction.current = retryable ? () => void send(content, preferredLocale, originalReference) : null;
       setError(assistantFailure(err, "Chưa xác nhận tin nhắn đã được nhận. Thử gửi lại sẽ giữ nguyên mã tin nhắn."));
     } finally {
       sendLock.current = false;
@@ -735,6 +737,7 @@ function AssistantContent({
                       conversationId={conversation?.id}
                       onViewPolicy={setPolicySlug}
                       onHandoff={isCustomer ? () => { setStaffNote(lastQuestion ?? ""); setConfirmStaff(true); } : undefined}
+                      onAsk={item.requestId ? vehicleId => void send(locale === "en" ? "Tell me more about this vehicle" : "Cho tôi biết thêm về xe này", locale, { vehicleId, source: "assistant_card", sourceMessageId: item.requestId }) : undefined}
                       onMore={() => void send(assistantText("Xem thêm xe", locale))}
                       onViewVehicle={onViewVehicle}
                       onViewBooking={onViewBooking}
@@ -826,6 +829,10 @@ function AssistantContent({
             </Pressable>
           ) : (
             <View style={styles.composer}>
+              {!staff && selectedVehicle && <View style={{ flexDirection: "row", alignItems: "center", padding: 10, marginBottom: 8, borderRadius: 10, backgroundColor: theme.background }}>
+                <View style={{ flex: 1 }}><Text style={styles.muted}>{locale === "en" ? "Discussing" : "Đang trao đổi về xe"}</Text><Text style={styles.title} numberOfLines={1}>{selectedVehicle.name}</Text></View>
+                <Pressable accessibilityRole="button" accessibilityLabel={locale === "en" ? "Clear selected vehicle" : "Bỏ chọn xe"} disabled={busy || pending || loading} onPress={() => void send(locale === "en" ? "Clear selected vehicle" : "Bỏ chọn xe")} style={{ padding: 8 }}><X color={theme.text} size={16} /></Pressable>
+              </View>}
               {!staff && <QuickReplies content={lastAnswer?.content ?? ""} lastAnswer={lastAnswer?.answer?.quickReplies} onPick={(text) => void send(text)} disabled={busy || pending} />}
               <View style={styles.inputRow}>
                 <TextInput
@@ -891,6 +898,7 @@ function AnswerDetails({
   onViewPolicy,
   onHandoff,
   onMore,
+  onAsk,
   onViewBooking,
   onBookVehicle,
   onUsePromo,
@@ -904,6 +912,7 @@ function AnswerDetails({
   onViewPolicy: (slug: string) => void;
   onHandoff?: () => void;
   onMore: () => void;
+  onAsk?: (vehicleId: number) => void;
   onViewVehicle?: (vehicleId: number) => void;
   onViewBooking?: (bookingId: number) => void;
   onBookVehicle?: (vehicleId: number, startAt?: string | null, endAt?: string | null) => void;
@@ -965,6 +974,7 @@ function AnswerDetails({
                   {card.status && <NativeText style={styles.muted}>{card.status}</NativeText>}
                   {card.quote && <Text style={styles.muted}>Dự kiến hoàn: {money(card.quote.refundAmount)} · {card.quote.policyMessage}</Text>}
                   {card.rating != null && <Text style={styles.promo}>{"★".repeat(Math.max(0, Math.min(5, Math.round(card.rating))))} · {card.rating}/5</Text>}
+                  {group.name === "vehicles.detail" && !!card.features?.length && <NativeText style={styles.muted}>{card.features.join(" · ")}</NativeText>}
                   {card.description && <NativeText style={styles.muted}>{card.description}</NativeText>}
                   {card.code && card.discountValue != null && <Text style={styles.promo}>{["Percent", "Percentage"].includes(card.discountType ?? "") ? `${locale === "en" ? "Discount" : "Giảm"} ${card.discountValue}%${card.maxDiscountAmount ? ` (${locale === "en" ? "up to" : "tối đa"} ${money(card.maxDiscountAmount)})` : ""}` : `${locale === "en" ? "Discount" : "Giảm"} ${money(card.discountValue)}`}</Text>}
                   {card.minOrderAmount != null && <Text style={styles.muted}>Đơn tối thiểu: {money(card.minOrderAmount)}</Text>}
@@ -987,6 +997,7 @@ function AnswerDetails({
                     if (isVehicle) onViewVehicle?.(card.id);
                     else if (isBooking) onViewBooking?.(card.id);
                   }}><Text style={styles.link}>{isBooking ? "Xem booking" : "Xem chi tiết"}</Text></Pressable> : null}
+                  {isVehicle && onAsk ? <Pressable accessibilityRole="button" disabled={disabled} onPress={() => onAsk(card.id)}><Text style={styles.link}>{locale === "en" ? "Ask about this vehicle" : "Hỏi về xe này"}</Text></Pressable> : null}
                   {isVehicle && onBookVehicle ? (
                     <Pressable
                       disabled={disabled}

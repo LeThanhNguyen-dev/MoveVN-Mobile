@@ -482,7 +482,15 @@
       "zoomAlt": "Ảnh biên bản phóng to",
       "prev": "Ảnh trước",
       "openOriginal": "Mở ảnh gốc",
-      "next": "Ảnh sau"
+      "next": "Ảnh sau",
+      "groups": {
+        "outside": "Bên ngoài",
+        "inside": "Bên trong / đồng hồ",
+        "extra": "Ảnh bổ sung / hư hỏng",
+        "unclassified": "Chưa phân loại"
+      },
+      "recorded": "Đã chụp {{done}}/{{total}} góc gợi ý",
+      "capturing": "Góc đang chọn: {{angle}}"
     },
     "pdf": {
       "errorTitle": "Không thể tải PDF",
@@ -518,6 +526,42 @@
       "externalPaid": "Đã thanh toán trực tiếp, chủ xe xác nhận: {{amount}}.",
       "surchargeNote": "Chỉ gồm phụ thu khi trả xe, không bao gồm tiền thuê hoặc tiền thế chấp.",
       "footnote": "(*) Chưa trừ khoản thanh toán trực tiếp vì hệ thống chưa ghi nhận. Hai bên đối chiếu chứng từ để tránh thu trùng. Phụ phí chờ xác nhận chưa được thu."
+    },
+    "photos": {
+      "returnPhotos": "Ảnh trả xe",
+      "compare": "Đối chiếu nhận / trả",
+      "hint": "Bấm vào ảnh để xem rõ chi tiết.",
+      "modes": "Cách xem ảnh biên bản"
+    },
+    "comparison": {
+      "title": "Đối chiếu ảnh nhận và trả xe",
+      "hint": "Chọn cùng một góc chụp để so sánh tình trạng xe lúc nhận và lúc trả.",
+      "before": "Khi nhận xe",
+      "after": "Khi trả xe",
+      "missing": "Chưa có ảnh góc này",
+      "unclassified": "Chưa phân loại",
+      "count": "{{count}} ảnh",
+      "cameraOnly": "Chỉ chụp trực tiếp bằng camera. Không chọn ảnh từ thư viện.",
+      "angle": "Chọn góc chụp",
+      "zoom": "Xem ảnh lớn",
+      "previous": "Ảnh trước · {{side}}",
+      "next": "Ảnh sau · {{side}}",
+      "close": "Đóng",
+      "angles": {
+        "Front": "Phía trước",
+        "Rear": "Phía sau",
+        "Left": "Bên trái",
+        "Right": "Bên phải",
+        "FrontLeft": "Trước trái",
+        "FrontRight": "Trước phải",
+        "RearLeft": "Sau trái",
+        "RearRight": "Sau phải",
+        "Dashboard": "Đồng hồ",
+        "Interior": "Nội thất",
+        "Damage": "Chi tiết hư hỏng",
+        "Other": "Góc bổ sung",
+        "Unclassified": "Chưa phân loại"
+      }
     }
   },
   "checkout": {

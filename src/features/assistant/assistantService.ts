@@ -57,6 +57,7 @@ export type ResourceCard = {
 };
 
 export type AssistantAnswer = {
+  selectedVehicle?: { id: number; name: string } | null;
   content: string;
   replyLocale?: AssistantLocale;
   rentalPeriod?: { startAt?: string; endAt?: string };
@@ -81,6 +82,7 @@ export type AssistantAnswer = {
 };
 
 export type TimelineItem = AssistantLifecycle & {
+  context?: AssistantInputContext;
   id: string;
   role: "user" | "assistant" | "staff";
   content: string;
@@ -91,6 +93,7 @@ export type TimelineItem = AssistantLifecycle & {
 };
 
 export type MessageResult = AssistantLifecycle & {
+  context?: AssistantInputContext;
   id: string;
   status: string;
   errorCode: string | null;

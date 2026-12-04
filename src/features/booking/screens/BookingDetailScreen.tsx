@@ -285,7 +285,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
             const hasActions = state.canCreate || state.canConfirm || revisionCase || editorCase || noteCase || waitingCase;
 
             return <View key={type} style={styles.sectionGroup}>
-              {state.report ? <InspectionReportCard booking={booking} report={state.report} /> : <DetailCard>
+              {state.report ? <InspectionReportCard checkInReport={reports.find(report => report.type === "CheckIn")} booking={booking} report={state.report} /> : <DetailCard>
                 <DetailSectionHeader
                   icon={type === "CheckIn" ? KeyRound : PackageCheck}
                   title={inspectionLabel(type)}

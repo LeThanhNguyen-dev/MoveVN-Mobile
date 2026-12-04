@@ -482,7 +482,15 @@
       "zoomAlt": "Enlarged inspection photo",
       "prev": "Previous photo",
       "openOriginal": "Open original photo",
-      "next": "Next photo"
+      "next": "Next photo",
+      "groups": {
+        "outside": "Exterior",
+        "inside": "Interior / dashboard",
+        "extra": "Additional / damage photos",
+        "unclassified": "Unclassified"
+      },
+      "recorded": "{{done}}/{{total}} suggested angles captured",
+      "capturing": "Selected angle: {{angle}}"
     },
     "pdf": {
       "errorTitle": "Could not download PDF",
@@ -518,6 +526,42 @@
       "externalPaid": "Paid directly, confirmed by vehicle owner: {{amount}}.",
       "surchargeNote": "Includes return surcharges only, excluding rental and security deposit.",
       "footnote": "(*) Direct payments are not deducted because the system has not recorded them. Both parties should reconcile receipts to avoid double charging. Surcharges awaiting confirmation have not been collected."
+    },
+    "photos": {
+      "returnPhotos": "Return photos",
+      "compare": "Compare pickup / return",
+      "hint": "Select a photo to see the details.",
+      "modes": "Inspection photo views"
+    },
+    "comparison": {
+      "title": "Compare pickup and return photos",
+      "hint": "Choose the same camera angle to compare the vehicle at pickup and return.",
+      "before": "At pickup",
+      "after": "At return",
+      "missing": "No photo for this angle",
+      "unclassified": "Unclassified",
+      "count": "{{count}} photos",
+      "cameraOnly": "Take photos directly with the camera. Library uploads are unavailable.",
+      "angle": "Choose camera angle",
+      "zoom": "Enlarge photo",
+      "previous": "Previous photo · {{side}}",
+      "next": "Next photo · {{side}}",
+      "close": "Close",
+      "angles": {
+        "Front": "Front",
+        "Rear": "Rear",
+        "Left": "Left",
+        "Right": "Right",
+        "FrontLeft": "Front left",
+        "FrontRight": "Front right",
+        "RearLeft": "Rear left",
+        "RearRight": "Rear right",
+        "Dashboard": "Dashboard",
+        "Interior": "Interior",
+        "Damage": "Damage details",
+        "Other": "Additional angle",
+        "Unclassified": "Unclassified"
+      }
     }
   },
   "checkout": {

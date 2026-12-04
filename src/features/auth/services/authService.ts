@@ -91,7 +91,7 @@ export function toApiError(error: unknown): AppApiError {
       });
     }
 
-    if (error.code === "ERR_NETWORK") {
+    if (["ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"].includes(error.code ?? "")) {
       return new AppApiError({ code: "NETWORK", message: i18n.t("mobile:auth.errors.networkShort") });
     }
   }
