@@ -89,8 +89,10 @@ export async function getBookingCancellationQuote(id: number): Promise<BookingCa
   return res.data.data!;
 }
 
-export async function cancelBooking(id: number, reason?: string): Promise<BookingResponse> {
-  const res = await apiClient.post<ApiResponse<BookingResponse>>(endpoints.bookings.cancel(id), { reason });
+export async function cancelBooking(id: number, reason?: string, quote?: BookingCancellationQuote): Promise<BookingResponse> {
+  const res = await apiClient.post<ApiResponse<BookingResponse>>(endpoints.bookings.cancel(id), {
+    reason, expectedRefundAmount: quote?.refundAmount, expectedForfeitedAmount: quote?.forfeitedAmount,
+  });
   return res.data.data!;
 }
 

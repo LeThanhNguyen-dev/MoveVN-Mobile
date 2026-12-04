@@ -100,7 +100,6 @@ import { useGpsStore } from "@/features/gps/gpsStore";
 import { useGpsTrackingEnabled } from "@/features/systemConfig/configService";
 import { setGpsSharingConsent } from "@/features/gps/gpsService";
 import { clearStoredConsent, setStoredConsent } from "@/features/gps/gpsConsentStorage";
-import { getPublicVehicleImages } from "@/features/vehicles/services/publicVehicleService";
 
 type DetailRoute = RouteProp<TripsStackParamList, "TripDetail" | "TripHandover">;
 type DetailNav = NativeStackNavigationProp<TripsStackParamList>;
@@ -137,7 +136,6 @@ export default function TripDetailScreen({
   const [dataReady, setDataReady] = useState(false);
   const [actionError, setActionError] = useState("");
   const [booking, setBooking] = useState<BookingResponse | null>(null);
-  const [vehiclePhoto, setVehiclePhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
@@ -191,15 +189,6 @@ export default function TripDetailScreen({
     const request = ++loadId.current;
     try {
       const data = await getBookingById(bookingId);
-      // Không reset về null khi poll lại: nếu booking không có ảnh chính thì giữ
-      // ảnh đang hiển thị, tránh màn hình nháy placeholder → ảnh mỗi 30 giây.
-      setVehiclePhoto((prev) => data.vehicleImage ?? prev);
-      if (!data.vehicleImage) {
-        void getPublicVehicleImages(data.vehicleId).then((images) => {
-          const photo = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder)[0];
-          if (photo?.imageUrl) setVehiclePhoto((prevPhoto) => photo.imageUrl === prevPhoto ? prevPhoto : (prevPhoto ?? photo.imageUrl));
-        }).catch(() => undefined);
-      }
       const [reviewed, reviewList, topUp, inspectionList] = await Promise.all([
         hasReviewed(bookingId).catch(() => true),
         getBookingReviews(bookingId).catch(() => [] as ReviewResponse[]),
@@ -212,7 +201,7 @@ export default function TripDetailScreen({
       setBookingReviews(reviewList);
       setPendingTopUp(topUp);
       setReports(inspectionList);
-      if (data.status === "Approved") {
+      if (data.status === "Approved" && !data.restrictionCode) {
         getMyWallet()
           .then((w) => setWalletBalance(w.balance))
           .catch(() => setWalletBalance(null));
@@ -469,7 +458,7 @@ export default function TripDetailScreen({
       showAppAlert(t("mobile:trip.dialogs.cancelReasonRequiredTitle"), t("mobile:trip.dialogs.cancelReasonRequiredBody"));
       return;
     }
-    const ok = await runAction("cancel", () => cancelBooking(bookingId, cancelReason.trim()).then(() => undefined));
+    const ok = await runAction("cancel", () => cancelBooking(bookingId, cancelReason.trim(), cancelQuote).then(() => undefined));
     if (ok) {
       setCancelQuote(null);
       setCancelReason("");
@@ -715,11 +704,19 @@ export default function TripDetailScreen({
             }
           />
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {booking.restrictionCode ? (
+            <DetailCard>
+              <Text style={styles.muted}>{t(`booking:restriction.${booking.restrictionCode}`)}</Text>
+              {["InProgress", "Returning", "Returned"].includes(booking.status) ? (
+                <Text style={styles.muted}>{t("booking:restriction.ongoing")}</Text>
+              ) : booking.canCancelForRestriction ? <Text style={styles.muted}>{t("booking:restriction.refund")}</Text> : null}
+            </DetailCard>
+          ) : null}
           <View ref={summaryCardRef} collapsable={false}>
             <BookingSummaryCard
               booking={booking}
               reports={reports}
-              imageUri={vehiclePhoto}
+              imageUri={booking.vehicleImage ?? null}
               onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
               onOpenUserProfile={(userId) => navigation.navigate("BookingUserProfile", { userId })}
             />
@@ -974,7 +971,7 @@ export default function TripDetailScreen({
               </DetailCard>
             ) : null}
 
-            {status === "Approved" ? (
+            {status === "Approved" && !booking.restrictionCode ? (
               <DetailCard>
                 <DetailSectionHeader
                   icon={Banknote}
@@ -1026,7 +1023,7 @@ export default function TripDetailScreen({
 
             <OutstandingSurcharge booking={booking} report={checkOutReport} role="Customer" onUpdated={load} onOpenWallet={() => navigation.navigate("BookingWallet")} />
 
-            <ContractBlock bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage={false} onChanged={() => load()} />
+            <ContractBlock restricted={!!booking.restrictionCode} bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage={false} onChanged={() => load()} />
 
             <DetailCard>
               <DetailSectionHeader icon={Camera} title={t("mobile:trip.detail.handoverKicker")} subtitle={t("mobile:trip.detail.handoverSectionSubtitle")} />

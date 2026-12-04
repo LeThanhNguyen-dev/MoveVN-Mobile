@@ -1,4 +1,23 @@
 {
+  "bookedVehicle": {
+    "view": "Xem thông tin xe",
+    "year": "Năm sản xuất",
+    "variant": "Phiên bản",
+    "plate": "Biển số",
+    "photo": "Ảnh xe {{number}}",
+    "listing": "Xem tin đăng công khai",
+    "photosUnavailable": "Xe chưa có ảnh."
+  },
+  "restriction": {
+    "title": "Đơn cần hỗ trợ",
+    "Vehicle": "Xe đang bị hạn chế giao nhận.",
+    "Owner": "Chủ xe đang bị hạn chế hoạt động.",
+    "Customer": "Tài khoản khách thuê đang bị hạn chế.",
+    "ReviewRequired": "Nhân viên cần kiểm tra lại hồ sơ xe.",
+    "refund": "Bạn có thể hủy miễn phí và nhận lại toàn bộ tiền đã giữ.",
+    "ongoing": "Bạn vẫn có thể trả xe. Liên hệ nhân viên nếu cần hỗ trợ bàn giao.",
+    "edit": "Một số thay đổi sẽ khiến xe tạm ẩn để chờ duyệt. Hãy thực hiện các đơn đã nhận theo thỏa thuận ban đầu."
+  },
   "status": {
     "pending": "Chờ duyệt",
     "approved": "Đã duyệt",

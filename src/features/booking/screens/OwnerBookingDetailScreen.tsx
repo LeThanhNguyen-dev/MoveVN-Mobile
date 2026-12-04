@@ -64,7 +64,6 @@ import { DetailButton, DetailCard, DetailHeader, DetailNotice, DetailPill, Detai
 import BookingSummaryCard from "../components/detail/BookingSummaryCard";
 import BookingFlowGuide from "../components/BookingFlowGuide";
 import { getPendingAutoCancelHours } from "@/features/systemConfig/configService";
-import { getPublicVehicleImages } from "@/features/vehicles/services/publicVehicleService";
 
 type DetailRoute = RouteProp<OwnerBookingsStackParamList, "OwnerBookingDetail" | "OwnerBookingHandover">;
 type DetailNav = NativeStackNavigationProp<OwnerBookingsStackParamList>;
@@ -93,7 +92,6 @@ export default function OwnerBookingDetailScreen({
   const loadId = useRef(0);
   const [dataReady, setDataReady] = useState(false);
   const [booking, setBooking] = useState<BookingResponse | null>(null);
-  const [vehiclePhoto, setVehiclePhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [reports, setReports] = useState<InspectionReportResponse[]>([]);
@@ -116,13 +114,6 @@ export default function OwnerBookingDetailScreen({
     const request = ++loadId.current;
     try {
       const data = await getBookingById(bookingId);
-      setVehiclePhoto(data.vehicleImage || null);
-      if (!data.vehicleImage) {
-        void getPublicVehicleImages(data.vehicleId).then((images) => {
-          const photo = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder)[0];
-          if (photo?.imageUrl) setVehiclePhoto(photo.imageUrl);
-        }).catch(() => undefined);
-      }
       const [list, reviewed, topUp, reviewList] = await Promise.all([
         getInspectionReports(bookingId),
         hasReviewed(bookingId).catch(() => true),
@@ -270,6 +261,14 @@ export default function OwnerBookingDetailScreen({
         }
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {booking.restrictionCode ? (
+            <DetailCard>
+              <Text style={styles.muted}>{t(`booking:restriction.${booking.restrictionCode}`)}</Text>
+              {["InProgress", "Returning", "Returned"].includes(booking.status) ? (
+                <Text style={styles.muted}>{t("booking:restriction.ongoing")}</Text>
+              ) : null}
+            </DetailCard>
+          ) : null}
         {handover ? (
           <View style={handoverStyles.content}>
             <HandoverTrip booking={booking} status={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? t("booking:status.confirmed") : activeHandoverReport.requiresRevision ? t("mobile:trip.detail.reportStatusRevision") : t("booking:detail.reportAwaiting")) : t("booking:detail.noReport")} />
@@ -305,7 +304,7 @@ export default function OwnerBookingDetailScreen({
         <BookingSummaryCard
           booking={booking}
           reports={reports}
-          imageUri={vehiclePhoto}
+          imageUri={booking.vehicleImage ?? null}
           onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
           onOpenUserProfile={(id) => (onOpenUserProfile ? onOpenUserProfile(id) : navigation.navigate("BookingUserProfile", { userId: id }))}
         />
@@ -383,13 +382,13 @@ export default function OwnerBookingDetailScreen({
                 ))}
               </View>
             ) : null}
-            {actions.approve && userId === booking.ownerId ? (
+            {actions.reject && userId === booking.ownerId ? (
               <View style={styles.actionRow}>
                 <DetailButton
                   icon={CircleCheck}
                   label={busy === "approve" ? t("mobile:ownerBooking.actions.approving") : t("mobile:ownerBooking.actions.approve")}
                   onPress={() => void runAction("approve", () => approveBooking(bookingId).then(() => undefined), t("mobile:ownerBooking.actions.approved"))}
-                  disabled={!dataReady || busy !== null}
+                  disabled={!actions.approve || !dataReady || busy !== null}
                   style={styles.flexButton}
                 />
                 <DetailButton
@@ -522,7 +521,7 @@ export default function OwnerBookingDetailScreen({
           />
         )}
 
-        <ContractBlock bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage onChanged={() => load()} />
+        <ContractBlock restricted={!!booking.restrictionCode} bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage onChanged={() => load()} />
         <ExtensionRequestPanel booking={booking} onBookingChanged={() => load()} />
 
         <DetailCard>
