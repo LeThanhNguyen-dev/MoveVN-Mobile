@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
 import * as ImagePicker from "expo-image-picker";
 
@@ -336,6 +336,7 @@ export default function CreateDisputeScreen({
       </Pressable>
       {evidence.map((item) => (
         <View key={item.id} style={styles.fileRow}>
+          <Image source={{ uri: item.uri }} accessibilityLabel={item.name} resizeMode="contain" style={styles.evidenceImage} />
           <Text numberOfLines={1} style={styles.fileName}>
             {item.name}
           </Text>
@@ -428,6 +429,7 @@ const createStyles = (theme: Theme) =>
     pickButton: { borderRadius: 10, backgroundColor: theme.surfaceAlt, paddingVertical: 11, alignItems: "center" },
     pickText: { color: theme.brand, fontSize: 13, fontWeight: "800" },
     fileRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    evidenceImage: { width: 80, height: 80, borderRadius: 8, backgroundColor: theme.surfaceAlt },
     fileName: { color: theme.text, fontSize: 12, flex: 1 },
     removeText: { color: theme.danger, fontSize: 12, fontWeight: "700" },
     actions: { flexDirection: "row", gap: 8, marginTop: 8 },

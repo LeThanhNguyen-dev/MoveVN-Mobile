@@ -504,6 +504,9 @@ export default function DisputeDetailScreen({
           </Pressable>
           {evidenceFiles.map((file, index) => (
             <View key={`${file.uri}-${index}`} style={styles.fileRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel={file.name} onPress={() => setViewingImage(file.uri)}>
+                <Image source={{ uri: file.uri }} resizeMode="contain" style={styles.evidenceImage} />
+              </Pressable>
               <Text numberOfLines={1} style={styles.fileName}>
                 {file.name}
               </Text>
@@ -762,6 +765,7 @@ const createStyles = (theme: Theme) =>
     },
     multiline: { minHeight: 80, textAlignVertical: "top" },
     fileRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    evidenceImage: { width: 80, height: 80, borderRadius: 8, backgroundColor: theme.surfaceAlt },
     fileName: { color: theme.text, fontSize: 12, flex: 1 },
     removeText: { color: theme.danger, fontSize: 12, fontWeight: "700" },
     actionBox: { gap: 10, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 16, padding: 16, backgroundColor: theme.brandSoft },
