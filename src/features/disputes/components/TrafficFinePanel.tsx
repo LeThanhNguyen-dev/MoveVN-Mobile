@@ -23,6 +23,7 @@ import {
 } from "@/features/disputes/disputeService";
 import type { DisputeDetailResponse } from "@/features/disputes/types";
 import { parseVietnamDateTime, validProofAssets } from "@/features/disputes/components/TrafficFineCreateFields";
+import OwnerPaymentCard from "./OwnerPaymentCard";
 
 type ProofAsset = { uri: string; name: string; mime: string; size?: number | null };
 
@@ -271,6 +272,7 @@ export default function TrafficFinePanel({
 
       {customer && fine.status === "AwaitingPayment" ? (
         <View style={styles.actions}>
+          {fine.paymentMode === "ReimburseOwner" ? <OwnerPaymentCard payment={dispute.ownerPayment} /> : null}
           <Text style={styles.title}>
             {t("disputes:trafficFine.submitProofTitle", {
               mode:

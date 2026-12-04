@@ -12,6 +12,7 @@ vi.mock("react-native", () => ({
   AppState: { currentState: "active", addEventListener: () => ({ remove: vi.fn() }) },
 }));
 vi.mock("expo-image-picker", () => ({}));
+vi.mock("react-native-qrcode-svg", () => ({ default: "QRCode" }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light, mode: "light" }) }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({ useAuthStore: (select: (state: unknown) => unknown) => select({ user: { userId: 1 } }) }));
 vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (err: Error) => err.message }));
@@ -120,4 +121,24 @@ it("keeps the current detail when a background refresh fails", async () => {
   expect(JSON.stringify(tree.toJSON())).toContain("Sai phụ thu");
   expect(JSON.stringify(tree.toJSON())).not.toContain("Mất kết nối");
   expect(mocks.get).toHaveBeenCalledTimes(2);
+});
+
+it("shows owner bank and QR for an outstanding external payment without confirming it", async () => {
+  mocks.get.mockResolvedValue({ ...initial, status: "AwaitingExternalSettlement", compensationDirection: "CustomerPaysOwner",
+    externalSettlementAmount: 150000, ownerPayment: { bankName: "Vietcombank", bankAccountNumber: "0123456789",
+      bankAccountHolderName: "LE HOANG NAM", amount: 150000, transferContent: "MOVEVN TC 7 BK 42", qrCode: "vietqr-payload" } });
+  await mount();
+  const rendered = JSON.stringify(tree.toJSON());
+  expect(rendered).toContain("0123456789");
+  expect(rendered).toContain("MOVEVN TC 7 BK 42");
+  expect(tree.root.findByType("QRCode" as never).props.value).toBe("vietqr-payload");
+  expect(mocks.external).not.toHaveBeenCalled();
+});
+
+it("keeps manual payment available when the owner bank details are missing", async () => {
+  mocks.get.mockResolvedValue({ ...initial, status: "AwaitingExternalSettlement", compensationDirection: "CustomerPaysOwner",
+    externalSettlementAmount: 150000, ownerPayment: null });
+  await mount();
+  expect(JSON.stringify(tree.toJSON())).toContain("Chủ xe chưa có đủ thông tin ngân hàng");
+  expect(tree.root.findAllByType("QRCode" as never)).toHaveLength(0);
 });

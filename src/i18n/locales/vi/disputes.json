@@ -1,4 +1,16 @@
 {
+  "ownerPayment": {
+    "title": "Chuyển khoản cho chủ xe",
+    "bank": "Ngân hàng",
+    "account": "Số tài khoản",
+    "holder": "Tên người nhận",
+    "amount": "Số tiền chuyển khoản",
+    "content": "Nội dung chuyển khoản",
+    "qrAlt": "Mã QR chuyển khoản cho chủ xe",
+    "hint": "Thông tin lấy từ tài khoản ngân hàng hiện tại của chủ xe. Kiểm tra tên người nhận trong ứng dụng ngân hàng trước khi chuyển. Sau khi chuyển, hãy gửi chứng từ hoặc xác nhận thanh toán tại hồ sơ này.",
+    "missing": "Chủ xe chưa có đủ thông tin ngân hàng. Vui lòng liên hệ chủ xe để nhận thông tin chuyển khoản.",
+    "noQr": "Chưa tạo được mã QR cho tài khoản này. Bạn có thể chuyển khoản bằng thông tin bên trên."
+  },
   "title": {
     "admin": "Quản lý tranh chấp",
     "staff": "Xử lý tranh chấp",

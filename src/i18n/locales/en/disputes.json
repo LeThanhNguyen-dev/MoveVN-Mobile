@@ -1,4 +1,16 @@
 {
+  "ownerPayment": {
+    "title": "Transfer to the owner",
+    "bank": "Bank",
+    "account": "Account number",
+    "holder": "Account holder",
+    "amount": "Transfer amount",
+    "content": "Transfer description",
+    "qrAlt": "QR code for transfer to the owner",
+    "hint": "These are the owner's current bank details. Check the recipient name in your banking app before transferring. After transferring, submit proof or confirm payment in this case.",
+    "missing": "The owner's bank details are incomplete. Please contact the owner for transfer details.",
+    "noQr": "A QR code is unavailable for this account. You can transfer using the details above."
+  },
   "title": {
     "admin": "Manage disputes",
     "staff": "Handle disputes",
