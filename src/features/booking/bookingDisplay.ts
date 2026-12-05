@@ -73,6 +73,18 @@ export function ownerEscrowSettlement(
   };
 }
 
+export function bookingPaymentState(booking: Pick<BookingResponse, "status" | "escrowStatus" | "totalAmount" | "escrowAmount" | "remainingAmount">) {
+  const closed = ["Cancelled", "Rejected"].includes(booking.status);
+  return {
+    closed,
+    depositPaid: ["DepositPaid", "Confirmed", "InProgress", "Returning", "Returned", "Completed"].includes(booking.status),
+    released: booking.escrowStatus === "Released",
+    pickupCompleted: ["InProgress", "Returning", "Returned", "Completed"].includes(booking.status),
+    showOwnerSettlement: !closed && ["Held", "Released"].includes(booking.escrowStatus) && booking.escrowAmount > 0,
+    remaining: closed ? 0 : Math.max(booking.remainingAmount ?? (booking.totalAmount - (booking.escrowStatus === "None" ? 0 : booking.escrowAmount)), 0),
+  };
+}
+
 export function escrowStatusPresentation(status: string): {
   labelKey: "booking:detail.escrowHeld" | "booking:detail.escrowReleased" | "booking:detail.escrowRefunded";
   tone: "brand" | "mint" | "danger";

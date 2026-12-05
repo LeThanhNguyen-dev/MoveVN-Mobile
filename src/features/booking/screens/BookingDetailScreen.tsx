@@ -1,4 +1,5 @@
 import CheckoutConfirmation from "../components/CheckoutConfirmation";
+import BookingPaymentSummary from "../components/BookingPaymentSummary";
 import CheckoutEditor from "../components/CheckoutEditor";
 import { OutstandingSurcharge } from "../components/CheckoutSummary";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -254,11 +255,11 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
               right={<DetailPill label={formatMoney(booking.totalAmount)} tone="brand" />}
             />
             <DetailRow label={t("mobile:bookingDetail.cost.total")} value={formatMoney(booking.totalAmount)} strong />
-            <DetailRow label={t("mobile:bookingDetail.cost.rentalDeposit")} value={formatMoney(booking.depositAmount)} />
             {booking.securityDepositAmount > 0 ? <DetailRow label={t("mobile:bookingDetail.cost.securityDeposit")} value={formatMoney(booking.securityDepositAmount)} /> : null}
             {booking.paymentDueAt && booking.status === "Approved" ? <DetailRow label={t("mobile:bookingDetail.cost.dueAt")} value={formatVietnamDateTime(booking.paymentDueAt)} tone="muted" /> : null}
           </DetailCard>
 
+          <BookingPaymentSummary booking={booking} owner={viewerRole === "Owner"} />
           <ExtensionRequestPanel booking={booking} onBookingChanged={() => void load()} />
           <OutstandingSurcharge booking={booking} report={reports.find(r => r.type === "CheckOut")} role={role} onUpdated={load} />
 
