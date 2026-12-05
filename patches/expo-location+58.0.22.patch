@@ -1,20 +1,21 @@
 diff --git a/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt b/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
-index 7d2781c..208a471 100644
+index 8f13054..ab24d77 100644
 --- a/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
 +++ b/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
-@@ -19,6 +19,7 @@ class LocationTaskService : Service() {
+@@ -18,6 +18,7 @@ class LocationTaskService : Service() {
+   private var mChannelId: String? = null
    private var mKillService = false
-   private lateinit var mParentContext: Context
    private val mServiceId = sServiceId++
 +  private val mStartedAt = System.currentTimeMillis()
    private val mBinder: IBinder = ServiceBinder()
  
-   inner class ServiceBinder : Binder() {
-@@ -110,6 +111,12 @@ class LocationTaskService : Service() {
+   var isPromoted = false
+@@ -122,6 +123,13 @@ class LocationTaskService : Service() {
  
      return builder.setCategory(Notification.CATEGORY_SERVICE)
        .setSmallIcon(iconsResId)
-+      // MoveVN: thông báo thường trực, hiển thị đồng hồ đếm thời gian chia sẻ.
++      // MoveVN: keep the GPS foreground service notification ongoing and show a
++      // chronometer for how long the trip is being shared.
 +      .setOngoing(true)
 +      .setOnlyAlertOnce(true)
 +      .setShowWhen(true)

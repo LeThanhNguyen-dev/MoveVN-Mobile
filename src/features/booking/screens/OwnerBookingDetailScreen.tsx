@@ -1,8 +1,12 @@
+import { HandoverHeader, HandoverTrip, HandoverCard } from "../components/HandoverUI";
+import { handoverStyles } from "../components/handoverTheme";
+import ScooterLoading from "@/components/ScooterLoading";
 import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
 import InspectionSummaryLink from "../components/InspectionSummaryLink";
 import { goBackOrFallback } from "@/navigation/goBackOrFallback";
-import { checkoutStartDate } from "../bookingDisplay";
+import { checkoutStartDate, parseServerDate } from "../bookingDisplay";
+import BookingPaymentSummary from "../components/BookingPaymentSummary";
 import { getPendingTopUp, type BookingTopUpPendingResponse } from "@/features/payments/services/paymentService";
 import InspectionFormScreen from "./InspectionFormScreen";
 import { useBookingNotificationRefresh } from "../useBookingNotificationRefresh";
@@ -15,7 +19,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AppState,
-  ActivityIndicator,
   Image,
   Modal,
   Pressable,
@@ -53,6 +56,7 @@ import ExtensionRequestPanel from "@/features/contracts/components/ExtensionRequ
 import BookingTimeline from "@/features/booking/components/BookingTimeline";
 import BookingPricingDetails from "@/features/booking/components/BookingPricingDetails";
 import { createOwnerReview, getBookingReviews, hasReviewed, type ReviewResponse } from "@/features/review/reviewService";
+import ReviewReplyBox from "@/features/review/components/ReviewReplyBox";
 import { getApiErrorMessage } from "@/services/apiClient";
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
 import { useFocusEffect } from "@react-navigation/native";
@@ -60,9 +64,7 @@ import { OutstandingSurcharge } from "../components/CheckoutSummary";
 import { DetailButton, DetailCard, DetailHeader, DetailNotice, DetailPill, DetailRow, DetailSectionHeader } from "../components/detail/BookingDetailUI";
 import BookingSummaryCard from "../components/detail/BookingSummaryCard";
 import BookingFlowGuide from "../components/BookingFlowGuide";
-import { parseServerDate } from "../bookingDisplay";
 import { getPendingAutoCancelHours } from "@/features/systemConfig/configService";
-import { getPublicVehicleImages } from "@/features/vehicles/services/publicVehicleService";
 
 type DetailRoute = RouteProp<OwnerBookingsStackParamList, "OwnerBookingDetail" | "OwnerBookingHandover">;
 type DetailNav = NativeStackNavigationProp<OwnerBookingsStackParamList>;
@@ -91,7 +93,6 @@ export default function OwnerBookingDetailScreen({
   const loadId = useRef(0);
   const [dataReady, setDataReady] = useState(false);
   const [booking, setBooking] = useState<BookingResponse | null>(null);
-  const [vehiclePhoto, setVehiclePhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [reports, setReports] = useState<InspectionReportResponse[]>([]);
@@ -114,13 +115,6 @@ export default function OwnerBookingDetailScreen({
     const request = ++loadId.current;
     try {
       const data = await getBookingById(bookingId);
-      setVehiclePhoto(data.vehicleImage || null);
-      if (!data.vehicleImage) {
-        void getPublicVehicleImages(data.vehicleId).then((images) => {
-          const photo = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder)[0];
-          if (photo?.imageUrl) setVehiclePhoto(photo.imageUrl);
-        }).catch(() => undefined);
-      }
       const [list, reviewed, topUp, reviewList] = await Promise.all([
         getInspectionReports(bookingId),
         hasReviewed(bookingId).catch(() => true),
@@ -207,7 +201,7 @@ export default function OwnerBookingDetailScreen({
           onBack={handleBack}
         />
         <View style={styles.center}>
-          {loading ? <ActivityIndicator color={theme.brand} /> : <Text style={styles.muted}>{t("mobile:trip.detail.loadFailed")}</Text>}
+          {loading ? <ScooterLoading /> : <Text style={styles.muted}>{t("mobile:trip.detail.loadFailed")}</Text>}
         </View>
       </View>
     );
@@ -223,8 +217,8 @@ export default function OwnerBookingDetailScreen({
     ? rentalProgress(booking.startDate, booking.endDate)
     : null;
   const progressPercent = progress ? Math.min(100, Math.max(0, Math.round((progress.elapsedDays / progress.totalDays) * 100))) : 0;
-  const remainingAmount = Math.max(0, booking.totalAmount - booking.depositAmount);
   const activeHandoverReport = handover === "CheckIn" ? checkInReport : checkOutReport;
+  const ScreenHeader = handover ? HandoverHeader : DetailHeader;
 
   const checkInActions = <>
         {actions.createCheckIn && (
@@ -253,10 +247,10 @@ export default function OwnerBookingDetailScreen({
   </>;
 
   return (
-    <View style={styles.screen}>
-      <DetailHeader
-        kicker={handover ? t("mobile:ownerBooking.detail.kicker") : undefined}
-        title={handover ? (handover === "CheckIn" ? t("booking:detail.handoverCheckIn") : t("booking:detail.handoverCheckOut")) : t("mobile:ownerBooking.detail.kicker")}
+    <View style={[styles.screen, handover && { backgroundColor: theme.mode === "dark" ? theme.background : "#f6f7fa" }]}>
+      <ScreenHeader
+        kicker={handover ? `${handover === "CheckIn" ? "CHECK-IN" : "CHECK-OUT"} · ${t("mobile:inspection.design.owner")}` : undefined}
+        title={handover ? t(handover === "CheckIn" ? "mobile:inspection.design.pickupTitle" : "mobile:inspection.design.returnTitle") : t("mobile:ownerBooking.detail.kicker")}
         onBack={handleBack}
         right={
           <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:ownerBooking.detail.chatA11y")} onPress={() => navigation.navigate("BookingChat", { bookingId })} style={styles.headerChat}>
@@ -265,43 +259,35 @@ export default function OwnerBookingDetailScreen({
         }
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {handover ? (
-          <View style={styles.body}>
+          {booking.restrictionCode ? (
             <DetailCard>
-              <View style={styles.handoverHead}>
-                <View style={[styles.handoverIcon, { backgroundColor: handover === "CheckIn" ? p.brandSoft : p.mintSoft }]}>
-                  {handover === "CheckIn"
-                    ? <KeyRound color={p.brand} size={20} strokeWidth={2.1} />
-                    : <PackageCheck color={p.mint} size={20} strokeWidth={2.1} />}
-                </View>
-                <View style={styles.handoverBody}>
-                  <Text style={styles.handoverCode}>{booking.bookingCode}</Text>
-                  <Text style={styles.handoverVehicle} numberOfLines={1}>{booking.vehicleName || t("mobile:ownerBooking.detail.vehicleFallback", { id: booking.vehicleId })}</Text>
-                </View>
-                <DetailPill
-                  label={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? t("booking:status.confirmed") : activeHandoverReport.requiresRevision ? t("mobile:trip.detail.reportStatusRevision") : t("booking:detail.reportAwaiting")) : t("booking:detail.noReport")}
-                  tone={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? "mint" : activeHandoverReport.requiresRevision ? "danger" : "warn") : "neutral"}
-                />
-              </View>
-              <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reloadReport")} disabled={busy !== null} onPress={() => void load()} />
+              <Text style={styles.muted}>{t(`booking:restriction.${booking.restrictionCode}`)}</Text>
+              {["InProgress", "Returning", "Returned"].includes(booking.status) ? (
+                <Text style={styles.muted}>{t("booking:restriction.ongoing")}</Text>
+              ) : null}
             </DetailCard>
+          ) : null}
+        {handover ? (
+          <View style={handoverStyles.content}>
+            <HandoverTrip booking={booking} status={activeHandoverReport ? (activeHandoverReport.isCustomerConfirmed ? t("booking:status.confirmed") : activeHandoverReport.requiresRevision ? t("mobile:trip.detail.reportStatusRevision") : t("booking:detail.reportAwaiting")) : t("booking:detail.noReport")} />
+            <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reloadReport")} disabled={busy !== null} onPress={() => void load()} />
 
             {!dataReady ? <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.staleTitle")} tone="warn">{t("mobile:trip.detail.staleBodyHandover")}</DetailNotice> : null}
 
             {activeHandoverReport ? (
-              <InspectionReportCard booking={booking} report={activeHandoverReport} />
+              <InspectionReportCard checkInReport={reports.find(report => report.type === "CheckIn")} booking={booking} report={activeHandoverReport} />
             ) : (
-              <DetailCard>
+              <HandoverCard padded>
                 <DetailSectionHeader
                   icon={handover === "CheckIn" ? KeyRound : PackageCheck}
                   title={t("booking:detail.noReport")}
                   subtitle={t("mobile:ownerBooking.handover.placeholderSubtitle")}
                 />
                 <Text style={styles.hint}>{t("mobile:trip.detail.reportPlaceholderHint")}</Text>
-              </DetailCard>
+              </HandoverCard>
             )}
 
-            <DetailCard>
+            <HandoverCard padded>
               <DetailSectionHeader
                 icon={handover === "CheckIn" ? KeyRound : PackageCheck}
                 tone={handover === "CheckIn" ? "brand" : "mint"}
@@ -309,13 +295,14 @@ export default function OwnerBookingDetailScreen({
                 subtitle={t("mobile:trip.detail.confirmHandoverSubtitle")}
               />
               {handover === "CheckIn" ? checkInActions : checkOutActions}
-            </DetailCard>
+            </HandoverCard>
           </View>
         ) : <>
 
         <BookingSummaryCard
           booking={booking}
-          imageUri={vehiclePhoto}
+          reports={reports}
+          imageUri={booking.vehicleImage ?? null}
           onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
           onOpenUserProfile={(id) => (onOpenUserProfile ? onOpenUserProfile(id) : navigation.navigate("BookingUserProfile", { userId: id }))}
         />
@@ -393,13 +380,13 @@ export default function OwnerBookingDetailScreen({
                 ))}
               </View>
             ) : null}
-            {actions.approve && userId === booking.ownerId ? (
+            {actions.reject && userId === booking.ownerId ? (
               <View style={styles.actionRow}>
                 <DetailButton
                   icon={CircleCheck}
                   label={busy === "approve" ? t("mobile:ownerBooking.actions.approving") : t("mobile:ownerBooking.actions.approve")}
                   onPress={() => void runAction("approve", () => approveBooking(bookingId).then(() => undefined), t("mobile:ownerBooking.actions.approved"))}
-                  disabled={!dataReady || busy !== null}
+                  disabled={!actions.approve || !dataReady || busy !== null}
                   style={styles.flexButton}
                 />
                 <DetailButton
@@ -471,30 +458,14 @@ export default function OwnerBookingDetailScreen({
             </View>
             <Text style={styles.totalValue}>{formatMoney(booking.totalAmount)}</Text>
           </View>
-          <View style={styles.scheduleBox}>
-            <Text style={styles.scheduleTitle}>{t("mobile:ownerBooking.cost.scheduleTitle")}</Text>
-            <View style={styles.scheduleRow}>
-              <Text style={styles.scheduleLabel}>
-                {["DepositPaid", "Confirmed", "InProgress", "Completed"].includes(status) ? t("mobile:ownerBooking.cost.depositSent") : t("mobile:ownerBooking.cost.depositDue")}
-              </Text>
-              <Text style={styles.scheduleValue}>{formatMoney(booking.depositAmount)}</Text>
-            </View>
-            {remainingAmount > 0 ? (
-              <View style={styles.scheduleRow}>
-                <Text style={styles.scheduleLabel}>{t("mobile:ownerBooking.cost.customerPaysOnPickup")}</Text>
-                <Text style={styles.scheduleValue}>{formatMoney(remainingAmount)}</Text>
-              </View>
-            ) : null}
             {booking.securityDepositAmount > 0 ? (
-              <View style={styles.scheduleRow}>
-                <Text style={styles.scheduleLabel}>{t("mobile:ownerBooking.cost.securityDeposit")}</Text>
-                <Text style={styles.scheduleValue}>{formatMoney(booking.securityDepositAmount)}</Text>
-              </View>
+              <DetailRow label={t("mobile:ownerBooking.cost.securityDeposit")} value={formatMoney(booking.securityDepositAmount)} />
             ) : null}
-          </View>
           {booking.paymentDueAt && status === "Approved" ? <Text style={styles.hint}>{t("mobile:ownerBooking.cost.paymentDueAt", { time: formatDateTime(booking.paymentDueAt) })}</Text> : null}
           <BookingPricingDetails booking={booking} />
         </DetailCard>
+
+        <BookingPaymentSummary booking={booking} owner />
 
         <OutstandingSurcharge booking={booking} report={checkOutReport} role="Owner" onUpdated={load} />
 
@@ -508,7 +479,7 @@ export default function OwnerBookingDetailScreen({
           />
         )}
 
-        <ContractBlock bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage onChanged={() => load()} />
+        <ContractBlock restricted={!!booking.restrictionCode} bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage onChanged={() => load()} />
         <ExtensionRequestPanel booking={booking} onBookingChanged={() => load()} />
 
         <DetailCard>
@@ -556,7 +527,7 @@ export default function OwnerBookingDetailScreen({
           <DetailCard>
             <DetailSectionHeader
               icon={Star}
-              title={t("mobile:ownerBooking.review.title")}
+              title={t("mobile:memberParity.review.tripTitle")}
               subtitle={alreadyReviewed ? t("mobile:trip.detail.reviewThanksSubtitle") : t("mobile:trip.detail.reviewShareSubtitle")}
             />
             {!alreadyReviewed ? (
@@ -566,7 +537,7 @@ export default function OwnerBookingDetailScreen({
                 <DetailButton icon={Star} label={t("booking:detail.writeReview")} onPress={() => setReviewOpen(true)} disabled={!dataReady || busy !== null} />
               </View>
             ) : null}
-            {bookingReviews.filter((review) => review.reviewType === "Owner").map((review) => (
+            {bookingReviews.map((review) => (
               <View key={review.id} style={styles.reviewItem}>
                 <View style={styles.reviewHeader}>
                   {review.reviewerAvatar ? <Image source={{ uri: review.reviewerAvatar }} style={styles.reviewAvatar} /> : <View style={styles.reviewAvatarFallback}><Text style={styles.reviewAvatarText}>{(review.reviewerName || "C").slice(0, 1).toUpperCase()}</Text></View>}
@@ -577,6 +548,9 @@ export default function OwnerBookingDetailScreen({
                   <Text style={styles.reviewDate}>{new Date(review.createdAt).toLocaleDateString("vi-VN")}</Text>
                 </View>
                 {review.comment ? <Text style={styles.reviewComment}>{review.comment}</Text> : null}
+                <ReviewReplyBox reviewId={review.id} revieweeId={review.revieweeId} reply={review.reply} canReply={review.revieweeId === booking.ownerId && review.reviewerId !== booking.ownerId}
+                  onSaved={updated => setBookingReviews(items => items.map(item => item.id === updated.id ? updated : item))}
+                  onReload={() => { void load(); }} />
               </View>
             ))}
             {alreadyReviewed && bookingReviews.filter((review) => review.reviewType === "Owner").length === 0 ? <Text style={styles.muted}>{t("mobile:ownerBooking.review.submitted")}</Text> : null}
@@ -802,24 +776,6 @@ const createStyles = (theme: Theme) =>
       letterSpacing: -0.3,
       fontVariant: ["tabular-nums"],
     },
-    scheduleBox: {
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.brandBorder,
-      backgroundColor: theme.brandSoft,
-      padding: 12,
-      gap: 7,
-    },
-    scheduleTitle: {
-      color: theme.brand,
-      fontFamily: font.bold,
-      fontSize: 10,
-      letterSpacing: 0.3,
-      textTransform: "uppercase",
-    },
-    scheduleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-    scheduleLabel: { color: theme.muted, fontFamily: font.regular, fontSize: 11, flexShrink: 1 },
-    scheduleValue: { color: theme.text, fontFamily: font.semibold, fontSize: 11.5, fontVariant: ["tabular-nums"] },
     cardTitle: { color: theme.text, fontFamily: font.display, fontSize: 14.5, lineHeight: 19, letterSpacing: -0.2, marginBottom: 6 },
     muted: { color: theme.muted, fontFamily: font.regular, fontSize: 11.5, lineHeight: 17 },
     noteBox: {

@@ -1,11 +1,18 @@
 import { apiClient } from "@/services/apiClient";
 import i18n from "@/i18n";
 import type { ApiResponse } from "@/features/auth/types";
-import type { AnalyticsFilters, OwnerAnalytics } from "./types";
+import type { AnalyticsFilters, OwnerAnalytics, OwnerAnalyticsBreakdown, OwnerAnalyticsBreakdownFilters } from "./types";
 
 export async function getOwnerAnalytics(filters: AnalyticsFilters, signal?: AbortSignal) {
   const response = await apiClient.get<ApiResponse<OwnerAnalytics>>("/api/owner/analytics", { params: filters, signal });
   if (!response.data.status || !response.data.data) throw new Error(response.data.message || i18n.t("owner:analytics.errors.loadFailed"));
+  return response.data.data;
+}
+export async function getOwnerAnalyticsBreakdown(filters: OwnerAnalyticsBreakdownFilters, signal: AbortSignal) {
+  const response = await apiClient.get<ApiResponse<OwnerAnalyticsBreakdown>>("/api/owner/analytics/breakdown", { params: filters, signal });
+  if (!response.data.status || !response.data.data?.[filters.section]) {
+    throw new Error(response.data.message || i18n.t("owner:analytics.errors.loadFailed"));
+  }
   return response.data.data;
 }
 export async function getOwnerWorkbook(filters: AnalyticsFilters) {

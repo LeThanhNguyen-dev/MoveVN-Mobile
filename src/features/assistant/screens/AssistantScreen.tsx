@@ -1,24 +1,27 @@
 import { Text, TextInput, Pressable, AssistantLocaleProvider, useAssistantLanguagePreference, useAssistantLocale } from "../assistantLocale";
 import { assistantDate, assistantMoney, assistantText, assistantVehicleLabel, setAssistantRequestLocale, type AssistantLocale } from "../assistantLanguage";
 import { useAssistantUi } from "../useAssistantUi";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
-  KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
   View,
   Text as NativeText,
 } from "react-native";
-import { Bot, CalendarCheck, Headphones, History, Plus, RotateCcw, Send, ThumbsDown, ThumbsUp, X } from "lucide-react-native";
+import { CalendarDays, FileCheck2, Search, CalendarCheck, Headphones, History, Plus, RotateCcw, Send, ThumbsDown, ThumbsUp, X } from "lucide-react-native";
 
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
-import type { Theme } from "@/theme/tokens";
-import { useTheme } from "@/theme/useTheme";
+import type { AssistantTheme as Theme } from "../assistantTheme";
+import { useAssistantTheme as useTheme } from "../assistantTheme";
 import { subscribeAssistant } from "@/features/assistant/assistantConnection";
 import { getAssistantReplies } from "@/features/assistant/assistantPresentation";
+import AssistantMascot, { AssistantThinking } from "../components/AssistantMascot";
+import { useAssistantMotion } from "../useAssistantMotion";
 import BookingFunnel from "@/features/assistant/components/BookingFunnel";
 import PolicyDetailScreen from "@/features/cms/screens/PolicyDetailScreen";
 import { Image } from "expo-image";
@@ -28,17 +31,15 @@ import {
   assistantError,
   assistantFailure as failure,
   createConversation,
-  getDraft,
   getHistory,
   getMessage,
   handoff,
   listConversations,
-  patchDraft,
   sendFeedback,
   sendQuestion,
 } from "@/features/assistant/assistantService";
-import type { AssistantAnswer, Conversation, DraftSlots, MessageResult, ResourceCard, TimelineItem } from "@/features/assistant/assistantService";
-import { answerActionsAllowed, applyMessageResult, assistantSendCanRetry, bookingPeriodFromCard, conversationBookingPeriod, isPendingMessage, pendingNotice } from "@/features/assistant/assistantProtocol";
+import type { AssistantAnswer, AssistantInputContext, Conversation, MessageResult, ResourceCard, TimelineItem } from "@/features/assistant/assistantService";
+import { answerActionsAllowed, conversationSelectedVehicle, applyMessageResult, assistantSendCanRetry, bookingPeriodFromCard, conversationBookingPeriod, isPendingMessage, pendingNotice } from "@/features/assistant/assistantProtocol";
 
 // Port từ FrontEnd AssistantWidget.tsx, gồm cả booking (đặt xe nhanh,
 // xác nhận trong chat, thanh toán) như bản web.
@@ -62,24 +63,103 @@ function newClientId() {
   });
 }
 
-// AI trả về markdown (**bold**). RN Text không tự render nên parse thủ công,
-// đoạn **...** thành chữ đậm, còn lại giữ nguyên (giữ số thứ tự, xuống dòng).
-function renderRichText(text: string, keyPrefix: string) {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => {
-    const bold = /^\*\*([^*]+)\*\*$/.exec(part);
+// AI trả về markdown. RN Text không tự render nên parse thủ công cho khớp
+// AssistantMarkdown bên web: **đậm**, `code`, [text](url), danh sách 1./-.
+const INLINE_RE = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\((?:https?:\/\/)[^)\s]+\))/g;
+const ORDERED_RE = /^\s*\d+[.)]\s+/;
+const UNORDERED_RE = /^\s*[-*•]\s+/;
+
+function renderInline(text: string, keyPrefix: string, linkColor: string) {
+  return text.split(INLINE_RE).map((part, index) => {
+    if (part === "") return null;
+    const key = `${keyPrefix}-${index}`;
+    const bold = /^\*\*([^*\n]+)\*\*$/.exec(part);
     if (bold) {
       return (
-        <NativeText key={`${keyPrefix}-${index}`} style={stylesRef.bold}>
+        <NativeText key={key} style={stylesRef.bold}>
           {bold[1]}
         </NativeText>
       );
     }
-    return <NativeText key={`${keyPrefix}-${index}`}>{part}</NativeText>;
+    const code = /^`([^`\n]+)`$/.exec(part);
+    if (code) {
+      return (
+        <NativeText key={key} style={stylesRef.code}>
+          {code[1]}
+        </NativeText>
+      );
+    }
+    const link = /^\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(part);
+    if (link) {
+      return (
+        <NativeText
+          key={key}
+          style={{ color: linkColor, fontWeight: "700", textDecorationLine: "underline" }}
+          onPress={() => void Linking.openURL(link[2]!)}
+        >
+          {link[1]}
+        </NativeText>
+      );
+    }
+    return <NativeText key={key}>{part}</NativeText>;
+  });
+}
+
+function renderRichText(text: string, keyPrefix: string, linkColor: string) {
+  const lines = text.split("\n");
+  return lines.map((line, index) => {
+    const trimmed = line.trim();
+    let body = line;
+    let marker: string | null = null;
+    const ordered = ORDERED_RE.exec(trimmed);
+    if (ordered) {
+      marker = ordered[0].trim();
+      body = trimmed.slice(ordered[0].length);
+    } else {
+      const unordered = UNORDERED_RE.exec(trimmed);
+      if (unordered) {
+        marker = "•";
+        body = trimmed.slice(unordered[0].length);
+      }
+    }
+    const key = `${keyPrefix}-l${index}`;
+    return (
+      <NativeText key={key}>
+        {index > 0 ? "\n" : null}
+        {marker !== null ? <NativeText style={stylesRef.listMarker}>{marker}  </NativeText> : null}
+        {renderInline(body, key, linkColor)}
+      </NativeText>
+    );
   });
 }
 
 // Style chữ đậm dùng chung cho renderRichText (không phụ thuộc theme).
-const stylesRef = StyleSheet.create({ bold: { fontWeight: "800" } });
+const stylesRef = StyleSheet.create({
+  bold: { fontWeight: "800" },
+  code: {
+    fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
+    backgroundColor: "rgba(127,127,127,0.18)",
+    borderRadius: 3,
+  },
+  listMarker: { fontWeight: "700" },
+});
+
+// Hiệu ứng hiện dần cho từng bong bóng tin nhắn mới (mượt hơn khi AI trả lời).
+function BubbleIn({ children }: { children: ReactNode }) {
+  const progress = useRef(new Animated.Value(0)).current;
+  const motion = useAssistantMotion();
+  useEffect(() => {
+    if (!motion) { progress.setValue(1); return; }
+    const animation = Animated.timing(progress, { toValue: 1, duration: 220, useNativeDriver: true, isInteraction: false });
+    animation.start();
+    return () => animation.stop();
+  }, [motion, progress]);
+  return (
+    <Animated.View style={{ opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }}>
+      {children}
+    </Animated.View>
+  );
+}
 
 // Tham số điền sẵn sang màn CreateBooking (giống web navigate kèm AssistantBookingState).
 export type QuickBookParams = {
@@ -122,10 +202,15 @@ function AssistantContent({
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [items, setItems] = useState<TimelineItem[]>([]);
+  const [sendingMessage, setSendingMessage] = useState<TimelineItem | null>(null);
+  const timeline = useMemo(() => sendingMessage ? [...items, sendingMessage] : items, [items, sendingMessage]);
+  const selectedVehicle = conversationSelectedVehicle(items);
   const languageItem = [...items].reverse().find(item => item.answer?.replyLocale || item.replyLocale);
   const locale = languageItem?.answer?.replyLocale ?? languageItem?.replyLocale ?? preferredLocale;
   useEffect(() => { setAssistantRequestLocale(locale); return () => setAssistantRequestLocale(undefined); }, [locale]);
   const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
@@ -141,22 +226,25 @@ function AssistantContent({
   const retryAction = useRef<(() => void) | null>(null);
   const pendingRequests = useRef(new Map<string, MessageResult>());
   const receipts = useRef(new Map<string, MessageResult>());
+  const acceptedMessages = useRef(new Map<string, TimelineItem>());
+  const optimisticKeys = useRef(new Map<string, string>());
   const shownFailures = useRef(new Set<string>());
-  const attempts = useRef(new Map<string, { key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: { vehicleId: number; source: "vehicle_detail" } }>());
+  const attempts = useRef(new Map<string, { key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: AssistantInputContext }>());
   const serverOffset = useRef(0);
 
   const [funnelOpen, setFunnelOpen] = useState(false);
   const [funnelPeriod, setFunnelPeriod] = useState<{ startAt?: string; endAt?: string }>({});
+  const [funnelSelection, setFunnelSelection] = useState<{ vehicleId?: number; promoCode?: string }>({});
   const [policySlug, setPolicySlug] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
-  const attempt = useRef<{ key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: { vehicleId: number; source: "vehicle_detail" } } | null>(null);
+  const attempt = useRef<{ key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: AssistantInputContext } | null>(null);
   const hydrated = useRef(false);
   const alive = useRef(true);
   const conversationEpoch = useRef(0);
   const sendLock = useRef(false);
   const listRef = useRef<FlatList>(null);
   const refreshSequence = useRef(0);
-  const sendLatest = useRef<(content: string) => Promise<void>>(async () => {});
+  const sendLatest = useRef<(content: string, locale?: AssistantLocale, reference?: AssistantInputContext) => Promise<void>>(async () => {});
   const earliestPage = useRef<number | null>(null);
   const storageKey = `movevn_assistant_${user?.userId}`;
   const vehicleDetailId = useAssistantUi(state => state.vehicleDetailId);
@@ -170,6 +258,7 @@ function AssistantContent({
   }, [conversation?.id, storageKey, user]);
 
   const refresh = useCallback(async (selected: Conversation, signal?: AbortSignal) => {
+    const epoch = conversationEpoch.current;
     const sequence = ++refreshSequence.current;
     const initial = await getHistory(selected.id, 1, signal);
     const lastPage = Math.max(1, Math.ceil(initial.totalCount / 50));
@@ -181,15 +270,24 @@ function AssistantContent({
       const page = pageNumber === 1 ? initial : await getHistory(selected.id, pageNumber, signal);
       rows.push(...page.items);
     }
-    if (!alive.current || signal?.aborted || sequence !== refreshSequence.current) return;
+    if (!alive.current || signal?.aborted || sequence !== refreshSequence.current || epoch !== conversationEpoch.current) return;
     setRevision(value => value + 1);
+    // Keep the accepted question while the server's history projection catches up.
+    for (const [id, message] of acceptedMessages.current) {
+      if (rows.some(row => row.role === "user" && row.requestId === id)) acceptedMessages.current.delete(id);
+      else rows.push(message);
+    }
     for (const result of receipts.current.values()) rows = applyMessageResult(rows, result);
     earliestPage.current = startPage;
     setItems((previous) => {
-      const byId = new Map(previous.map((item) => [item.id, item]));
+      // History can use a database ID while the receipt uses user:<requestId>.
+      // Reconcile the same turn by request ID instead of rendering both copies.
+      const key = (item: TimelineItem) => item.requestId && (item.role === "user" || item.role === "assistant") ? `${item.role}:${item.requestId}` : item.id;
+      const byId = new Map(previous.map((item) => [key(item), item]));
       const merged = new Map(byId);
-      for (const item of rows) merged.set(item.id, item);
-      const next = [...merged.values()].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+      for (const item of rows) merged.set(key(item), item);
+      let next = [...merged.values()].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+      for (const result of receipts.current.values()) next = applyMessageResult(next, result);
       return next.length === previous.length && next.every((item, index) => item === previous[index]) ? previous : next;
     });
     setFirstPage(startPage);
@@ -202,7 +300,7 @@ function AssistantContent({
     if (failed?.requestId && failed === rows[rows.length - 1] && !shownFailures.current.has(failed.requestId)) {
       shownFailures.current.add(failed.requestId);
       const result = await getMessage(selected.id, failed.requestId, signal);
-      if (alive.current && !signal?.aborted && sequence === refreshSequence.current) { retryAction.current = result.diagnostics?.retryable === false ? null : () => void sendLatest.current(failed.content); setError(assistantError(result.errorCode, result.replyLocale ?? localeRef.current)); }
+      if (alive.current && !signal?.aborted && sequence === refreshSequence.current) { retryAction.current = result.diagnostics?.retryable === false ? null : () => void sendLatest.current(failed.content, failed.replyLocale ?? localeRef.current, failed.context ?? result.context); setError(assistantError(result.errorCode, result.replyLocale ?? localeRef.current)); }
     }
   }, []);
 
@@ -302,18 +400,23 @@ function AssistantContent({
   }, [conversation, pending, connected, refresh]);
 
   useEffect(() => {
-    if (items.length > 0) {
+    if (timeline.length > 0) {
       const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [items.length, pending]);
+  }, [timeline.length, pending, busy]);
 
-  async function send(content = draft, preferredLocale = localeRef.current) {
-    if (!user || !content.trim() || content.trim().length > 2000 || sendLock.current) return;
+  async function send(content = draftRef.current, preferredLocale = localeRef.current, reference?: AssistantInputContext) {
+    if (!user || loading || conversation?.status === "Closed" || !content.trim() || content.trim().length > 2000 || sendLock.current) return;
     sendLock.current = true;
     setBusy(true);
     setError(null);
+    setProgress("MoveVN đang tìm câu trả lời…");
+    setUncertain(null);
+    const optimisticKey = `sending:${newClientId()}`;
+    setSendingMessage({ id: optimisticKey, role: "user", content: content.trim(), status: "Sending", createdAt: new Date().toISOString(), answer: null });
+    setDraft(value => value.trim() === content.trim() ? "" : value);
     const epoch = conversationEpoch.current;
     let acceptedConversation: Conversation | null = null;
     try {
@@ -321,28 +424,38 @@ function AssistantContent({
       if (!alive.current || epoch !== conversationEpoch.current) return;
       setConversation(current);
       hydrated.current = true;
-      const context = vehicleDetailId ? { vehicleId: vehicleDetailId, source: "vehicle_detail" as const } : undefined;
-      const attemptKey = [current.id, content.trim(), context?.source ?? "", context?.vehicleId ?? ""].join("\0");
+      const context = reference ?? (!selectedVehicle && vehicleDetailId ? { vehicleId: vehicleDetailId, source: "vehicle_detail" as const } : undefined);
+      const attemptKey = [current.id, content.trim(), context?.source ?? "", context?.vehicleId ?? "", context?.sourceMessageId ?? ""].join("\0");
       const request = attempts.current.get(attemptKey) ?? { key: attemptKey, conversationId: current.id, content: content.trim(), clientId: newClientId(), uiLocale: preferredLocale, context };
       attempt.current = request; attempts.current.set(attemptKey, request);
       const result = await sendQuestion(current.id, request.content, request.clientId, { uiLocale: request.uiLocale, ...(request.context ? { context: request.context } : {}) });
       if (!alive.current || epoch !== conversationEpoch.current) return;
       acceptedConversation = current;
       attempt.current = null; attempts.current.delete(attemptKey);
-      setDraft(value => value.trim() === request.content ? "" : value); retryAction.current = null;
-      const userMessage: TimelineItem = { ...result, id: `user:${result.id}`, requestId: result.id, role: "user", content: request.content, createdAt: result.acceptedAt ?? result.startedAt ?? result.completedAt ?? new Date().toISOString(), answer: null };
+      retryAction.current = null;
+      const userMessage: TimelineItem = { ...result, id: `user:${result.id}`, requestId: result.id, role: "user", context: request.context, content: request.content, createdAt: result.acceptedAt ?? result.startedAt ?? result.completedAt ?? new Date().toISOString(), answer: null };
+      optimisticKeys.current.set(result.id, optimisticKey);
+      acceptedMessages.current.set(result.id, userMessage);
+      setSendingMessage(null);
       setItems(previous => applyMessageResult(previous.some(item => item.role === "user" && item.requestId === result.id) ? previous : [...previous, userMessage], result));
       if (isPendingMessage(result)) pendingRequests.current.set(result.id, { ...result, deadlineAt: result.deadlineAt ?? new Date(Date.now() + 90000).toISOString() });
       else receipts.current.set(result.id, result);
       setPending(pendingRequests.current.size > 0);
-      await refresh(current);
+      // An acknowledged message must not hold the composer until history loads.
+      void refresh(current).catch(() => {
+        if (!alive.current || epoch !== conversationEpoch.current) return;
+        retryAction.current = () => { void refresh(current).catch(() => undefined); };
+        setError("Tin nhắn đã được nhận. Chưa tải được kết quả; hãy kiểm tra lại trạng thái.");
+      });
     } catch (err) {
       if (!alive.current || epoch !== conversationEpoch.current) return;
       if (acceptedConversation) { const accepted = acceptedConversation; retryAction.current = () => { void refresh(accepted).catch(() => undefined); }; setError("Tin nh\u1eafn \u0111\u00e3 \u0111\u01b0\u1ee3c nh\u1eadn. Ch\u01b0a t\u1ea3i \u0111\u01b0\u1ee3c k\u1ebft qu\u1ea3; h\u00e3y ki\u1ec3m tra l\u1ea1i tr\u1ea1ng th\u00e1i."); return; }
-      if (!draft.trim()) setDraft(content);
+      setSendingMessage(null);
+      setDraft(value => value.trim() ? value : content);
       const retryable = assistantSendCanRetry(err);
       if (!retryable && attempt.current) { attempts.current.delete(attempt.current.key); attempt.current = null; }
-      retryAction.current = retryable ? () => void send(content) : null;
+      const originalReference = attempt.current?.context ?? reference;
+      retryAction.current = retryable ? () => void send(content, preferredLocale, originalReference) : null;
       setError(assistantFailure(err, "Chưa xác nhận tin nhắn đã được nhận. Thử gửi lại sẽ giữ nguyên mã tin nhắn."));
     } finally {
       sendLock.current = false;
@@ -355,6 +468,7 @@ function AssistantContent({
   function newConversation() {
     conversationEpoch.current++;
     pendingRequests.current.clear(); receipts.current.clear(); shownFailures.current.clear(); attempts.current.clear(); retryAction.current = null; setUncertain(null);
+    acceptedMessages.current.clear(); optimisticKeys.current.clear(); setSendingMessage(null);
     void SecureStore.deleteItemAsync(storageKey).catch(() => undefined);
     refreshSequence.current++;
     attempt.current = null;
@@ -373,6 +487,7 @@ function AssistantContent({
   async function choose(current: Conversation) {
     conversationEpoch.current++;
     pendingRequests.current.clear(); receipts.current.clear(); shownFailures.current.clear(); attempts.current.clear(); retryAction.current = null; setUncertain(null);
+    acceptedMessages.current.clear(); optimisticKeys.current.clear(); setSendingMessage(null);
     refreshSequence.current++;
     attempt.current = null;
     setItems([]);
@@ -454,8 +569,8 @@ function AssistantContent({
     }
   }
 
-  async function openQuickBook(patch?: Partial<DraftSlots>, suggestedPeriod: { startAt?: string; endAt?: string } = {}) {
-    if (!user || sendLock.current) return;
+  async function openQuickBook(selection: { vehicleId?: number; promoCode?: string } = {}, suggestedPeriod: { startAt?: string; endAt?: string } = {}) {
+    if (!user?.roles.includes("Customer") || sendLock.current || busy || pending || loading || conversation?.status === "Closed" || conversation?.status === "WaitingForStaff" || conversation?.status === "StaffActive") return;
     sendLock.current = true;
     setBusy(true);
     setError(null);
@@ -463,10 +578,9 @@ function AssistantContent({
       const current = conversation ?? (await createConversation());
       setConversation(current);
       hydrated.current = true;
-      if (patch && Object.keys(patch).length > 0) {
-        const existing = await getDraft(current.id);
-        await patchDraft(current.id, existing?.version ?? 0, patch);
-      }
+      // Opening a card is local UI, like web. Persist only after the customer
+      // reviews the form and continues, using the draft's current version.
+      setFunnelSelection(selection);
       setFunnelPeriod(conversationBookingPeriod(items, suggestedPeriod));
       setFunnelOpen(true);
     } catch (err) {
@@ -504,23 +618,18 @@ function AssistantContent({
       if (group.name.startsWith("vehicles.") && group.name !== "vehicles.reviews")
         for (const vehicle of group.data.items ?? [group.data]) if (vehicle.id) byId.set(vehicle.id, vehicle);
     }
-    return <AssistantLocaleProvider locale={locale}><BookingFunnel conversationId={conversation.id} vehicles={[...byId.values()]} revision={revision} initialPeriod={funnelPeriod} onClose={() => setFunnelOpen(false)} onViewBooking={onViewBooking} /></AssistantLocaleProvider>;
+    return <AssistantLocaleProvider locale={locale}><BookingFunnel key={`${conversation.id}:${funnelSelection.vehicleId ?? "choose"}`} conversationId={conversation.id} vehicles={[...byId.values()]} revision={revision} initialPeriod={funnelPeriod} initialVehicleId={funnelSelection.vehicleId} initialPromoCode={funnelSelection.promoCode} onClose={() => setFunnelOpen(false)} onViewBooking={onViewBooking} /></AssistantLocaleProvider>;
   }
 
   return (
-    // Tránh bàn phím đè ô nhập trên cả iOS lẫn Android.
-    <AssistantLocaleProvider locale={locale}><KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.screen}
-    >
-      <View style={styles.screen}>
+    <AssistantLocaleProvider locale={locale}><View style={styles.screen}>
       <View style={styles.header}>
         <Pressable accessibilityLabel={locale === "en" ? "Chuyển sang tiếng Việt" : "Switch to English"} disabled={busy || pending || loading || staff || closed} onPress={() => {
           const next = locale === "en" ? "vi" : "en";
           onLocaleChange(next);
           if (conversation) void send(next === "en" ? "Please reply in English." : "Vui lòng trả lời bằng tiếng Việt.", next);
         }} style={styles.iconButton}><NativeText style={styles.link}>{locale.toUpperCase()}</NativeText></Pressable>
-        <View style={styles.headerIcon}>{staff ? <Headphones color={theme.brand} size={22} /> : <Bot color={theme.brand} size={23} />}</View>
+        <View style={styles.headerIcon}>{staff ? <Headphones color={theme.accent} size={22} /> : <AssistantMascot size={43} mood={busy || pending ? "thinking" : error ? "oops" : "happy"} />}</View>
         <View style={styles.headerInfo}>
           <Text numberOfLines={1} style={styles.headerTitle}>Trợ lý MoveVN</Text>
           <Text numberOfLines={1} style={styles.headerSub}>{statusText[conversation?.status ?? "BotActive"]}</Text>
@@ -539,9 +648,9 @@ function AssistantContent({
       {isCustomer && !!onQuickBook && !historyOpen && (
         <Pressable
           accessibilityLabel="Đặt xe nhanh"
-          disabled={busy || loading}
+          disabled={busy || pending || loading || staff || closed}
           onPress={() => void openQuickBook()}
-          style={[styles.bookingBanner, (busy || loading) && styles.disabled]}
+          style={[styles.bookingBanner, (busy || pending || loading || staff || closed) && styles.disabled]}
         >
           <CalendarCheck color="#fff" size={18} />
           <Text style={styles.bookingBannerText}>Đặt xe nhanh</Text>
@@ -561,7 +670,7 @@ function AssistantContent({
           <Text style={styles.sectionTitle}>Lịch sử trò chuyện</Text>
           {error && <View style={styles.errorBox}><Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>{retryAction.current && <Pressable disabled={loading} onPress={() => { setError(null); retryAction.current?.(); }}><Text style={styles.retryText}>Thử lại</Text></Pressable>}</View>}
           {loading ? (
-            <ActivityIndicator color={theme.brand} />
+            <ActivityIndicator color={theme.accent} />
           ) : (
             <FlatList
               data={conversations}
@@ -582,8 +691,8 @@ function AssistantContent({
         <>
           <FlatList
             ref={listRef}
-            data={items}
-            keyExtractor={(item) => item.id}
+            data={timeline}
+            keyExtractor={(item) => item.role === "user" && item.requestId ? optimisticKeys.current.get(item.requestId) ?? `user:${item.requestId}` : item.requestId ? `${item.role}:${item.requestId}` : item.id}
             contentContainerStyle={styles.list}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             ListHeaderComponent={
@@ -596,14 +705,16 @@ function AssistantContent({
             ListEmptyComponent={
               loading ? (
                 <View style={styles.center}>
-                  <ActivityIndicator color={theme.brand} />
+                  <ActivityIndicator color={theme.accent} />
                 </View>
               ) : (
                 <View style={styles.welcome}>
-                  <Text style={styles.title}>Mình có thể giúp gì cho bạn?</Text>
-                  <Text style={styles.muted}>Cùng tìm chiếc xe phù hợp hoặc giải đáp về chuyến đi của bạn.</Text>
-                  {prompts.map((text) => (
+                  <View style={styles.welcomeMascot}><AssistantMascot size={88} mood="wink" /></View>
+                  <Text style={[styles.title, styles.welcomeTitle]}>Mình có thể giúp gì cho bạn?</Text>
+                  <Text style={[styles.muted, styles.welcomeCopy]}>Cùng tìm chiếc xe phù hợp hoặc giải đáp về chuyến đi của bạn.</Text>
+                  {prompts.map((text, index) => (
                     <Pressable key={text} disabled={busy || pending} onPress={() => void send(assistantText(text, locale))} style={styles.promptChip}>
+                      <View style={styles.promptIcon}>{[<FileCheck2 key="documents" size={18} color={theme.accent} />, <Search key="search" size={18} color={theme.accent} />, <CalendarDays key="bookings" size={18} color={theme.accent} />][index]}</View>
                       <Text style={styles.promptText}>{text}</Text>
                     </Pressable>
                   ))}
@@ -611,13 +722,14 @@ function AssistantContent({
               )
             }
             renderItem={({ item }) => (
+              <BubbleIn>
               <View style={[styles.bubbleRow, item.role === "user" && styles.bubbleRowRight]}>
                 <View style={[styles.bubble, item.role === "user" ? styles.bubbleUser : styles.bubbleBot]}>
-                  {item.role !== "user" && <Text style={styles.botLabel}>{item.role === "staff" ? "Nhân viên MoveVN" : "MoveVN AI"}</Text>}
+                  {item.role !== "user" && <View style={styles.botIdentity}>{item.role === "staff" ? <Headphones color={theme.accent} size={22} /> : <AssistantMascot size={28} />}<Text style={styles.botLabel}>{item.role === "staff" ? "Nhân viên MoveVN" : "MoveVN AI"}</Text></View>}
                   <NativeText style={[styles.message, item.role === "user" && styles.messageUser]}>
                     {item.status === "Stale"
                       ? assistantError("AI_SOURCE_STALE", item.answer?.replyLocale ?? item.replyLocale ?? locale)
-                      : renderRichText(item.content, item.id)}
+                      : renderRichText(item.content, item.id, theme.accent)}
                   </NativeText>
                   {item.answer && (
                     <AssistantLocaleProvider locale={item.answer.replyLocale ?? locale}><AnswerDetails
@@ -625,6 +737,7 @@ function AssistantContent({
                       conversationId={conversation?.id}
                       onViewPolicy={setPolicySlug}
                       onHandoff={isCustomer ? () => { setStaffNote(lastQuestion ?? ""); setConfirmStaff(true); } : undefined}
+                      onAsk={item.requestId ? vehicleId => void send(locale === "en" ? "Tell me more about this vehicle" : "Cho tôi biết thêm về xe này", locale, { vehicleId, source: "assistant_card", sourceMessageId: item.requestId }) : undefined}
                       onMore={() => void send(assistantText("Xem thêm xe", locale))}
                       onViewVehicle={onViewVehicle}
                       onViewBooking={onViewBooking}
@@ -645,7 +758,7 @@ function AssistantContent({
                           onPress={() => void vote(item.requestId!, helpful)}
                           style={[styles.voteButton, votes[item.requestId!] === helpful && styles.voteActive]}
                         >
-                          {helpful ? <ThumbsUp color={theme.brand} size={13} /> : <ThumbsDown color={theme.muted} size={13} />}
+                          {helpful ? <ThumbsUp color={theme.accent} size={13} /> : <ThumbsDown color={theme.muted} size={13} />}
                         </Pressable>
                       ))}
                     </View>
@@ -653,12 +766,13 @@ function AssistantContent({
                   {item.role === "user" && item.status === "Failed" && <Text style={styles.failedHint}>Chưa nhận được câu trả lời</Text>}
                 </View>
               </View>
+              </BubbleIn>
             )}
             ListFooterComponent={
-              pending ? (
+              pending || busy ? (
                 <View style={styles.pendingRow}>
-                  <ActivityIndicator color={theme.brand} size="small" />
-                  <Text style={styles.muted}>{uncertain ?? progress}</Text>
+                  <AssistantThinking />
+                  <Text style={styles.pendingText}>{busy ? "Đang gửi tin nhắn…" : uncertain ?? progress}</Text>
                 </View>
               ) : undefined
             }
@@ -674,7 +788,7 @@ function AssistantContent({
 
           {error && (
             <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
+              <View style={styles.errorIdentity}><AssistantMascot size={34} mood="oops" /><Text style={styles.errorText}>{error}</Text></View>
               {retryAction.current && <Pressable
                 disabled={busy}
                 onPress={() => {
@@ -715,6 +829,10 @@ function AssistantContent({
             </Pressable>
           ) : (
             <View style={styles.composer}>
+              {!staff && selectedVehicle && <View style={{ flexDirection: "row", alignItems: "center", padding: 10, marginBottom: 8, borderRadius: 10, backgroundColor: theme.background }}>
+                <View style={{ flex: 1 }}><Text style={styles.muted}>{locale === "en" ? "Discussing" : "Đang trao đổi về xe"}</Text><Text style={styles.title} numberOfLines={1}>{selectedVehicle.name}</Text></View>
+                <Pressable accessibilityRole="button" accessibilityLabel={locale === "en" ? "Clear selected vehicle" : "Bỏ chọn xe"} disabled={busy || pending || loading} onPress={() => void send(locale === "en" ? "Clear selected vehicle" : "Bỏ chọn xe")} style={{ padding: 8 }}><X color={theme.text} size={16} /></Pressable>
+              </View>}
               {!staff && <QuickReplies content={lastAnswer?.content ?? ""} lastAnswer={lastAnswer?.answer?.quickReplies} onPick={(text) => void send(text)} disabled={busy || pending} />}
               <View style={styles.inputRow}>
                 <TextInput
@@ -724,7 +842,7 @@ function AssistantContent({
                   multiline
                   placeholder={staff ? "Nhắn cho nhân viên…" : "Hỏi MoveVN…"}
                   placeholderTextColor={theme.placeholder}
-                  style={styles.input}
+                  style={[styles.input, styles.composerInput]}
                 />
                 <Pressable
                   accessibilityLabel="Gửi tin nhắn"
@@ -732,7 +850,7 @@ function AssistantContent({
                   onPress={() => void send()}
                   style={[styles.sendButton, (!draft.trim() || busy) && styles.sendDisabled]}
                 >
-                  {busy ? <ActivityIndicator color="#fff" size="small" /> : <Send color="#fff" size={18} />}
+                  {busy ? <ActivityIndicator color={theme.accent} size="small" /> : <Send color={!draft.trim() ? theme.onMuted : theme.onBrand} size={18} />}
                 </Pressable>
               </View>
               <View style={styles.composerFooter}>
@@ -754,8 +872,7 @@ function AssistantContent({
           )}
         </>
       )}
-      </View>
-    </KeyboardAvoidingView></AssistantLocaleProvider>
+    </View></AssistantLocaleProvider>
   );
 }
 
@@ -781,6 +898,7 @@ function AnswerDetails({
   onViewPolicy,
   onHandoff,
   onMore,
+  onAsk,
   onViewBooking,
   onBookVehicle,
   onUsePromo,
@@ -794,6 +912,7 @@ function AnswerDetails({
   onViewPolicy: (slug: string) => void;
   onHandoff?: () => void;
   onMore: () => void;
+  onAsk?: (vehicleId: number) => void;
   onViewVehicle?: (vehicleId: number) => void;
   onViewBooking?: (bookingId: number) => void;
   onBookVehicle?: (vehicleId: number, startAt?: string | null, endAt?: string | null) => void;
@@ -850,11 +969,12 @@ function AnswerDetails({
               const canOpen = (isVehicle && onViewVehicle) || (isBooking && onViewBooking);
               const body = (
                 <>
-                  {(card.featuredImage || card.vehicleImage) && <Image source={card.featuredImage || card.vehicleImage} style={{ width: "100%", height: 100, borderRadius: 8 }} contentFit="cover" />}
+                  {(card.featuredImage || card.vehicleImage) && <Image source={card.featuredImage || card.vehicleImage} style={{ width: "100%", height: 116, borderRadius: 12 }} contentFit="cover" />}
                   {group.name !== "vehicles.reviews" && <NativeText style={styles.cardTitle}>{title}</NativeText>}
                   {card.status && <NativeText style={styles.muted}>{card.status}</NativeText>}
                   {card.quote && <Text style={styles.muted}>Dự kiến hoàn: {money(card.quote.refundAmount)} · {card.quote.policyMessage}</Text>}
                   {card.rating != null && <Text style={styles.promo}>{"★".repeat(Math.max(0, Math.min(5, Math.round(card.rating))))} · {card.rating}/5</Text>}
+                  {group.name === "vehicles.detail" && !!card.features?.length && <NativeText style={styles.muted}>{card.features.join(" · ")}</NativeText>}
                   {card.description && <NativeText style={styles.muted}>{card.description}</NativeText>}
                   {card.code && card.discountValue != null && <Text style={styles.promo}>{["Percent", "Percentage"].includes(card.discountType ?? "") ? `${locale === "en" ? "Discount" : "Giảm"} ${card.discountValue}%${card.maxDiscountAmount ? ` (${locale === "en" ? "up to" : "tối đa"} ${money(card.maxDiscountAmount)})` : ""}` : `${locale === "en" ? "Discount" : "Giảm"} ${money(card.discountValue)}`}</Text>}
                   {card.minOrderAmount != null && <Text style={styles.muted}>Đơn tối thiểu: {money(card.minOrderAmount)}</Text>}
@@ -877,12 +997,14 @@ function AnswerDetails({
                     if (isVehicle) onViewVehicle?.(card.id);
                     else if (isBooking) onViewBooking?.(card.id);
                   }}><Text style={styles.link}>{isBooking ? "Xem booking" : "Xem chi tiết"}</Text></Pressable> : null}
+                  {isVehicle && onAsk ? <Pressable accessibilityRole="button" disabled={disabled} onPress={() => onAsk(card.id)}><Text style={styles.link}>{locale === "en" ? "Ask about this vehicle" : "Hỏi về xe này"}</Text></Pressable> : null}
                   {isVehicle && onBookVehicle ? (
                     <Pressable
                       disabled={disabled}
                       onPress={() => onBookVehicle(card.id, bookingPeriodFromCard(group.data).startAt ?? answer.rentalPeriod?.startAt, bookingPeriodFromCard(group.data).endAt ?? answer.rentalPeriod?.endAt)}
                       style={[styles.bookButton, disabled && styles.disabled]}
                     >
+                      <CalendarCheck color={theme.onBrand} size={17} />
                       <Text style={styles.bookButtonText}>
                         Đặt xe này{group.data.availabilityChecked && group.data.startDate && group.data.endDate ? " · giữ ngày đã chọn" : ""}
                       </Text>
@@ -925,152 +1047,77 @@ function AnswerDetails({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: theme.background },
-    header: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.border,
-      backgroundColor: theme.surface,
-    },
-    headerIcon: {
-      width: 38,
-      height: 38,
-      borderRadius: 12,
-      backgroundColor: theme.brandSoft,
-      alignItems: "center",
-      justifyContent: "center",
-      flexShrink: 0,
-    },
+    header: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.divider, backgroundColor: theme.brandSoft },
+    headerIcon: { width: 40, height: 42, alignItems: "center", justifyContent: "center", flexShrink: 0 },
     headerInfo: { flex: 1, minWidth: 0, flexShrink: 1 },
     headerTitle: { color: theme.text, fontSize: 15, fontWeight: "800" },
-    headerSub: { color: theme.muted, fontSize: 12, fontWeight: "600", marginTop: 2 },
-    iconButton: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: theme.surfaceAlt,
-      alignItems: "center",
-      justifyContent: "center",
-      flexShrink: 0,
-    },
-    center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 20 },
-    title: { color: theme.text, fontSize: 16, fontWeight: "800" },
-    muted: { color: theme.muted, fontSize: 13 },
-    link: { color: theme.brand, fontSize: 13, fontWeight: "700" },
-    welcome: { padding: 20, gap: 8 },
-    promptChip: {
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 12,
-      padding: 12,
-      backgroundColor: theme.surface,
-    },
-    promptText: { color: theme.text, fontSize: 14 },
-    list: { padding: 14, gap: 12, paddingBottom: 20 },
-    earlierButton: { alignSelf: "center", paddingVertical: 8, paddingHorizontal: 12 },
+    headerSub: { color: theme.muted, fontSize: 12, fontWeight: "600", marginTop: 3 },
+    iconButton: { width: 34, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 20 },
+    title: { color: theme.text, fontSize: 18, fontWeight: "800", lineHeight: 26 },
+    muted: { color: theme.muted, fontSize: 13, lineHeight: 20 },
+    link: { color: theme.accent, fontSize: 13, fontWeight: "700" },
+    welcome: { paddingHorizontal: 4, paddingVertical: 16, gap: 12 },
+    welcomeMascot: { alignSelf: "center", alignItems: "center", justifyContent: "center", width: 108, height: 108, borderRadius: 54, borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.brandSoft, marginBottom: 8 },
+    welcomeTitle: { textAlign: "center", fontSize: 22, lineHeight: 30 },
+    welcomeCopy: { textAlign: "center", marginBottom: 10 },
+    promptChip: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, borderWidth: 1, borderColor: theme.divider, borderRadius: 14, padding: 10, backgroundColor: theme.surface },
+    promptIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: theme.brandSoft, alignItems: "center", justifyContent: "center" },
+    promptText: { flex: 1, color: theme.text, fontSize: 14, lineHeight: 21 },
+    list: { padding: 16, gap: 14, paddingBottom: 20 },
+    earlierButton: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingVertical: 8, paddingHorizontal: 12 },
     bubbleRow: { flexDirection: "row", justifyContent: "flex-start" },
     bubbleRowRight: { justifyContent: "flex-end" },
-    bubble: { maxWidth: "88%", borderRadius: 14, padding: 12 },
-    bubbleUser: { backgroundColor: theme.brand },
-    bubbleBot: { backgroundColor: theme.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
-    botLabel: { color: theme.brand, fontSize: 12, fontWeight: "800", marginBottom: 4 },
-    message: { color: theme.text, fontSize: 14, lineHeight: 20 },
-    messageUser: { color: "#fff" },
-    failedHint: { color: "#fff", opacity: 0.8, fontSize: 12, marginTop: 4 },
-    voteRow: { flexDirection: "row", gap: 6, marginTop: 8 },
-    voteButton: { width: 30, height: 30, borderRadius: 15, backgroundColor: theme.surfaceAlt, alignItems: "center", justifyContent: "center" },
+    bubble: { maxWidth: "88%", borderRadius: 18, padding: 13 },
+    bubbleUser: { backgroundColor: theme.bubble, borderBottomRightRadius: 5 },
+    bubbleBot: { width: "100%", maxWidth: "100%", backgroundColor: theme.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.divider, borderBottomLeftRadius: 5 },
+    botIdentity: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 7 },
+    botLabel: { color: theme.accent, fontSize: 12, fontWeight: "800" },
+    message: { color: theme.text, fontSize: 14, lineHeight: 23 },
+    messageUser: { color: theme.onBrand },
+    failedHint: { color: theme.onBrand, opacity: .85, fontSize: 12, marginTop: 6 },
+    voteRow: { flexDirection: "row", gap: 8, marginTop: 10 },
+    voteButton: { width: 34, height: 34, borderRadius: 11, backgroundColor: theme.input, alignItems: "center", justifyContent: "center" },
     voteActive: { backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.brandBorder },
-    pendingRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
-    staffBanner: {
-      marginHorizontal: 14,
-      marginBottom: 8,
-      padding: 10,
-      borderRadius: 12,
-      backgroundColor: theme.infoSoft,
-      color: theme.info,
-      fontSize: 12,
-    },
-    errorBox: {
-      marginHorizontal: 14,
-      marginBottom: 8,
-      padding: 10,
-      borderRadius: 12,
-      backgroundColor: theme.dangerSoft,
-      borderWidth: 1,
-      borderColor: theme.dangerBorder,
-    },
-    errorText: { color: theme.danger, fontSize: 12, lineHeight: 18 },
-    retryRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
-    retryText: { color: theme.danger, fontSize: 12, fontWeight: "800" },
-    staffForm: { padding: 14, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+    pendingRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, padding: 12, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 16, borderBottomLeftRadius: 5, backgroundColor: theme.brandSoft },
+    pendingText: { flex: 1, color: theme.accent, fontSize: 13, lineHeight: 20 },
+    staffBanner: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: theme.infoSoft, color: theme.info, fontSize: 13, lineHeight: 20 },
+    errorBox: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: theme.dangerSoft, borderWidth: 1, borderColor: theme.dangerBorder },
+    errorIdentity: { flexDirection: "row", alignItems: "center", gap: 10 },
+    errorText: { flex: 1, color: theme.danger, fontSize: 13, lineHeight: 20 },
+    retryRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, minHeight: 36 },
+    retryText: { color: theme.danger, fontSize: 13, fontWeight: "800" },
+    staffForm: { padding: 16, gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.divider },
     staffActions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 14 },
-    primaryButton: {
-      margin: 14,
-      borderRadius: 14,
-      backgroundColor: theme.brand,
-      padding: 14,
-      alignItems: "center",
-    },
-    primaryText: { color: "#fff", fontSize: 14, fontWeight: "800" },
-    composer: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, padding: 12, backgroundColor: theme.surface },
-    chips: { gap: 8, paddingBottom: 8 },
-    chip: { borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.brandSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-    chipText: { color: theme.brand, fontSize: 12, fontWeight: "700" },
-    inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-    input: {
-      flex: 1,
-      minHeight: 44,
-      maxHeight: 120,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      color: theme.text,
-      backgroundColor: theme.input,
-      fontSize: 14,
-    },
-    sendButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.brand, alignItems: "center", justifyContent: "center" },
-    sendDisabled: { opacity: 0.4 },
-    disabled: { opacity: 0.4 },
-    bookingBanner: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      marginHorizontal: 14,
-      marginTop: 10,
-      borderRadius: 12,
-      backgroundColor: theme.brand,
-      paddingVertical: 12,
-    },
-    bookingBannerText: { color: "#fff", fontSize: 14, fontWeight: "800" },
-    bookButton: {
-      marginTop: 6,
-      borderRadius: 10,
-      backgroundColor: theme.brandSoft,
-      borderWidth: 1,
-      borderColor: theme.brandBorder,
-      paddingVertical: 9,
-      alignItems: "center",
-    },
-    bookButtonText: { color: theme.brand, fontSize: 12, fontWeight: "800" },
-    composerFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 },
-    history: { flex: 1, padding: 14, gap: 10 },
-    sectionTitle: { color: theme.text, fontSize: 14, fontWeight: "800" },
-    historyRow: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.divider },
+    primaryButton: { margin: 14, minHeight: 48, borderRadius: 14, backgroundColor: theme.brand, padding: 14, alignItems: "center", justifyContent: "center" },
+    primaryText: { color: theme.onBrand, fontSize: 14, fontWeight: "800" },
+    composer: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.divider, padding: 12, backgroundColor: theme.surface },
+    chips: { gap: 8, paddingBottom: 10 },
+    chip: { maxWidth: 300, minHeight: 36, justifyContent: "center", borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.brandSoft, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
+    chipText: { color: theme.accent, fontSize: 13, lineHeight: 19, fontWeight: "600" },
+    inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.input, borderRadius: 16, padding: 7 },
+    input: { flex: 1, minHeight: 44, maxHeight: 120, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 11, color: theme.text, backgroundColor: theme.input, fontSize: 16, lineHeight: 22 },
+    composerInput: { borderWidth: 0, backgroundColor: "transparent" },
+    sendButton: { width: 44, height: 44, borderRadius: 13, backgroundColor: theme.brand, alignItems: "center", justifyContent: "center" },
+    sendDisabled: { backgroundColor: theme.brandSoft, opacity: .65 },
+    disabled: { opacity: .4 },
+    bookingBanner: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginHorizontal: 16, marginTop: 10, borderRadius: 13, backgroundColor: theme.brand, paddingVertical: 12, minHeight: 46 },
+    bookingBannerText: { color: theme.onBrand, fontSize: 14, fontWeight: "800" },
+    bookButton: { flexDirection: "row", justifyContent: "center", gap: 7, marginTop: 8, borderRadius: 12, backgroundColor: theme.brand, borderWidth: 1, borderColor: theme.brand, minHeight: 44, paddingVertical: 11, paddingHorizontal: 12, alignItems: "center" },
+    bookButtonText: { flexShrink: 1, color: theme.onBrand, fontSize: 14, lineHeight: 20, fontWeight: "800", textAlign: "center" },
+    composerFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 9 },
+    history: { flex: 1, padding: 16, gap: 12 },
+    sectionTitle: { color: theme.text, fontSize: 16, fontWeight: "800" },
+    historyRow: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.divider, gap: 5 },
     historyName: { color: theme.text, fontSize: 14, fontWeight: "700" },
-    cards: { marginTop: 10, gap: 8 },
-    cardGroup: { gap: 8 },
-    warn: { color: theme.danger, fontSize: 12 },
-    card: { borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, backgroundColor: theme.background, gap: 4 },
-    cardTitle: { color: theme.text, fontSize: 13, fontWeight: "800" },
-    price: { color: theme.success, fontSize: 13, fontWeight: "800" },
-    promo: { color: theme.success, fontSize: 12, fontWeight: "800" },
-    sources: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-    sourceChip: { borderWidth: 1, borderColor: theme.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    sourceText: { color: theme.muted, fontSize: 11 },
+    cards: { marginTop: 12, gap: 10 },
+    cardGroup: { gap: 10 },
+    warn: { color: theme.danger, fontSize: 13, lineHeight: 20 },
+    card: { borderWidth: 1, borderColor: theme.divider, borderRadius: 16, padding: 12, backgroundColor: theme.surface, gap: 7 },
+    cardTitle: { color: theme.text, fontSize: 15, lineHeight: 22, fontWeight: "800" },
+    price: { color: theme.accent, fontSize: 14, fontWeight: "800" },
+    promo: { color: theme.accent, fontSize: 13, fontWeight: "800" },
+    sources: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+    sourceChip: { borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.brandSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
+    sourceText: { color: theme.accent, fontSize: 12, lineHeight: 18 },
   });

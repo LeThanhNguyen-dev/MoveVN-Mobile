@@ -1,6 +1,18 @@
 export type CheckoutPaymentMethod = "Wallet" | "External";
 
+export interface BookingVehicleDetails {
+  year: number;
+  variantName?: string | null;
+  licensePlate?: string | null;
+  isPublicListing: boolean;
+  imageUrls: string[];
+}
+
 export interface BookingResponse {
+  vehicleDetails?: BookingVehicleDetails | null;
+  restrictionReason?: string | null;
+  restrictionCode?: "Vehicle" | "Owner" | "Customer" | "ReviewRequired" | null;
+  canCancelForRestriction?: boolean;
   externalPendingSurchargeAmount?: number;
   externalPaidSurchargeAmount?: number;
   latePickupAcceptedAt?: string | null;
@@ -13,6 +25,7 @@ export interface BookingResponse {
   customerName?: string;
   vehicleId: number;
   vehicleName?: string;
+  vehicleType?: string | null;
   vehicleImage?: string;
   ownerId: number;
   ownerName?: string;
@@ -27,12 +40,15 @@ export interface BookingResponse {
   platformFeeValue?: number;
   depositAmount: number;
   totalAmount: number;
+  paidAmount?: number;
+  remainingAmount?: number;
   outstandingSurchargeAmount?: number;
   escrowAmount: number;
   escrowStatus: string;
   escrowHeldAt?: string;
   escrowSettledAt?: string;
   completedAt?: string | null;
+  returnedAt?: string | null;
   paymentDueAt?: string;
   pickupAddress: string;
   returnAddress?: string;
@@ -123,6 +139,7 @@ export interface CheckInOutImageResponse {
   inspectionId?: number;
   imageUrl: string;
   imageType: string;
+  photoCategory?: string | null;
   uploadedBy: number;
   createdAt: string;
 }
@@ -181,7 +198,7 @@ export interface BookingSurchargeTermResponse {
   description?: string;
   calculationMethod: string;
   unitPrice: number;
-  includedKm?: number;
+  includedKm?: number | null;
   allowanceScope?: string;
   lateGraceHours?: number;
   lateDayThresholdHours?: number;

@@ -9,8 +9,8 @@ import type { CapturedInspectionPhoto } from "../inspectionPhoto";
 import { BookingButton } from "./BookingControls";
 
 export type RawPhoto = { uri: string; width: number; height: number; capturedAt: string };
-export default function InspectionCameraModal({ bookingCode, type, onCaptured, onClose }: {
-  bookingCode: string; type: InspectionType; onCaptured: (photo: CapturedInspectionPhoto) => void; onClose: () => void;
+export default function InspectionCameraModal({ bookingCode, type, onCaptured, onClose, guidance }: {
+  guidance?: string; bookingCode: string; type: InspectionType; onCaptured: (photo: CapturedInspectionPhoto) => void; onClose: () => void;
 }) {
   const { t } = useTranslation();
   const { theme } = useTheme();
@@ -50,6 +50,7 @@ export default function InspectionCameraModal({ bookingCode, type, onCaptured, o
   return <Modal visible onRequestClose={() => { if (!busy) onClose(); }}>
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background, padding: 16, gap: 12 }}>
       <Text style={{ color: theme.text, fontWeight: "700", fontSize: 20 }}>{t("booking:inspection.camera.title")}</Text>
+      {guidance ? <Text style={{ color: theme.text }}>{guidance}</Text> : null}
       {createElement("video", { ref: video, autoPlay: true, playsInline: true, muted: true, onLoadedData: () => setReady(true), style: { width: "100%", maxHeight: "60vh", display: photo ? "none" : "block" } })}
       {photo && createElement("img", { src: photo.uri, alt: t("mobile:inspection.cameraWeb.photoAlt"), style: { width: "100%", maxHeight: "60vh", objectFit: "contain" } })}
       {!!error && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error}</Text>}

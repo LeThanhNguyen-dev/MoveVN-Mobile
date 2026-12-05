@@ -22,6 +22,10 @@
     "allRead": "You're all caught up",
     "closeAria": "Close notifications",
     "filterGroup": "Filter notifications",
+    "categoryLabel": "Notification type",
+    "categoryAll": "All notification types",
+    "emptyCategory": "No matching notifications",
+    "emptyCategoryHint": "Select another type or view all notifications.",
     "filter": {
       "all": "All",
       "unread": "Unread"
@@ -35,11 +39,23 @@
     "unreadSuffix": ", unread",
     "viewAll": "View all notifications",
     "viewBooking": "View booking",
-    "openTrip": "Open trip",
     "collapse": "Collapse",
     "paginationGroup": "Notification pagination",
     "page": "Page {{page}} / {{total}}",
     "prevPage": "Previous notifications page",
-    "nextPage": "Next notifications page"
+    "nextPage": "Next notifications page",
+    "refresh": "Refresh",
+    "backToWorkspace": "Back to my workspace",
+    "backToList": "Back to notifications",
+    "listLabel": "Notification list",
+    "detailLabel": "Notification content",
+    "totalResults": "{{total}} notifications",
+    "selectTitle": "Select a notification to read",
+    "selectHint": "Read the full message and open the related rental or support request here.",
+    "openRelated": "Open related content",
+    "read": "Read",
+    "markRead": "Mark as read",
+    "markReadError": "Couldn't mark this notification as read. You can still read it and try again.",
+    "newUpdates": "New notifications available. Click to update the list."
   }
 }

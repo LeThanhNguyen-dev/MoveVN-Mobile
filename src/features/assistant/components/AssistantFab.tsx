@@ -1,13 +1,15 @@
 import { Pressable, AssistantLocaleProvider, useAssistantLanguagePreference } from "../assistantLocale";
 import { useMemo, useRef } from "react";
-import { Animated, Dimensions, Modal, PanResponder, StyleSheet, View } from "react-native";
+import { Animated, Dimensions, KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { Bot, X } from "lucide-react-native";
+import { X } from "lucide-react-native";
 
-import type { Theme } from "@/theme/tokens";
-import { useTheme } from "@/theme/useTheme";
+import type { AssistantTheme as Theme } from "../assistantTheme";
+import { useAssistantTheme as useTheme } from "../assistantTheme";
 import AssistantScreen, { type QuickBookParams } from "@/features/assistant/screens/AssistantScreen";
 import { useAssistantUi } from "@/features/assistant/useAssistantUi";
+
+import AssistantMascot from "./AssistantMascot";
 
 const FAB_SIZE = 56;
 const DEFAULT_RIGHT = 18;
@@ -59,6 +61,7 @@ export default function AssistantFab({
   const committed = useRef(useAssistantUi.getState().fabPos ?? { x: 0, y: 0 });
   const pan = useRef(new Animated.ValueXY(committed.current)).current;
   const dragStart = useRef({ x: 0, y: 0 });
+  const pressScale = useRef(new Animated.Value(1)).current;
 
   const responder = useRef(
     PanResponder.create({
@@ -95,14 +98,18 @@ export default function AssistantFab({
           style={[styles.fabWrap, { transform: pan.getTranslateTransform() }]}
           {...responder.panHandlers}
         >
-          <Pressable
-            accessibilityLabel="Mở trợ lý MoveVN"
-            accessibilityRole="button"
-            onPress={() => setChatOpen(true)}
-            style={styles.fab}
-          >
-            <Bot color="#fff" size={26} />
-          </Pressable>
+          <Animated.View style={{ transform: [{ scale: pressScale }] }}>
+            <Pressable
+              accessibilityLabel="Mở trợ lý MoveVN"
+              accessibilityRole="button"
+              onPress={() => setChatOpen(true)}
+              onPressIn={() => Animated.spring(pressScale, { toValue: 0.9, useNativeDriver: true, speed: 40, bounciness: 0 }).start()}
+              onPressOut={() => Animated.spring(pressScale, { toValue: 1, useNativeDriver: true, speed: 40, bounciness: 10 }).start()}
+              style={styles.fab}
+            >
+              <AssistantMascot size={48} mood="wink" animated={!chatOpen} />
+            </Pressable>
+          </Animated.View>
           <Pressable
             accessibilityLabel="Ẩn trợ lý MoveVN"
             accessibilityRole="button"
@@ -130,23 +137,28 @@ export default function AssistantFab({
               onPress={() => setChatOpen(false)}
               style={StyleSheet.absoluteFill}
             />
-            <SafeAreaView edges={["top", "bottom", "left", "right"]} style={styles.sheetArea} pointerEvents="box-none">
-              <View style={styles.sheet}>
-                <AssistantScreen
-                  onBack={() => setChatOpen(false)}
-                  onViewVehicle={onViewVehicle ? id => { setChatOpen(false); onViewVehicle(id); } : undefined}
-                  onViewBooking={onViewBooking ? id => { setChatOpen(false); onViewBooking(id); } : undefined}
-                  onQuickBook={onQuickBook ? (params) => {
-                    setChatOpen(false);
-                    onQuickBook(params);
-                  } : undefined}
-                  onBookingConfirmed={onBookingConfirmed ? (bookingId) => {
-                    setChatOpen(false);
-                    onBookingConfirmed(bookingId);
-                  } : undefined}
-                />
-              </View>
-            </SafeAreaView>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === "ios" ? "padding" : "height"}
+              style={styles.keyboardAvoiding}
+            >
+              <SafeAreaView edges={["top", "bottom", "left", "right"]} style={styles.sheetArea} pointerEvents="box-none">
+                <View style={styles.sheet}>
+                  <AssistantScreen
+                    onBack={() => setChatOpen(false)}
+                    onViewVehicle={onViewVehicle ? id => { setChatOpen(false); onViewVehicle(id); } : undefined}
+                    onViewBooking={onViewBooking ? id => { setChatOpen(false); onViewBooking(id); } : undefined}
+                    onQuickBook={onQuickBook ? (params) => {
+                      setChatOpen(false);
+                      onQuickBook(params);
+                    } : undefined}
+                    onBookingConfirmed={onBookingConfirmed ? (bookingId) => {
+                      setChatOpen(false);
+                      onBookingConfirmed(bookingId);
+                    } : undefined}
+                  />
+                </View>
+              </SafeAreaView>
+            </KeyboardAvoidingView>
           </View>
         </SafeAreaProvider>
       </Modal>
@@ -167,13 +179,15 @@ const createStyles = (theme: Theme) =>
     fab: {
       width: FAB_SIZE,
       height: FAB_SIZE,
-      borderRadius: FAB_SIZE / 2,
-      backgroundColor: theme.brand,
+      borderRadius: 19,
+      borderWidth: 1,
+      borderColor: theme.brandBorder,
+      backgroundColor: theme.launcher,
       alignItems: "center",
       justifyContent: "center",
       elevation: 6,
       shadowColor: theme.shadow,
-      shadowOpacity: 0.3,
+      shadowOpacity: 0.2,
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 4 },
     },
@@ -184,11 +198,12 @@ const createStyles = (theme: Theme) =>
       width: 22,
       height: 22,
       borderRadius: 11,
-      backgroundColor: "rgba(0, 0, 0, 0.55)",
+      backgroundColor: theme.brand,
       alignItems: "center",
       justifyContent: "center",
     },
     modal: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.35)" },
+    keyboardAvoiding: { flex: 1 },
     sheetArea: {
       flex: 1,
       justifyContent: "flex-end",
@@ -200,7 +215,7 @@ const createStyles = (theme: Theme) =>
       maxWidth: 560,
       height: "90%",
       minHeight: 0,
-      borderRadius: 22,
+      borderRadius: 26,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
       backgroundColor: theme.background,

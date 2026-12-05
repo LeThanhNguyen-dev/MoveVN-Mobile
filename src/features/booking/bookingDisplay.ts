@@ -4,7 +4,8 @@ import type { BookingResponse, InspectionReportResponse } from "./types";
 
 export type BookingRole = "Owner" | "Customer";
 export type InspectionType = "CheckIn" | "CheckOut";
-export const MAX_INSPECTION_PHOTOS = 12;
+export { MAX_INSPECTION_PHOTOS } from "./inspectionGuide";
+import { MAX_INSPECTION_PHOTOS } from "./inspectionGuide";
 export const MAX_INSPECTION_PHOTO_BYTES = 5 * 1024 * 1024;
 
 // Three statuses read differently on this screen than in the shared booking labels,
@@ -45,6 +46,52 @@ export function formatVietnamDateTime(value: string | number | Date): string {
 
 export function formatMoney(value: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(value)} đ`;
+}
+
+export function actualHandoverTimes(
+  booking: Pick<BookingResponse, "returnedAt">,
+  reports: InspectionReportResponse[],
+) {
+  const checkIn = reports.find((report) => report.type === "CheckIn");
+  const checkOut = reports.find((report) => report.type === "CheckOut");
+  return {
+    pickup: checkIn?.createdAt ?? null,
+    returned: checkOut?.actualReturnAt ?? checkOut?.createdAt ?? booking.returnedAt ?? null,
+  };
+}
+
+export function ownerEscrowSettlement(
+  booking: Pick<BookingResponse, "escrowAmount" | "platformFee" | "escrowStatus">,
+) {
+  const held = Math.max(booking.escrowAmount, 0);
+  const feeFromEscrow = Math.max(0, Math.min(booking.platformFee, held));
+  return {
+    held,
+    feeFromEscrow,
+    netReceive: Math.max(held - feeFromEscrow, 0),
+    status: booking.escrowStatus,
+  };
+}
+
+export function bookingPaymentState(booking: Pick<BookingResponse, "status" | "escrowStatus" | "totalAmount" | "escrowAmount" | "remainingAmount">) {
+  const closed = ["Cancelled", "Rejected"].includes(booking.status);
+  return {
+    closed,
+    depositPaid: ["DepositPaid", "Confirmed", "InProgress", "Returning", "Returned", "Completed"].includes(booking.status),
+    released: booking.escrowStatus === "Released",
+    pickupCompleted: ["InProgress", "Returning", "Returned", "Completed"].includes(booking.status),
+    showOwnerSettlement: !closed && ["Held", "Released"].includes(booking.escrowStatus) && booking.escrowAmount > 0,
+    remaining: closed ? 0 : Math.max(booking.remainingAmount ?? (booking.totalAmount - (booking.escrowStatus === "None" ? 0 : booking.escrowAmount)), 0),
+  };
+}
+
+export function escrowStatusPresentation(status: string): {
+  labelKey: "booking:detail.escrowHeld" | "booking:detail.escrowReleased" | "booking:detail.escrowRefunded";
+  tone: "brand" | "mint" | "danger";
+} {
+  if (status === "Released") return { labelKey: "booking:detail.escrowReleased", tone: "mint" };
+  if (status === "Refunded") return { labelKey: "booking:detail.escrowRefunded", tone: "danger" };
+  return { labelKey: "booking:detail.escrowHeld", tone: "brand" };
 }
 
 export function inspectionLabel(type: InspectionType): string {

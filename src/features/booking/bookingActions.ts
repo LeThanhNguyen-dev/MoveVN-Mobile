@@ -12,15 +12,17 @@ export function bookingActions(booking: BookingResponse, reports: InspectionRepo
   const started = handoverAt <= now;
   const holdBase = timestamp(booking.completedAt ?? checkOut?.createdAt);
   const activeReturn = ["InProgress", "Returning"].includes(booking.status);
+  const restricted = !!booking.restrictionCode;
   return {
-    approve: owner && booking.status === "Pending",
+    approve: !restricted && owner && booking.status === "Pending",
     reject: owner && booking.status === "Pending",
-    cancel: start > now && (owner ? ["Approved", "DepositPaid"].includes(booking.status) : customer && ["Pending", "Approved", "DepositPaid", "Confirmed"].includes(booking.status)),
-    payDeposit: customer && booking.status === "Approved" && timestamp(booking.paymentDueAt) > now && start > now,
-    createCheckIn: owner && booking.status === "DepositPaid" && booking.canCheckInNow === true && (!checkIn || checkIn.requiresRevision === true),
-    confirmCheckIn: customer && booking.status === "DepositPaid" && booking.canCheckInNow === true && !!checkIn && !checkIn.isCustomerConfirmed && !checkIn.requiresRevision,
-    requestCheckInRevision: customer && booking.status === "DepositPaid" && !!checkIn && !checkIn.isCustomerConfirmed && !checkIn.requiresRevision,
-    reportNoShow: customer && booking.status === "DepositPaid" && !checkIn && start <= now,
+    cancel: customer && booking.canCancelForRestriction === true ||
+      start > now && (owner ? ["Approved", "DepositPaid"].includes(booking.status) : customer && (!restricted || booking.status !== "DepositPaid") && ["Pending", "Approved", "DepositPaid", "Confirmed"].includes(booking.status)),
+    payDeposit: !restricted && customer && booking.status === "Approved" && timestamp(booking.paymentDueAt) > now && start > now,
+    createCheckIn: !restricted && owner && booking.status === "DepositPaid" && booking.canCheckInNow === true && (!checkIn || checkIn.requiresRevision === true),
+    confirmCheckIn: !restricted && customer && booking.status === "DepositPaid" && booking.canCheckInNow === true && !!checkIn && !checkIn.isCustomerConfirmed && !checkIn.requiresRevision,
+    requestCheckInRevision: !restricted && customer && booking.status === "DepositPaid" && !!checkIn && !checkIn.isCustomerConfirmed && !checkIn.requiresRevision,
+    reportNoShow: !restricted && customer && booking.status === "DepositPaid" && !checkIn && start <= now,
     reportReturn: customer && booking.status === "InProgress" && !checkOut && started,
     createCheckOut: owner && activeReturn && !checkOut && started,
     confirmCheckOut: customer && activeReturn && !!checkOut && !checkOut.isCustomerConfirmed && started,

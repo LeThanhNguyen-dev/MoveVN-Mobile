@@ -4,11 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.stubGlobal("__DEV__", false);
+vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (_error: unknown, fallback: string) => fallback }));
 vi.mock("@/features/notifications/notificationActions", () => ({ refreshNotificationCount: vi.fn() }));
 const mocks = vi.hoisted(() => ({
   userId: 1 as number | null, roles: ["Customer", "Owner"],
   initial: null as unknown, response: undefined as ((value: unknown) => void) | undefined,
-  register: vi.fn(), schedule: vi.fn(), clear: vi.fn(), removed: vi.fn(), handler: vi.fn(), foreground: undefined as ((state: string) => void) | undefined,
+  register: vi.fn(), schedule: vi.fn(), clear: vi.fn(), removed: vi.fn(), handler: vi.fn(), launch: vi.fn(), foreground: undefined as ((state: string) => void) | undefined,
 }));
 vi.mock("react-native", () => ({ Platform: { OS: "android" }, AppState: { currentState: "active", addEventListener: (_type: string, callback: (state: string) => void) => {
   mocks.foreground = callback; return { remove: vi.fn() };
@@ -31,6 +32,7 @@ vi.mock("@/features/notifications/pushRegistration", () => ({
     addNotificationReceivedListener: () => ({ remove: vi.fn() }),
   }),
 }));
+vi.mock("@/features/notifications/memberNavigation", () => ({ launchMemberDestination: mocks.launch }));
 import { usePushNotifications } from "@/features/notifications/usePushNotifications";
 import { usePushNavigation } from "@/features/notifications/pushNavigation";
 import { receiveNotification } from "@/features/notifications/notificationDelivery";
@@ -47,6 +49,7 @@ beforeEach(() => {
   mocks.initial = null; mocks.response = undefined;
   mocks.register.mockResolvedValue(undefined); mocks.clear.mockResolvedValue(undefined);
   mocks.schedule.mockResolvedValue("scheduled");
+  mocks.launch.mockResolvedValue(undefined);
   useNotificationStore.getState().reset();
   useNotificationStore.getState().activate(1); useToastStore.getState().clearToasts();
   usePushNavigation.getState().clear();
@@ -67,6 +70,23 @@ it("ignores a notification addressed to another logged-in account", async () => 
   mocks.initial = tap(2);
   await act(async () => { tree = create(React.createElement(Host)); });
   expect(usePushNavigation.getState().pending).toBeNull();
+});
+
+it.each(["Chat", "ReviewReply"])("routes %s pushes to their feature instead of treating them as GPS", async type => {
+  mocks.initial = { actionIdentifier: "default", notification: { request: { identifier: "member-push", content: { data: {
+    userId: "1", notificationId: 901, type, dataJson: JSON.stringify({ bookingId: 42, ...(type === "Chat" ? { roomId: "674000000000000000000001", action: "OpenChat" } : { reviewId: 3 }) }),
+  } } } } };
+  await act(async () => { tree = create(React.createElement(Host)); });
+  expect(mocks.launch).toHaveBeenCalledWith(expect.objectContaining({ kind: type === "Chat" ? "chat" : "review", bookingId: 42 }));
+  expect(usePushNavigation.getState().pending).toBeNull();
+});
+
+it("keeps a ticket push with a booking reference in the inbox so its ticket action remains available", async () => {
+  mocks.initial = { actionIdentifier: "default", notification: { request: { identifier: "support-push", content: { data: {
+    userId: "1", notificationId: 902, type: "SupportTicket", dataJson: JSON.stringify({ bookingId: 42, roleTarget: "customer", ticketId: 7 }),
+  } } } } };
+  await act(async () => { tree = create(React.createElement(Host)); });
+  expect(usePushNavigation.getState().pending).toBeNull(); expect(useNotificationStore.getState()).toMatchObject({ centerOpen: true, selectedNotificationId: 902 });
 });
 
 it("retries registration on foreground and disposes OS listeners when signing out", async () => {

@@ -1,7 +1,10 @@
 {
   "notes": {
-    "bookingEarning": "Earnings from booking {{code}}: +{{amount}} (Platform fee: {{fee}})",
+    "bookingEarning": "Booking {{code}} · platform fee {{fee}} deducted",
     "platformFee": "Platform fee from booking {{code}}: {{fee}} (Owner receives: {{ownerAmount}})",
+    "surcharge": "{{name}} · booking {{code}}",
+    "surchargeFrom": "{{name}} · booking {{code}} · from {{person}}",
+    "surchargeTo": "{{name}} · booking {{code}} · to {{person}}",
     "cancelCompensation": "Compensation for the customer cancelling booking {{code}}",
     "depositRefund": "Refund of {{percent}}% of the deposit for booking {{code}}",
     "cancelRefund": "Customer cancelled the booking: {{percent}}% of the deposit refunded.",

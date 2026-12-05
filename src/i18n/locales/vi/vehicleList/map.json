@@ -10,11 +10,22 @@
     "loadError": "Không tải được xe trên bản đồ. Hãy thử lại bộ lọc.",
     "choosePickupForRadius": "Chọn địa chỉ nhận xe trong bộ lọc để xem vòng tròn bán kính.",
     "pickupPoint": "Điểm nhận xe bạn chọn",
-    "listTitle": "Danh sách xe trên bản đồ",
+    "listTitle": "Xe trên bản đồ",
     "listHint": "Chọn xe để xem vị trí trên bản đồ",
     "viewLocationAria": "Xem vị trí {{title}} trên bản đồ",
     "viewDetails": "Xem chi tiết",
     "empty": "Chưa có xe phù hợp có vị trí trên bản đồ.",
-    "limitNotice": "Đang hiển thị tối đa {{max}} xe đầu tiên. Thu hẹp bộ lọc để xem thêm xe."
+    "limitNotice": "Đang hiển thị tối đa {{max}} xe đầu tiên. Thu hẹp bộ lọc để xem thêm xe.",
+    "selectedCluster": "{{total}} xe trong khu vực này",
+    "selectedClusterHint": "Các xe trùng vị trí được tách ra trên bản đồ",
+    "showAllVehicles": "Xem tất cả",
+    "clearSelection": "Bỏ chọn",
+    "wheelHintScroll": "Cuộn để xem danh sách",
+    "wheelHintZoom": "Ctrl + cuộn để thu phóng",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ",
+    "fitAll": "Xem tất cả xe",
+    "toPickup": "Về điểm nhận xe",
+    "deposit": "Cọc {{percent}}% ({{amount}})"
   }
 }

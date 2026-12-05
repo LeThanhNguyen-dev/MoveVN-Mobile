@@ -9,6 +9,7 @@ import AuthNavigator from "./AuthNavigator";
 import CustomerNavigator from "./CustomerNavigator";
 import OwnerNavigator from "./OwnerNavigator";
 import RoleNotSupportedScreen from "@/features/app/screens/RoleNotSupportedScreen";
+import ReviewCenter from "@/features/review/components/ReviewCenter";
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
 import { restoreSession } from "@/features/auth/services/authSession";
 import { usePresenceConnection } from "@/features/presence/usePresenceConnection";
@@ -23,6 +24,7 @@ import { usePushNavigation } from "@/features/notifications/pushNavigation";
 import SupportTicketCenter from "@/features/supportTickets/SupportTicketCenter";
 import AvailabilityAlertCenter from "@/features/availabilityAlerts/AvailabilityAlertCenter";
 import ViolationCenter from "@/features/violations/ViolationCenter";
+import DisputeCenter from "@/features/disputes/DisputeCenter";
 import type { UserRole } from "@/features/auth/types";
 import type { Theme } from "@/theme/tokens";
 import { initializeLanguage, useLanguageStore } from "@/theme/useLanguageStore";
@@ -95,9 +97,11 @@ export default function RootNavigator() {
         : role === "Owner" ? <OwnerNavigator key={`owner-${user.userId}`} user={user} />
           : <RoleNotSupportedScreen role={role ?? "Staff"} />}
     {token && user ? <NotificationCenter key={user.userId} userId={user.userId} /> : null}
+    {token && user ? <ReviewCenter key={`reviews-${user.userId}`} userId={user.userId} /> : null}
     {token && user ? <SupportTicketCenter key={`support-${user.userId}`} userId={user.userId} /> : null}
     {token && user ? <AvailabilityAlertCenter key={`availability-${user.userId}`} userId={user.userId} /> : null}
     {token && user ? <ViolationCenter key={`violations-${user.userId}`} userId={user.userId} /> : null}
+    {token && user ? <DisputeCenter key={`disputes-${user.userId}`} userId={user.userId} /> : null}
     <ToastHost />
     <AppDialogHost />
   </NavigationContainer>;

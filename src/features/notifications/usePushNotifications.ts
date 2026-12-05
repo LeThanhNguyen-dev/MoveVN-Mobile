@@ -6,6 +6,12 @@ import { pushBookingTarget, usePushNavigation } from "./pushNavigation";
 import { parseBookingTarget } from "./utils/target";
 import { useNotificationStore } from "./useNotifications";
 import { refreshNotificationCount } from "./notificationActions";
+import { memberDestination } from "./memberDestination";
+import { launchMemberDestination } from "./memberNavigation";
+import { ticketFromNotification } from "@/features/supportTickets/ticketModel";
+import { violationFromNotification } from "@/features/violations/violationModel";
+import { disputeFromNotification } from "@/features/disputes/disputeModel";
+import { availabilityTarget } from "@/features/availabilityAlerts/alertNavigation";
 import { notificationRecipient, NOTIFICATION_CHANNEL_ID, resetSystemNotifications, setSystemNotificationPresenter } from "./systemNotificationPresentation";
 
 export function usePushNotifications() {
@@ -59,6 +65,24 @@ export function usePushNotifications() {
         const pending = pushBookingTarget(request.content.data ?? {}, request.identifier);
         const recipient = notificationRecipient(request.content.data ?? {});
         const currentUser = useAuthStore.getState().user;
+        const data = request.content.data ?? {};
+        const metadata = typeof data.dataJson === "string" ? data.dataJson : null;
+        if (recipient?.userId === userId && currentUser?.userId === userId &&
+          (ticketFromNotification(metadata) || violationFromNotification(metadata) || disputeFromNotification(metadata) || availabilityTarget(metadata))) {
+          useNotificationStore.setState({ centerOpen: true, selectedNotificationId: recipient.notificationId });
+          void notifications.clearLastNotificationResponseAsync().catch(report);
+          return;
+        }
+        const destination = memberDestination({ type: typeof data.type === "string" ? data.type : "", dataJson: typeof data.dataJson === "string" ? data.dataJson : null });
+        if (destination && destination.kind !== "booking" && recipient?.userId === userId && currentUser?.userId === userId) {
+          if (useNotificationStore.getState().centerOpen) useNotificationStore.setState({ selectedNotificationId: recipient.notificationId });
+          else void launchMemberDestination(destination).catch(error => {
+            report(error);
+            if (!disposed && useAuthStore.getState().user?.userId === userId) useNotificationStore.setState({ centerOpen: true, selectedNotificationId: recipient.notificationId });
+          });
+          void notifications.clearLastNotificationResponseAsync().catch(report);
+          return;
+        }
         if (pending?.userId === userId && currentUser?.userId === userId && currentUser.roles.includes(pending.roleTarget)) {
           useNotificationStore.setState({ centerOpen: false });
           usePushNavigation.setState({ pending });

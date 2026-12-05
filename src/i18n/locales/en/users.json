@@ -138,6 +138,21 @@
     "bookNow": "Book now"
   },
   "becomeOwner": {
+    "verificationEyebrow": "OWNER PROFILE",
+    "verificationTitle": "Verification",
+    "verificationDescription": "Complete ID verification and bank details to upgrade your account to a vehicle owner.",
+    "verificationLoading": "Loading verification status…",
+    "cccdStatus": "ID card verification status",
+    "driverLicenseStatus": "Driver license verification status",
+    "bankStatus": "Complete bank details",
+    "complete": "Complete",
+    "incomplete": "Not complete",
+    "viewCccd": "View ID card details",
+    "verifyDriverLicense": "Verify driver license",
+    "viewDriverLicense": "View driver license details",
+    "viewBank": "View bank details",
+    "upgradeOwner": "Become a vehicle owner",
+    "emailRequired": "Verify your email before upgrading to a vehicle owner account.",
     "successTitle": "Congratulations, you are now a vehicle owner!",
     "successMessage": "You have registered successfully. Start listing your vehicle for rent right away!",
     "goToAccount": "Go to account",
@@ -181,6 +196,7 @@
       "uploadFailed": "Failed to upload the photo. Please try again.",
       "bankUpdateFailed": "Failed to update bank details.",
       "submitFailed": "Failed to submit the application."
-    }
+    },
+    "autoUpgradeMessage": "Finishing verification and activating your owner account…"
   }
 }

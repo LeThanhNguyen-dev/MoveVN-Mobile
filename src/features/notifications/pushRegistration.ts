@@ -16,7 +16,15 @@ let preparing: Promise<typeof import("expo-notifications") | null> | null = null
 
 export async function loadLocalNotifications() {
   if (Platform.OS === "web") return null;
-  return import("expo-notifications");
+  try {
+    return await import("expo-notifications");
+  } catch (error) {
+    // Expo Go / a native build older than the package has no ExpoTopicSubscriptionModule
+    // (or other expo-notifications native modules); the package throws while being
+    // evaluated. Notifications are optional, so never take the whole app down for this.
+    if (__DEV__) console.warn("Local notifications unavailable in this runtime", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 export function prepareLocalNotifications() {
@@ -58,7 +66,14 @@ export async function loadPushNotifications() {
   // Android emulators with Google Play services support FCM; let token registration
   // report unsupported emulator images rather than rejecting all virtual devices.
   if (Platform.OS === "web" || (Platform.OS !== "android" && !Device.isDevice) || Constants.executionEnvironment === "storeClient") return null;
-  return import("expo-notifications");
+  try {
+    return await import("expo-notifications");
+  } catch (error) {
+    // A native binary built before expo-notifications was added cannot load the module.
+    // Push is optional: skip registration instead of crashing the app at startup.
+    if (__DEV__) console.warn("Push notifications unavailable in this runtime", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 export function registerPushDevice() {

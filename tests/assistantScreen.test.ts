@@ -4,18 +4,27 @@ import React, { forwardRef, useImperativeHandle } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { themes } from "@/theme/tokens";
+import type { MessageResult, TimelineItem } from "@/features/assistant/assistantService";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const mocks = vi.hoisted(() => ({ list: vi.fn(), history: vi.fn(), send: vi.fn(), getDraft: vi.fn(), state: vi.fn(), patch: vi.fn(), stored: vi.fn(), handoff: vi.fn(), feedback: vi.fn(), getMessage: vi.fn(), event: null as null | ((event: { conversationId: string; status: string }) => void) }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), list: vi.fn(), history: vi.fn(), send: vi.fn(), getDraft: vi.fn(), state: vi.fn(), patch: vi.fn(), stored: vi.fn(), handoff: vi.fn(), feedback: vi.fn(), getMessage: vi.fn(), event: null as null | ((event: { conversationId: string; status: string }) => void) }));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", TextInput: "TextInput", Pressable: "Pressable", ScrollView: "ScrollView", ActivityIndicator: "ActivityIndicator", KeyboardAvoidingView: "KeyboardAvoidingView",
-  Platform: { OS: "android" }, StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 },
+  Platform: { OS: "android", select: (value: { android?: unknown; default?: unknown }) => value.android ?? value.default },
+  Animated: {
+    View: "AnimatedView",
+    Value: class { setValue() {} interpolate() { return 1; } },
+    timing: () => ({ start: vi.fn(), stop: vi.fn() }),
+  },
+  StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 },
   FlatList: forwardRef(({ data, renderItem, ListEmptyComponent, ListHeaderComponent, ListFooterComponent }: any, ref) => {
     useImperativeHandle(ref, () => ({ scrollToEnd: vi.fn() }));
     return React.createElement("FlatList", {}, ListHeaderComponent, data.length ? data.map((item: any) => React.createElement(React.Fragment, { key: item.id }, renderItem({ item }))) : ListEmptyComponent, ListFooterComponent);
   }),
 }));
-vi.mock("lucide-react-native", () => Object.fromEntries(["Bot", "CalendarCheck", "Headphones", "History", "Plus", "RotateCcw", "Send", "ThumbsDown", "ThumbsUp", "X"].map(name => [name, name])));
+vi.mock("lucide-react-native", () => Object.fromEntries(["Bot", "CalendarDays", "FileCheck2", "Search", "CalendarCheck", "Headphones", "History", "Plus", "RotateCcw", "Send", "ThumbsDown", "ThumbsUp", "X"].map(name => [name, name])));
+vi.mock("@/features/assistant/components/AssistantMascot", () => ({ default: "AssistantMascot", AssistantThinking: "AssistantThinking" }));
+vi.mock("@/features/assistant/useAssistantMotion", () => ({ useAssistantMotion: () => false }));
 vi.mock("expo-image", () => ({ Image: "Image" }));
 vi.mock("expo-secure-store", () => ({ getItemAsync: mocks.stored, setItemAsync: vi.fn(async () => {}), deleteItemAsync: vi.fn(async () => {}) }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }));
@@ -28,7 +37,7 @@ vi.mock("@/features/locations/components/AddressAutocomplete", () => ({ default:
 vi.mock("@/features/cms/screens/PolicyDetailScreen", () => ({ default: "PolicyDetailScreen" }));
 vi.mock("@/features/assistant/assistantService", () => ({
   listConversations: mocks.list, getHistory: mocks.history, sendQuestion: mocks.send, getDraft: mocks.getDraft, getConversationState: mocks.state, patchDraft: mocks.patch, prepareDraft: vi.fn(),
-  createConversation: vi.fn(), getMessage: mocks.getMessage, handoff: mocks.handoff, sendFeedback: mocks.feedback, assistantError: () => "Error", assistantFailure: (_error: unknown, fallback: string) => fallback,
+  createConversation: mocks.create, getMessage: mocks.getMessage, handoff: mocks.handoff, sendFeedback: mocks.feedback, assistantError: () => "Error", assistantFailure: (_error: unknown, fallback: string) => fallback,
 }));
 import AssistantScreen from "@/features/assistant/screens/AssistantScreen";
 import { getAssistantReplies } from "@/features/assistant/assistantPresentation";
@@ -51,11 +60,156 @@ beforeEach(() => {
   setAssistantLocale("vi"); useAssistantUi.setState({ vehicleDetailId: null });
   vi.clearAllMocks(); mocks.stored.mockResolvedValue(null);
   mocks.list.mockResolvedValue({ items: [current] });
+  mocks.create.mockResolvedValue(current);
   mocks.history.mockResolvedValue({ items: [message], totalCount: 1 });
   mocks.send.mockResolvedValue({ status: "Completed" });
   mocks.getDraft.mockResolvedValue(null); mocks.patch.mockResolvedValue({});
   mocks.handoff.mockResolvedValue({ ...current, status: "WaitingForStaff", ticketId: 45 });
   mocks.getMessage.mockResolvedValue({ status: "Failed", errorCode: "AI_UNAVAILABLE" });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((accept, fail) => { resolve = accept; reject = fail; });
+  return { promise, resolve, reject };
+}
+function chatList() {
+  return tree.root.find(node => Array.isArray(node.props.data) && typeof node.props.renderItem === "function" && typeof node.props.keyExtractor === "function");
+}
+function visibleTurns() { return chatList().props.data as TimelineItem[]; }
+function composer() { return tree.root.findAllByType("TextInput" as never)[0]!; }
+
+it("shows the outgoing turn immediately, prevents double sends and releases the composer before history loads", async () => {
+  const acceptance = deferred<MessageResult>();
+  const history = deferred<{ items: TimelineItem[]; totalCount: number }>();
+  mocks.send.mockReturnValueOnce(acceptance.promise);
+  await render();
+  mocks.history.mockReturnValueOnce(history.promise);
+  try {
+    await act(async () => composer().props.onChangeText("Tìm xe 7 chỗ ngày mai"));
+    await act(async () => {
+      const send = tree.root.findByProps({ accessibilityLabel: "Gửi tin nhắn" }).props.onPress;
+      send(); send();
+    });
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    const temporary = visibleTurns().find(item => item.content === "Tìm xe 7 chỗ ngày mai")!;
+    expect(temporary.status).toBe("Sending");
+    const stableKey = chatList().props.keyExtractor(temporary);
+    expect(composer().props.value).toBe("");
+    expect(JSON.stringify(tree.toJSON())).toContain("Đang gửi tin nhắn…");
+    await act(async () => composer().props.onChangeText("Ngân sách 2 triệu thì sao?"));
+    await act(async () => acceptance.resolve({ id: "instant", status: "Queued", errorCode: null, answer: null }));
+    expect(composer().props.value).toBe("Ngân sách 2 triệu thì sao?");
+    expect(tree.root.findByProps({ accessibilityLabel: "Gửi tin nhắn" }).props.disabled).toBe(false);
+    const accepted = visibleTurns().filter(item => item.content === "Tìm xe 7 chỗ ngày mai");
+    expect(accepted).toHaveLength(1);
+    expect(chatList().props.keyExtractor(accepted[0])).toBe(stableKey);
+    await act(async () => history.resolve({ items: [], totalCount: 0 }));
+    expect(visibleTurns().filter(item => item.content === "Tìm xe 7 chỗ ngày mai")).toHaveLength(1);
+  } finally {
+    await act(async () => { acceptance.resolve({ id: "instant", status: "Queued", errorCode: null, answer: null }); history.resolve({ items: [], totalCount: 0 }); });
+  }
+});
+
+it("shows the first question before conversation creation finishes", async () => {
+  const creation = deferred<typeof current>();
+  mocks.list.mockResolvedValue({ items: [] });
+  mocks.history.mockResolvedValue({ items: [], totalCount: 0 });
+  mocks.create.mockReturnValueOnce(creation.promise);
+  mocks.send.mockResolvedValue({ id: "first-turn", status: "Completed", answer: null, errorCode: null });
+  await render();
+  try {
+    await act(async () => composer().props.onChangeText("Chuyến đi đầu tiên"));
+    await act(async () => tree.root.findByProps({ accessibilityLabel: "Gửi tin nhắn" }).props.onPress());
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(visibleTurns().filter(item => item.content === "Chuyến đi đầu tiên")).toHaveLength(1);
+    expect(composer().props.value).toBe("");
+    await act(async () => creation.resolve({ ...current, id: "new-chat" }));
+    expect(mocks.send).toHaveBeenCalledWith("new-chat", "Chuyến đi đầu tiên", expect.any(String), { uiLocale: "vi" });
+    expect(visibleTurns().filter(item => item.content === "Chuyến đi đầu tiên")).toHaveLength(1);
+  } finally { await act(async () => creation.resolve({ ...current, id: "new-chat" })); }
+});
+
+it("does not clear an identical follow-up typed while the previous message is awaiting acknowledgement", async () => {
+  const acceptance = deferred<MessageResult>();
+  mocks.send.mockReturnValueOnce(acceptance.promise);
+  await render();
+  await act(async () => composer().props.onChangeText("Còn xe không?"));
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Gửi tin nhắn" }).props.onPress());
+  await act(async () => composer().props.onChangeText("Còn xe không?"));
+  await act(async () => acceptance.resolve({ id: "same-text", status: "Completed", errorCode: null, answer: null }));
+  expect(composer().props.value).toBe("Còn xe không?");
+  expect(visibleTurns().filter(item => item.role === "user" && item.content === "Còn xe không?")).toHaveLength(1);
+});
+
+it("keeps the immediate sending status in the conversation's English locale", async () => {
+  const acceptance = deferred<MessageResult>();
+  mocks.history.mockResolvedValue({ items: [{ ...message, answer: { ...answer, replyLocale: "en" } }], totalCount: 1 });
+  mocks.send.mockReturnValueOnce(acceptance.promise);
+  await render();
+  await act(async () => composer().props.onChangeText("Find a car"));
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Send message" }).props.onPress());
+  expect(JSON.stringify(tree.toJSON())).toContain("Sending message…");
+  expect(composer().props.value).toBe("");
+  await act(async () => acceptance.resolve({ id: "english-send", status: "Completed", errorCode: null, answer: null }));
+  expect(mocks.send).toHaveBeenCalledWith("c1", "Find a car", expect.any(String), { uiLocale: "en" });
+});
+
+it("removes an unacknowledged optimistic turn without replacing a newer draft after a network failure", async () => {
+  const acceptance = deferred<MessageResult>();
+  mocks.send.mockReturnValueOnce(acceptance.promise);
+  await render();
+  await act(async () => composer().props.onChangeText("Tin đang gửi"));
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Gửi tin nhắn" }).props.onPress());
+  expect(visibleTurns().some(item => item.content === "Tin đang gửi")).toBe(true);
+  await act(async () => composer().props.onChangeText("Nháp mới của tôi"));
+  await act(async () => acceptance.reject(new Error("offline")));
+  expect(composer().props.value).toBe("Nháp mới của tôi");
+  expect(visibleTurns().some(item => item.content === "Tin đang gửi")).toBe(false);
+  const originalRequest = mocks.send.mock.calls[0];
+  await press("Thử lại");
+  expect(mocks.send.mock.calls[1]).toEqual(originalRequest);
+  expect(composer().props.value).toBe("Nháp mới của tôi");
+});
+
+it("reconciles server history IDs with the accepted turn without duplicate questions or answers", async () => {
+  const timestamp = "2026-12-03T01:00:00Z";
+  const reply = { content: "Xe đã được tìm thấy", sources: [], cards: [], actions: [] };
+  mocks.send.mockResolvedValue({ id: "echo", status: "Completed", errorCode: null, acceptedAt: timestamp, completedAt: timestamp, answer: reply });
+  await render();
+  await act(async () => composer().props.onChangeText("Tìm xe ở Đà Nẵng"));
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Gửi tin nhắn" }).props.onPress());
+  const key = chatList().props.keyExtractor(visibleTurns().find(item => item.role === "user" && item.requestId === "echo"));
+  mocks.history.mockResolvedValue({ items: [
+    { id: "mongo-user", role: "user", requestId: "echo", content: "Tìm xe ở Đà Nẵng", status: "Completed", createdAt: timestamp, answer: null },
+    { id: "mongo-answer", role: "assistant", requestId: "echo", content: reply.content, status: "Completed", createdAt: timestamp, answer: reply },
+  ], totalCount: 2 });
+  await act(async () => mocks.event!({ conversationId: "c1", status: "Completed" }));
+  expect(visibleTurns().filter(item => item.role === "user" && item.requestId === "echo")).toHaveLength(1);
+  expect(visibleTurns().filter(item => item.role === "assistant" && item.requestId === "echo")).toHaveLength(1);
+  expect(chatList().props.keyExtractor(visibleTurns().find(item => item.role === "user" && item.requestId === "echo"))).toBe(key);
+});
+
+it("ignores a delayed send-history refresh after the user changes conversations", async () => {
+  const history = deferred<{ items: (typeof message)[]; totalCount: number }>();
+  const other = { ...current, id: "c2", createdAt: "2026-10-21" };
+  mocks.list.mockResolvedValue({ items: [current, other] });
+  mocks.send.mockResolvedValue({ id: "old-chat-send", status: "Completed", errorCode: null, answer: null });
+  await render();
+  mocks.history.mockReturnValueOnce(history.promise).mockResolvedValue({ items: [{ ...message, id: "other-message", content: "Nội dung cuộc trò chuyện khác" }], totalCount: 1 });
+  try {
+    await act(async () => composer().props.onChangeText("Tin trong hội thoại cũ"));
+    await act(async () => tree.root.findByProps({ accessibilityLabel: "Gửi tin nhắn" }).props.onPress());
+    await act(async () => tree.root.findByProps({ accessibilityLabel: "Lịch sử trò chuyện" }).props.onPress());
+    await act(async () => {
+      const choices = tree.root.findAllByType("Pressable" as never).filter(node => JSON.stringify(node.findAllByType("Text" as never).map(text => text.props.children)).includes("Trò chuyện với MoveVN"));
+      choices[1]!.props.onPress();
+    });
+    await act(async () => history.resolve({ items: [{ ...message, content: "Lịch sử cũ đến muộn" }], totalCount: 1 }));
+    expect(visibleTurns().some(item => item.content === "Nội dung cuộc trò chuyện khác")).toBe(true);
+    expect(visibleTurns().some(item => item.content === "Tin trong hội thoại cũ" || item.content === "Lịch sử cũ đến muộn")).toBe(false);
+  } finally { await act(async () => history.resolve({ items: [], totalCount: 0 })); }
 });
 afterEach(async () => { if (tree) await act(async () => tree.unmount()); vi.useRealTimers(); });
 
@@ -67,6 +221,27 @@ it("does not turn failed resource lookups into empty catalog or promotion messag
   expect(output).not.toContain("Hiện chưa có mã giảm giá nào");
   expect(output).not.toContain("Xe này chưa có đánh giá công khai");
   expect(output).not.toContain("cần ngày nhận và trả để kiểm tra lịch trống");
+});
+
+it("asks about the selected card with its source message even while another vehicle page is open", async () => {
+  useAssistantUi.setState({ vehicleDetailId: 99 });
+  mocks.history.mockResolvedValue({ items: [{ ...message, requestId: "m1" }], totalCount: 1 });
+  await render();
+  await press("Hỏi về xe này");
+  expect(mocks.send).toHaveBeenCalledWith("c1", "Cho tôi biết thêm về xe này", expect.any(String), {
+    uiLocale: "vi", context: { vehicleId: 7, source: "assistant_card", sourceMessageId: "m1" },
+  });
+});
+
+it("retries the same card reference after a lost response even if the current vehicle page changes", async () => {
+  useAssistantUi.setState({ vehicleDetailId: 99 });
+  mocks.history.mockResolvedValue({ items: [{ ...message, requestId: "m1" }], totalCount: 1 });
+  mocks.send.mockRejectedValueOnce(new Error("offline"));
+  await render(); await press("Hỏi về xe này");
+  await act(async () => useAssistantUi.setState({ vehicleDetailId: 88 }));
+  await press("Thử lại");
+  expect(mocks.send.mock.calls[1]![2]).toBe(mocks.send.mock.calls[0]![2]);
+  expect(mocks.send.mock.calls[1]![3]).toEqual({ uiLocale: "vi", context: { vehicleId: 7, source: "assistant_card", sourceMessageId: "m1" } });
 });
 
 it("opens a policy source and returns to the conversation", async () => {
@@ -332,4 +507,20 @@ it("opens consent rather than transferring immediately for a server handoff acti
   await press("Gặp nhân viên");
   expect(mocks.handoff).not.toHaveBeenCalled();
   expect(JSON.stringify(tree.toJSON())).toContain("Nhân viên sẽ được xem nội dung cuộc trò chuyện");
+});
+
+
+it("restores the selected car from history and clears it without using the current page", async () => {
+  useAssistantUi.setState({ vehicleDetailId: 99 });
+  const selected = { ...message, requestId: "m1", answer: { ...answer, cards: [], selectedVehicle: { id: 7, name: "Honda City" } } };
+  mocks.history.mockResolvedValue({ items: [selected], totalCount: 1 });
+  await render();
+  expect(JSON.stringify(tree.toJSON())).toContain("Đang trao đổi về xe");
+  expect(JSON.stringify(tree.toJSON())).toContain("Honda City");
+  const cleared = { ...message, id: "assistant:m2", requestId: "m2", answer: { ...answer, cards: [], selectedVehicle: null } };
+  mocks.history.mockResolvedValue({ items: [selected, cleared], totalCount: 2 });
+  mocks.send.mockResolvedValue({ id: "m2", status: "Completed", answer: cleared.answer });
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Bỏ chọn xe" }).props.onPress());
+  expect(mocks.send).toHaveBeenCalledWith("c1", "Bỏ chọn xe", expect.any(String), { uiLocale: "vi" });
+  expect(tree.root.findAllByProps({ accessibilityLabel: "Bỏ chọn xe" })).toHaveLength(0);
 });

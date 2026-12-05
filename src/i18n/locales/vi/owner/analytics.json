@@ -28,6 +28,41 @@
       "negativeAdjustment": "Phát sinh điều chỉnh giảm",
       "change": "{{change}}% so với kỳ trước"
     },
+    "income": {
+      "ownerTotal": "Tổng thu nhập chủ xe",
+      "ownerFormula": "Doanh thu chuyến hoàn tất + thu từ đơn hủy.",
+      "completedTrips": "Doanh thu chuyến hoàn tất",
+      "completedShort": "Sau phí hệ thống · theo ngày hoàn tất",
+      "cancellations": "Thu từ đơn hủy",
+      "viewCancellations": "Xem đơn hủy",
+      "cancellationHint": "Phần chủ xe được hưởng và phụ thu đã thu của đơn hủy, sau điều chỉnh giảm. Tính theo ngày ghi nhận giao dịch.",
+      "allocation": "Phân bổ doanh thu chuyến hoàn tất",
+      "unavailable": "Chưa đủ dữ liệu để tính tổng thu nhập. Khoản chưa có dữ liệu hiển thị —, không được xem là 0.",
+      "comparisonLine": "So sánh thu nhập: kỳ trước {{previous}}, kỳ này {{current}}",
+      "comparisonLineHint": "Chỉ báo hướng thay đổi giữa hai kỳ; không phải biểu đồ theo ngày."
+    },
+    "cancellationReport": {
+      "title": "Chi tiết thu từ đơn hủy",
+      "description": "Chỉ các khoản chủ xe được hưởng đã ghi nhận trong kỳ đang chọn. Ngày tạo hoặc ngày hủy đơn có thể nằm ngoài kỳ này. Khoản hoàn, điều chỉnh giảm hiển thị số âm.",
+      "periodTotal": "Tổng thu từ đơn hủy trong kỳ",
+      "bookingCount": "{{count}} đơn",
+      "list": "Các đơn phát sinh thu nhập hủy",
+      "compensation": "Bồi hoàn chủ xe",
+      "walletSurcharge": "Phụ thu qua ví",
+      "externalSurcharge": "Phụ thu nhận trực tiếp",
+      "adjustments": "Hoàn / điều chỉnh",
+      "transactions": "{{count}} giao dịch · xem ngày ghi nhận",
+      "openBooking": "Mở hồ sơ đơn {{code}}",
+      "empty": "Chưa có giao dịch từ đơn hủy trong kỳ",
+      "emptyHint": "Đơn hủy chưa phát sinh khoản thu hoặc hoàn giảm sẽ không xuất hiện ở đây.",
+      "types": {
+        "BookingEarning": "Bồi hoàn chủ xe",
+        "BookingEarningReversal": "Hoàn / điều chỉnh bồi hoàn",
+        "Penalty": "Phụ thu qua ví",
+        "WalletSurchargeAdjustment": "Điều chỉnh phụ thu qua ví",
+        "ExternalSurcharge": "Phụ thu nhận trực tiếp"
+      }
+    },
     "validation": {
       "invalidFormat": "Nhập ngày hợp lệ theo định dạng YYYY-MM-DD.",
       "range": "Ngày bắt đầu không được sau ngày kết thúc, và phải từ năm 2000.",

@@ -1,11 +1,20 @@
+import { Camera, ClipboardCheck, Gauge, Plus } from "lucide-react-native";
+import { Image } from "react-native";
+import { HandoverHeader, HandoverTrip, HandoverSteps, HandoverCard, HandoverButton, HandoverField, HandoverNotice } from "../components/HandoverUI";
+import HandoverDraftReview from "../components/HandoverDraftReview";
+import ReturnTimeField from "../components/ReturnTimeField";
+import { handoverFont, handoverPalette, handoverStyles } from "../components/handoverTheme";
+import InspectionGuide from "../components/HandoverPhotoGuide";
+import { inspectionAngles, missingInspectionAngles, type PhotoCategory } from "../inspectionGuide";
+import { PhotoViewer } from "@/components/PhotoPreview";
 import CheckoutSurchargePicker from "../components/CheckoutSurchargePicker";
-import InspectionPhoto from "../components/InspectionPhoto";
 import { appendSurcharges, validateSurchargeSelection } from "../checkoutSurcharges";
 import type { CheckoutSurchargeSelection } from "../types";
 import { checkoutStartDate } from "../bookingDisplay";
 import MileageFeePreview from "../components/MileageFeePreview";
 import { returnTimeISO, validateCheckoutKm, vietnamInput } from "../checkoutRules";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
@@ -14,20 +23,23 @@ import type { Theme } from "@/theme/tokens";
 import { getApiErrorMessage } from "@/services/apiClient";
 import { createCheckInReport, createCheckOutReport } from "../bookingService";
 import { createInspectionForm } from "../inspectionForm";
-import { formatVietnamDateTime, inspectionLabel, MAX_INSPECTION_PHOTOS, validateInspectionFields, type InspectionType } from "../bookingDisplay";
+import { MAX_INSPECTION_PHOTOS, validateInspectionFields, type InspectionType } from "../bookingDisplay";
 import { deleteInspectionPhoto, type CapturedInspectionPhoto } from "../inspectionPhoto";
 import type { BookingResponse, InspectionReportResponse } from "../types";
-import { BookingField } from "../components/BookingControls";
 import InspectionCameraModal from "../components/InspectionCameraModal";
-import { DetailCard, DetailHeader, DetailNotice, DetailPill, DetailSectionHeader } from "../components/detail/BookingDetailUI";
-import { detailFont as font } from "@/features/vehicles/components/detail/detailTheme";
+import { DetailNotice } from "../components/detail/BookingDetailUI";
+import InspectionComparison from "../components/InspectionComparison";
 
 export default function InspectionFormScreen({ booking, reports = [], type, onBack, onSaved }: {
   booking: BookingResponse; reports?: InspectionReportResponse[]; type: InspectionType; onBack: () => void; onSaved: (report: InspectionReportResponse) => void;
 }) {
   const { t } = useTranslation();
   const { theme } = useTheme();
-  const styles = createStyles(theme);
+  const p = handoverPalette(theme);
+  const styles = createStyles(p);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  function changeStep(value: 1 | 2 | 3) { setStep(value); scroll.current?.scrollTo({ y: 0, animated: false }); }
   const [additionalSurcharges, setAdditionalSurcharges] = useState<CheckoutSurchargeSelection[]>([]);
   const [actualReturnAt, setActualReturnAt] = useState(() => type === "CheckOut" ? vietnamInput() : "");
   const [timeEdited, setTimeEdited] = useState(false);
@@ -39,6 +51,9 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
   const [photos, setPhotos] = useState<CapturedInspectionPhoto[]>([]);
   const photoFiles = useRef<CapturedInspectionPhoto[]>([]);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const captureTarget = useRef<{ category: PhotoCategory; replaceId?: string }>({ category: "Other" });
+  const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
+  function openCamera(category: PhotoCategory, replaceId?: string) { captureTarget.current = { category, replaceId }; setCameraOpen(true); }
   const [busy, setBusy] = useState(false);
   const saveLock = useRef(false);
   const alive = useRef(true);
@@ -64,8 +79,18 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
   });
 
   function addPhoto(photo: CapturedInspectionPhoto) {
-    if (!alive.current || photoFiles.current.length >= MAX_INSPECTION_PHOTOS) { deleteInspectionPhoto(photo.uri); return; }
-    photoFiles.current = [...photoFiles.current, photo]; setPhotos(photoFiles.current); setError("");
+    const { category, replaceId } = captureTarget.current;
+    const old = photoFiles.current.find(p => p.id === replaceId);
+    if (!alive.current || (!old && photoFiles.current.length >= MAX_INSPECTION_PHOTOS)) { deleteInspectionPhoto(photo.uri); return; }
+    if (photo.source !== "camera") {
+      deleteInspectionPhoto(photo.uri);
+      setError(t("mobile:inspection.form.cameraOnly"));
+      return;
+    }
+    const next = { ...photo, photoCategory: category };
+    photoFiles.current = old ? photoFiles.current.map(p => p.id === old.id ? next : p) : [...photoFiles.current, next];
+    setPhotos(photoFiles.current); setError("");
+    if (old && old.uri !== photo.uri) deleteInspectionPhoto(old.uri);
   }
   function removePhoto(photo: CapturedInspectionPhoto) {
     deleteInspectionPhoto(photo.uri);
@@ -79,9 +104,17 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
     photoFiles.current = photoFiles.current.filter((item) => item.id !== photo.id); setPhotos(photoFiles.current);
   }
 
-  async function submit() {
+  async function submit(allowMissing = false) {
     if (saveLock.current) return;
     if (validation) { setError(validation); return; }
+    const missing = missingInspectionAngles(booking.vehicleType, photos);
+    if (!allowMissing && missing.length) {
+      showAppAlert(t("bookingGuide:missingTitle", { count: missing.length }), t("bookingGuide:missingMessage", { angles: missing.map(angle => t(`bookingGuide:labels.${angle}`)).join(", ") }), [
+        { text: t("bookingGuide:supplement"), style: "cancel", onPress: () => changeStep(2) },
+        { text: t("bookingGuide:sendAnyway"), onPress: () => void submit(true) },
+      ]);
+      return;
+    }
     saveLock.current = true; setBusy(true); setError("");
     try {
       validateCheckoutKm(odometer, type === "CheckOut" ? reports.find(r => r.type === "CheckIn")?.odometerKm : undefined);
@@ -100,155 +133,68 @@ export default function InspectionFormScreen({ booking, reports = [], type, onBa
     }
   }
 
-  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-    <DetailHeader
-      kicker={t(type === "CheckIn" ? "mobile:inspection.form.headerCheckIn" : "mobile:inspection.form.headerCheckOut")}
-      title={inspectionLabel(type)}
-      onBack={leave}
-    />
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <DetailCard>
-        <View style={styles.heroHead}>
-          <View style={styles.heroBody}>
-            <Text style={styles.kicker}>{t(type === "CheckIn" ? "mobile:inspection.form.headerCheckIn" : "mobile:inspection.form.headerCheckOut")}</Text>
-            <Text style={styles.heroTitle} numberOfLines={2}>{booking.bookingCode} · {booking.vehicleName || t("mobile:inspection.form.vehicleFallback", { id: booking.vehicleId })}</Text>
+  const checkout = type === "CheckOut";
+  const headerTitle = t(checkout ? "mobile:inspection.design.returnTitle" : "mobile:inspection.design.pickupTitle");
+  const panelTitle = t(step === 1 ? checkout ? "mobile:inspection.design.returnCondition" : "mobile:inspection.design.pickupCondition" : step === 2 ? "mobile:inspection.design.photoTitle" : "mobile:inspection.design.reviewTitle");
+  const panelHint = t(step === 1 ? checkout ? "mobile:inspection.design.returnHint" : "mobile:inspection.design.pickupHint" : step === 2 ? "mobile:inspection.design.photoHint" : "mobile:inspection.design.reviewHint");
+  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <HandoverHeader title={headerTitle} kicker={`${checkout ? "CHECK-OUT" : "CHECK-IN"} · ${t("mobile:inspection.design.owner")}`} onBack={leave} />
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <HandoverTrip booking={booking} status={t(checkout ? "mobile:inspection.design.renting" : "mobile:inspection.design.ready")} />
+      <HandoverSteps step={step} onChange={changeStep} disabled={busy} />
+      <HandoverCard title={panelTitle} hint={panelHint} icon={step === 1 ? Gauge : step === 2 ? Camera : ClipboardCheck} tag={step === 3 ? checkout ? "CHECK-OUT" : "CHECK-IN" : undefined}>
+        <View style={[handoverStyles.body, { display: step === 1 ? "flex" : "none" }]}>
+          {checkout ? <View style={styles.returnTime}>
+            <ReturnTimeField value={actualReturnAt} onChange={value => { setActualReturnAt(value); setTimeEdited(true); }} startDate={checkoutStartDate(booking)} disabled={busy} />
+          </View> : null}
+          <HandoverField label={t("mobile:inspection.form.odometerLabel")} value={odometer} onChangeText={setOdometer} numeric editable={!busy} placeholder={t("mobile:inspection.form.odometerPlaceholder")} />
+          <Text style={[handoverStyles.hint, { color: p.muted, marginTop: -12 }]}>{t("mobile:inspection.design.odometerHint")}</Text>
+          {checkout ? <MileageFeePreview booking={booking} initialKm={reports.find(r => r.type === "CheckIn")?.odometerKm} finalKm={odometer} /> : null}
+          <View style={{ gap: 8 }}><Text style={styles.fieldLabel}>{t("mobile:inspection.form.fuelLabel")}</Text>
+            <View style={styles.fuels}>{["25%", "50%", "75%", "100%"].map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: fuelLevel === value }} disabled={busy} onPress={() => setFuelLevel(fuelLevel === value ? "" : value)} style={[styles.fuel, { backgroundColor: fuelLevel === value ? p.brandSoft : p.surface, borderColor: fuelLevel === value ? p.brand : p.border }]}><View style={[styles.fuelBar, { backgroundColor: fuelLevel === value ? p.brand : p.border }]} /><Text style={[styles.fuelText, { color: fuelLevel === value ? p.brand : p.text }]}>{value}</Text></Pressable>)}</View>
+            <Text style={[handoverStyles.hint, { color: p.muted }]}>{t("mobile:inspection.design.fuelHint")}</Text>
           </View>
-          <DetailPill label={t("mobile:inspection.form.photoCountPill", { selected: photos.length, total: MAX_INSPECTION_PHOTOS })} tone={photos.length > 0 ? "mint" : "neutral"} />
+          <View style={styles.switchRow}><View style={{ flex: 1, gap: 4 }}><Text style={styles.fieldLabel}>{t("mobile:inspection.form.damageLabel")}</Text><Text style={[handoverStyles.hint, { color: p.muted }]}>{t("mobile:inspection.design.damageHint")}</Text></View><Switch accessibilityLabel={t("mobile:inspection.form.damageAria")} value={damageNoted} onValueChange={setDamageNoted} disabled={busy} trackColor={{ true: p.brand, false: "#dce1e9" }} thumbColor="#fff" /></View>
+          {damageNoted ? <HandoverField label={t("mobile:inspection.form.damageDescriptionLabel")} value={damageDescription} onChangeText={setDamageDescription} editable={!busy} multiline placeholder={t("mobile:inspection.form.damageDescriptionPlaceholder")} /> : null}
+          {checkout ? <CheckoutSurchargePicker booking={booking} value={additionalSurcharges} onChange={setAdditionalSurcharges} disabled={busy} /> : null}
         </View>
-        <Text style={styles.intro}>{t("mobile:inspection.form.intro")}</Text>
-      </DetailCard>
-
-      <DetailCard>
-        <DetailSectionHeader
-          title={t("mobile:inspection.form.sectionTitle")}
-          subtitle={t(type === "CheckIn" ? "mobile:inspection.form.sectionSubtitleCheckIn" : "mobile:inspection.form.sectionSubtitleCheckOut")}
-        />
-        {type === "CheckOut" ? <BookingField label={t("mobile:inspection.form.handoverTimeLabel")} value={actualReturnAt} onChangeText={value => { setActualReturnAt(value); setTimeEdited(true); }} editable={!busy} /> : null}
-        {type === "CheckOut" ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setActualReturnAt(vietnamInput()); setTimeEdited(true); }} style={styles.timeButton}>
-          <Text style={styles.timeButtonText}>{t("booking:inspection.useCurrentTime")}</Text>
-        </Pressable> : null}
-        <BookingField label={t("mobile:inspection.form.odometerLabel")} value={odometer} onChangeText={setOdometer} numeric editable={!busy} placeholder={t("mobile:inspection.form.odometerPlaceholder")} />
-        {type === "CheckOut" ? <MileageFeePreview booking={booking} initialKm={reports.find(r => r.type === "CheckIn")?.odometerKm} finalKm={odometer} /> : null}
-        {type === "CheckOut" ? <CheckoutSurchargePicker booking={booking} value={additionalSurcharges} onChange={setAdditionalSurcharges} disabled={busy} /> : null}
-        <Text style={styles.fieldLabel}>{t("mobile:inspection.form.fuelLabel")}</Text>
-        <View style={styles.fuels}>
-          {["25%", "50%", "75%", "100%"].map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="button"
-              accessibilityState={{ selected: fuelLevel === value }}
-              disabled={busy}
-              onPress={() => setFuelLevel(fuelLevel === value ? "" : value)}
-              style={[styles.fuel, {
-                backgroundColor: fuelLevel === value ? theme.brandSoft : theme.surfaceAlt,
-                borderColor: fuelLevel === value ? theme.brand : theme.border,
-              }]}
-            >
-              <Text style={[styles.fuelText, { color: fuelLevel === value ? theme.brand : theme.muted }]}>{value}</Text>
-            </Pressable>
-          ))}
+        <View style={[handoverStyles.body, { display: step === 2 ? "flex" : "none" }]}>
+          <InspectionGuide vehicleType={booking.vehicleType} photos={photos} disabled={busy} onRemove={removePhoto} references={checkout ? reports.find(r => r.type === "CheckIn")?.images : []} onCapture={openCamera} />
+          <View style={styles.photoBottom}><Text style={[handoverStyles.text, { color: p.muted }]}>{t("mobile:inspection.design.extraHint")}<Text style={handoverStyles.hint}>{"\n"}{t("mobile:inspection.design.limit", { count: MAX_INSPECTION_PHOTOS })}</Text></Text>
+            {damageNoted ? <HandoverButton secondary title={t("mobile:inspection.design.addDamage")} disabled={busy || photos.length >= MAX_INSPECTION_PHOTOS} onPress={() => openCamera("Damage")} /> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel={t("booking:inspection.camera.button")} accessibilityState={{ disabled: busy || photos.length >= MAX_INSPECTION_PHOTOS }} disabled={busy || photos.length >= MAX_INSPECTION_PHOTOS} onPress={() => openCamera("Other")} style={styles.captureButton}><Plus size={16} color={p.text} /><Text style={styles.captureText}>{t("mobile:inspection.design.addExtra")}</Text></Pressable>
+          </View>
+          <View style={styles.photos}>{photos.filter(photo => !inspectionAngles(booking.vehicleType).some(angle => angle === photo.photoCategory)).map((photo, index) => <View key={photo.id} style={styles.extraPhoto}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("bookingGuide:view", { index: index + 1 })} onPress={() => setViewingPhoto(photo.uri)}><Image source={{ uri: photo.uri }} resizeMode="contain" accessibilityLabel={t("mobile:inspection.form.photoAlt", { index: index + 1 })} style={{ width: "100%", height: 96 }} /></Pressable>
+            <Text style={[handoverStyles.hint, { color: p.muted, paddingHorizontal: 8 }]}>{t(`bookingGuide:labels.${photo.photoCategory ?? "Other"}`)}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:inspection.form.removePhotoAria", { index: index + 1 })} disabled={busy} onPress={() => removePhoto(photo)} style={{ minHeight: 36, padding: 8 }}><Text style={{ color: p.danger, fontSize: 11, fontFamily: handoverFont.medium }}>{t("mobile:inspection.form.removePhoto")}</Text></Pressable>
+          </View>)}</View>
+          {checkout && reports.some(report => report.type === "CheckIn") ? <InspectionComparison before={reports.find(report => report.type === "CheckIn")?.images ?? []} after={photos.map(photo => ({ id: photo.id, imageUrl: photo.uri, photoCategory: photo.photoCategory }))} /> : null}
         </View>
-        <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>{t("mobile:inspection.form.damageLabel")}</Text>
-          <Switch accessibilityLabel={t("mobile:inspection.form.damageAria")} value={damageNoted} onValueChange={setDamageNoted} disabled={busy} trackColor={{ true: theme.brand }} />
-        </View>
-        {damageNoted ? <BookingField label={t("mobile:inspection.form.damageDescriptionLabel")} value={damageDescription} onChangeText={setDamageDescription} editable={!busy} multiline placeholder={t("mobile:inspection.form.damageDescriptionPlaceholder")} /> : null}
-      </DetailCard>
-
-      <DetailCard>
-        <DetailSectionHeader title={t("mobile:inspection.form.photosSectionTitle", { selected: photos.length, total: MAX_INSPECTION_PHOTOS })} subtitle={t("mobile:inspection.form.photosSectionSubtitle")} />
-        <Text style={styles.intro}>{t("mobile:inspection.form.photosIntro")}</Text>
-        <View style={styles.photos}>
-          {photos.map((photo, index) => <View key={photo.id} style={styles.photo}>
-            <InspectionPhoto key={photo.uri} uri={photo.uri} label={t("mobile:inspection.form.photoAlt", { index: index + 1 })} />
-            <Text style={styles.photoTime}>{formatVietnamDateTime(photo.capturedAt)}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:inspection.form.removePhotoAria", { index: index + 1 })} disabled={busy} onPress={() => removePhoto(photo)} style={styles.remove}>
-              <Text style={styles.removeText}>{t("mobile:inspection.form.removePhoto")}</Text>
-            </Pressable>
-          </View>)}
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: busy || photos.length >= MAX_INSPECTION_PHOTOS }}
-          disabled={busy || photos.length >= MAX_INSPECTION_PHOTOS}
-          onPress={() => setCameraOpen(true)}
-          style={[styles.captureButton, (busy || photos.length >= MAX_INSPECTION_PHOTOS) && styles.disabled]}
-        >
-          <Text style={styles.captureText}>{t("booking:inspection.camera.button")}</Text>
-        </Pressable>
-      </DetailCard>
-
+        {step === 3 ? <View style={handoverStyles.body}><HandoverDraftReview booking={booking} odometer={odometer} fuel={fuelLevel} damage={damageNoted} description={damageDescription} photos={photos} returnAt={checkout ? actualReturnAt : undefined} initialKm={reports.find(r => r.type === "CheckIn")?.odometerKm} surcharges={additionalSurcharges} onEdit={changeStep} onView={setViewingPhoto} /></View> : null}
+      </HandoverCard>
       {error ? <DetailNotice title={t("mobile:inspection.form.errorTitle")} tone="danger">{error}</DetailNotice> : null}
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: busy || photos.length === 0, busy }}
-        disabled={busy || photos.length === 0}
-        onPress={() => void submit()}
-        style={[styles.submitButton, (busy || photos.length === 0) && styles.disabled]}
-      >
-        <Text style={styles.submitText}>{busy ? t("mobile:inspection.form.submitting") : t("mobile:inspection.form.submit")}</Text>
-      </Pressable>
+      <HandoverNotice>{t(checkout ? "mobile:inspection.design.checkoutNotice" : "mobile:inspection.design.checkinNotice")}</HandoverNotice>
       <Text style={styles.footer}>{t("mobile:inspection.form.footer")}</Text>
     </ScrollView>
-    {cameraOpen ? <InspectionCameraModal bookingCode={booking.bookingCode} type={type} onCaptured={addPhoto} onClose={() => setCameraOpen(false)} /> : null}
+    <View style={styles.dock}>
+      <View style={styles.dockCaption}>{step > 1 ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => changeStep((step - 1) as 1 | 2)}><Text style={styles.link}>{t("booking:detail.back")}</Text></Pressable> : null}<Text style={styles.caption}>{t("mobile:inspection.design.stepCaption", { step })}</Text></View>
+      {step < 3 ? <HandoverButton title={t(step === 1 ? "mobile:inspection.design.nextPhotos" : "mobile:inspection.design.nextReview")} disabled={busy} onPress={() => changeStep((step + 1) as 2 | 3)} /> : <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:inspection.form.submit")} accessibilityState={{ disabled: busy || photos.length === 0, busy }} disabled={busy || photos.length === 0} onPress={() => void submit()} style={[styles.submitButton, (busy || photos.length === 0) && styles.disabled]}><Text style={styles.submitText}>{busy ? t("mobile:inspection.form.submitting") : t("mobile:inspection.design.send")}</Text></Pressable>}
+    </View>
+    {viewingPhoto ? <PhotoViewer uri={viewingPhoto} label={t(`bookingGuide:labels.${photos.find(photo => photo.uri === viewingPhoto)?.photoCategory ?? "Other"}`)} onClose={() => setViewingPhoto(null)} /> : null}
+    {cameraOpen ? <InspectionCameraModal guidance={t(`bookingGuide:hints.${captureTarget.current.category}`)} bookingCode={booking.bookingCode} type={type} onCaptured={addPhoto} onClose={() => setCameraOpen(false)} /> : null}
   </KeyboardAvoidingView>;
 }
-
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
-    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 36, gap: 12 },
-    heroHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-    heroBody: { flex: 1, minWidth: 0, gap: 3 },
-    kicker: {
-      color: theme.faint,
-      fontFamily: font.bold,
-      fontSize: 8.5,
-      letterSpacing: 0.7,
-      textTransform: "uppercase",
-    },
-    heroTitle: { color: theme.text, fontFamily: font.display, fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
-    intro: { color: theme.muted, fontFamily: font.regular, fontSize: 10.5, lineHeight: 16 },
-    timeButton: {
-      minHeight: 42,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.brandBorder,
-      backgroundColor: theme.brandSoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    timeButtonText: { color: theme.brand, fontFamily: font.bold, fontSize: 11.5 },
-    fieldLabel: { color: theme.text, fontFamily: font.semibold, fontSize: 11.5 },
-    fuels: { flexDirection: "row", gap: 8 },
-    fuel: { flex: 1, paddingVertical: 11, alignItems: "center", borderRadius: 14, borderWidth: 1 },
-    fuelText: { fontFamily: font.bold, fontSize: 11.5 },
-    switchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-    switchLabel: { color: theme.text, flex: 1, fontFamily: font.semibold, fontSize: 11.5 },
-    photos: { width: "100%", gap: 12 },
-    photo: { width: "100%", gap: 6 },
-    photoTime: { color: theme.muted, fontFamily: font.regular, fontSize: 10 },
-    remove: { paddingVertical: 6 },
-    removeText: { color: theme.danger, fontFamily: font.semibold, fontSize: 11 },
-    captureButton: {
-      minHeight: 46,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: theme.brandBorder,
-      backgroundColor: theme.brandSoft,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    captureText: { color: theme.brand, fontFamily: font.bold, fontSize: 12 },
-    submitButton: {
-      minHeight: 48,
-      borderRadius: 16,
-      backgroundColor: theme.brand,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 16,
-    },
-    submitText: { color: theme.onBrand, fontFamily: font.bold, fontSize: 13, textAlign: "center" },
-    disabled: { opacity: 0.5 },
-    footer: { color: theme.faint, fontFamily: font.regular, fontSize: 10, lineHeight: 15, textAlign: "center" },
-  });
+const createStyles = (p: Theme) => StyleSheet.create({
+  content: { padding: 16, gap: 16, paddingBottom: 24 },
+  returnTime: { padding: 12, backgroundColor: p.surfaceAlt, borderRadius: 10, gap: 6 },
+  fieldLabel: { color: p.text, fontFamily: handoverFont.medium, fontSize: 13, lineHeight: 20 },
+  link: { color: p.brand, fontFamily: handoverFont.medium, fontSize: 11, lineHeight: 18 },
+  fuels: { flexDirection: "row", gap: 8 }, fuel: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 9, alignItems: "center", justifyContent: "center", gap: 5 }, fuelBar: { width: 20, height: 3, borderRadius: 3 }, fuelText: { fontFamily: handoverFont.medium, fontSize: 12 },
+  switchRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 18, borderTopWidth: 1, borderTopColor: p.border },
+  photoBottom: { gap: 10, borderTopWidth: 1, borderTopColor: p.border, paddingTop: 16 },
+  photos: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }, extraPhoto: { width: "48.5%", borderWidth: 1, borderColor: p.border, borderRadius: 10, overflow: "hidden" },
+  captureButton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1, borderColor: p.border, borderRadius: 10, backgroundColor: p.surface }, captureText: { color: p.text, fontFamily: handoverFont.medium, fontSize: 12 },
+  dock: { backgroundColor: p.surface, borderTopWidth: 1, borderTopColor: p.border, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, gap: 8 }, dockCaption: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 16 }, caption: { color: p.muted, fontFamily: handoverFont.regular, fontSize: 10 },
+  submitButton: { minHeight: 48, borderRadius: 10, backgroundColor: p.brand, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 }, submitText: { color: "#fff", fontFamily: handoverFont.semibold, fontSize: 13 }, disabled: { opacity: .45 }, footer: { color: p.muted, fontFamily: handoverFont.regular, fontSize: 10, lineHeight: 16 },
+});

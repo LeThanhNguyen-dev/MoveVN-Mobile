@@ -12,9 +12,8 @@ import { getServerTimeISO } from "../utils/serverTime";
 
 export type RawPhoto = { uri: string; width: number; height: number; capturedAt: string };
 
-// No image picker or library entry point is used in this capture flow.
-export default function InspectionCameraModal({ bookingCode, type, onCaptured, onClose }: {
-  bookingCode: string; type: InspectionType; onCaptured: (photo: CapturedInspectionPhoto) => void; onClose: () => void;
+export default function InspectionCameraModal({ bookingCode, type, onCaptured, onClose, guidance }: {
+  guidance?: string; bookingCode: string; type: InspectionType; onCaptured: (photo: CapturedInspectionPhoto) => void; onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
@@ -82,7 +81,7 @@ export default function InspectionCameraModal({ bookingCode, type, onCaptured, o
           const uri = await captureRef(stampView, { format: "jpg", quality: 0.9, result: "tmpfile", ...size, useRenderInContext: Platform.OS === "ios" });
           if (!track(uri)) return;
           const stampedPhoto = stampedInspectionPhoto(uri, raw.capturedAt);
-          const photo = stampedPhoto;
+          const photo = { ...stampedPhoto, source: "camera" as const };
           if (!cancelled) setStamped(photo);
         } catch {
           if (!cancelled && alive.current) setError(t("mobile:inspection.camera.watermarkError"));
@@ -120,6 +119,7 @@ export default function InspectionCameraModal({ bookingCode, type, onCaptured, o
       <View style={styles.header}><Text style={styles.title}>{inspectionLabel(type)}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t("mobile:inspection.camera.closeAria")} disabled={busy} onPress={onClose} style={styles.close}><X color="#fff" size={24} /></Pressable>
       </View>
+      {guidance ? <Text style={[styles.copy, { padding: 12 }]}>{guidance}</Text> : null}
       {Platform.OS === "web" ? <View style={styles.center}><Text style={styles.copy}>{t("mobile:inspection.camera.webOnly")}</Text></View>
         : !raw && !permission ? <View style={styles.center}><ActivityIndicator color="#fff" /></View>
         : !raw && !permission?.granted ? <View style={styles.center}>

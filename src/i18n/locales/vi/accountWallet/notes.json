@@ -1,8 +1,11 @@
 {
   "notes": {
-    "bookingEarning": "Thu nhập từ booking {{code}}: +{{amount}} (Phí nền tảng: {{fee}})",
-    "platformFee": "Phí nền tảng từ booking {{code}}: {{fee}} (Chủ xe nhận: {{ownerAmount}})",
-    "cancelCompensation": "Bồi hoàn do khách hủy booking {{code}}",
+    "bookingEarning": "Đơn {{code}} · đã trừ phí nền tảng {{fee}}",
+    "platformFee": "Phí nền tảng từ đơn {{code}}: {{fee}} (Chủ xe nhận: {{ownerAmount}})",
+    "surcharge": "{{name}} · đơn {{code}}",
+    "surchargeFrom": "{{name}} · đơn {{code}} · nhận từ {{person}}",
+    "surchargeTo": "{{name}} · đơn {{code}} · chuyển cho {{person}}",
+    "cancelCompensation": "Bồi hoàn do khách hủy đơn {{code}}",
     "depositRefund": "Hoàn {{percent}}% tiền cọc booking {{code}}",
     "cancelRefund": "Khách hủy booking: hoàn {{percent}}% tiền cọc.",
     "walletDepositBooking": "Thanh toán cọc bằng ví cho booking {{code}}",

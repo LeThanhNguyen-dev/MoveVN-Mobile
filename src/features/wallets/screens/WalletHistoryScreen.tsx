@@ -18,6 +18,7 @@ import TxDetailSheet from "@/features/wallets/components/TxDetailSheet";
 import WithdrawalRow from "@/features/wallets/components/WithdrawalRow";
 import type { WalletTransactionDto } from "@/features/wallets/types";
 import type { WalletState } from "@/features/wallets/hooks/useWallet";
+import { formatWalletNote } from "@/features/wallets/walletNoteDisplay";
 
 type HistorySubTab = "tx" | "withdraw";
 
@@ -59,6 +60,8 @@ export default function WalletHistoryScreen({ state }: { state: WalletState }) {
     txTotal,
     txType,
     setTxTypeFilter,
+    txDirection,
+    setTxDirectionFilter,
     withdrawals,
     wdTotal,
     loading,
@@ -74,7 +77,7 @@ export default function WalletHistoryScreen({ state }: { state: WalletState }) {
   const searched = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     if (!kw) return transactions;
-    return transactions.filter((t) => (t.note ?? "").toLowerCase().includes(kw));
+    return transactions.filter((t) => (formatWalletNote(t.note) ?? "").toLowerCase().includes(kw));
   }, [transactions, keyword]);
 
   const sections = useMemo(() => {
@@ -143,6 +146,25 @@ export default function WalletHistoryScreen({ state }: { state: WalletState }) {
           stickySectionHeadersEnabled={false}
           ListHeaderComponent={
             <View style={styles.listHead}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                {([
+                  { key: undefined, labelKey: "accountWallet:tx.filter.all" },
+                  { key: "credit", labelKey: "accountWallet:tx.filter.credit" },
+                  { key: "debit", labelKey: "accountWallet:tx.filter.debit" },
+                ] as const).map((c) => (
+                  <Pressable
+                    key={c.labelKey}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: txDirection === c.key }}
+                    onPress={() => void setTxDirectionFilter(c.key)}
+                    style={[styles.chip, txDirection === c.key && styles.chipActive]}
+                  >
+                    <AppText style={[styles.chipText, txDirection === c.key && styles.chipTextActive]}>
+                      {t(c.labelKey)}
+                    </AppText>
+                  </Pressable>
+                ))}
+              </ScrollView>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                 {TYPE_CHIPS.map((c) => (
                   <Pressable

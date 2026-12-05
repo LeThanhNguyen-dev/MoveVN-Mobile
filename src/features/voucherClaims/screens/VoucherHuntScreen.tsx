@@ -1,3 +1,4 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import type { ComponentRef } from "react";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -5,7 +6,6 @@ import { Sparkles, TicketPercent } from "lucide-react-native";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -338,7 +338,7 @@ export default function VoucherHuntScreen() {
 
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator color={theme.brand} size="large" />
+            <ScooterLoading />
           </View>
         ) : vouchers.length === 0 && deepPromotionId === null ? (
           <View style={styles.emptyBox}>

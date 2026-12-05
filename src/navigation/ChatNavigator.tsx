@@ -4,6 +4,7 @@ import ChatRoomScreen from "@/features/chat/screens/ChatRoomScreen";
 import TripsNavigator from "./TripsNavigator";
 import OwnerBookingsNavigator from "./OwnerBookingsNavigator";
 import { useTheme } from "@/theme/useTheme";
+import { useEffect, useRef } from "react";
 
 type ChatStack = {
   ChatList: undefined;
@@ -12,14 +13,26 @@ type ChatStack = {
 };
 const Stack = createNativeStackNavigator<ChatStack>();
 
+function ChatListEntry({ initialRoomId, onConsumed, onOpen }: { initialRoomId?: string; onConsumed?: () => void; onOpen: (roomId: string) => void }) {
+  const opened = useRef(false);
+  useEffect(() => {
+    if (initialRoomId && !opened.current) { opened.current = true; onOpen(initialRoomId); onConsumed?.(); }
+  }, [initialRoomId, onConsumed, onOpen]);
+  return <ChatListScreen onOpen={onOpen} />;
+}
+
 export default function ChatNavigator({
   owner = false,
   onRouteChange,
   onOpenUserProfile,
+  initialRoomId,
+  onConsumedInitialRoom,
 }: {
   owner?: boolean;
   onRouteChange: (route: string) => void;
   onOpenUserProfile?: (userId: number) => void;
+  initialRoomId?: string;
+  onConsumedInitialRoom?: () => void;
 }) {
   const { theme } = useTheme();
   return (
@@ -34,7 +47,7 @@ export default function ChatNavigator({
     >
       <Stack.Screen name="ChatList">
         {({ navigation }) => (
-          <ChatListScreen
+          <ChatListEntry initialRoomId={initialRoomId} onConsumed={onConsumedInitialRoom}
             onOpen={(roomId) => navigation.navigate("ChatRoom", { roomId })}
           />
         )}

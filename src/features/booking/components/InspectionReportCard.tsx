@@ -1,32 +1,25 @@
-import { Camera, ClipboardCheck, Fuel, Gauge, ShieldCheck, TriangleAlert } from "lucide-react-native";
-import { useState } from "react";
+import { Camera, Fuel, Gauge, ShieldCheck, TriangleAlert } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/theme/useTheme";
 import type { BookingResponse, InspectionReportResponse } from "../types";
 import { formatVietnamDateTime } from "../bookingDisplay";
-import { inspectionImageUrl } from "../inspectionImageUrl";
 import CheckoutSummary from "./CheckoutSummary";
 import InspectionFinancialSummary from "./InspectionFinancialSummary";
 import InspectionPdfButton from "./InspectionPdfButton";
-import InspectionPhoto from "./InspectionPhoto";
-import { DetailCard, DetailDivider, DetailNotice, DetailPill, DetailSectionHeader, DetailStat } from "./detail/BookingDetailUI";
-import { BookingButton } from "./BookingControls";
+import { DetailDivider, DetailNotice, DetailPill, DetailStat } from "./detail/BookingDetailUI";
+import { HandoverCard } from "./HandoverUI";
+import { handoverStyles as s } from "./handoverTheme";
+import InspectionImageGallery from "./InspectionImageGallery";
+import CheckoutInspectionPhotos from "./CheckoutInspectionPhotos";
 
-export default function InspectionReportCard({ booking, report }: { booking?: BookingResponse; report: InspectionReportResponse }) {
+export default function InspectionReportCard({ booking, report, checkInReport }: { booking?: BookingResponse; report: InspectionReportResponse; checkInReport?: InspectionReportResponse }) {
   const { t } = useTranslation();
   const { theme } = useTheme();
-  const [selected, setSelected] = useState<string | null>(null);
   const tone = report.requiresRevision ? "danger" : report.isCustomerConfirmed ? "mint" : "warn";
   const statusLabel = report.requiresRevision ? t("mobile:inspection.report.statusRevision") : report.isCustomerConfirmed ? t("booking:inspection.statusConfirmed") : t("booking:inspection.statusAwaiting");
-  return <DetailCard>
-    <DetailSectionHeader
-      icon={ClipboardCheck}
-      subtitle={t("mobile:inspection.report.subtitle", { time: formatVietnamDateTime(report.createdAt) })}
-      title={t(report.type === "CheckIn" ? "mobile:inspection.report.titleCheckIn" : "mobile:inspection.report.titleCheckOut")}
-      right={<DetailPill label={`v${report.version ?? 1}`} tone="brand" />}
-    />
+  return <HandoverCard title={t(report.type === "CheckIn" ? "mobile:inspection.report.titleCheckIn" : "mobile:inspection.report.titleCheckOut")} hint={t("mobile:inspection.report.subtitle", { time: formatVietnamDateTime(report.createdAt) })} tag={`v${report.version ?? 1}`}>
+    <View style={s.body}>
 
     <View style={styles.statusRow}>
       <DetailPill label={statusLabel} tone={tone} />
@@ -58,33 +51,19 @@ export default function InspectionReportCard({ booking, report }: { booking?: Bo
     {booking ? <InspectionPdfButton booking={booking} report={report} /> : null}
 
     <DetailDivider />
+    {report.type === "CheckOut" ? (
+      <CheckoutInspectionPhotos before={checkInReport?.images ?? []} after={report.images} />
+    ) : <>
+      <View style={styles.photosHead}>
+        <Camera color={theme.muted} size={14} strokeWidth={2.1} />
+        <Text style={[styles.photosTitle, { color: theme.text }]}>{t("mobile:inspection.report.photosTitle", { total: report.images.length })}</Text>
+      </View>
+      <InspectionImageGallery images={report.images} />
+      <Text style={[styles.hint, { color: theme.muted }]}>{t("mobile:inspection.report.photosHint")}</Text>
+    </>}
 
-    <View style={styles.photosHead}>
-      <Camera color={theme.muted} size={14} strokeWidth={2.1} />
-      <Text style={[styles.photosTitle, { color: theme.text }]}>{t("mobile:inspection.report.photosTitle", { total: report.images.length })}</Text>
     </View>
-    <View style={styles.grid}>
-      {report.images.map((photo, index) => (
-        <Pressable
-          key={photo.id}
-          accessibilityRole="button"
-          accessibilityLabel={t("booking:inspection.gallery.viewAria", { index: index + 1 })}
-          onPress={() => setSelected(photo.imageUrl)}
-          style={styles.photo}
-        >
-          <InspectionPhoto key={photo.imageUrl} uri={photo.imageUrl} label={t("booking:inspection.gallery.alt", { index: index + 1 })} />
-        </Pressable>
-      ))}
-    </View>
-    <Text style={[styles.hint, { color: theme.muted }]}>{t("mobile:inspection.report.photosHint")}</Text>
-
-    {selected ? <Modal visible animationType="fade" onRequestClose={() => setSelected(null)}>
-      <SafeAreaView style={styles.viewer}>
-        <Image accessibilityLabel={t("mobile:inspection.report.photoAlt")} source={{ uri: inspectionImageUrl(selected) }} resizeMode="contain" style={styles.fullPhoto} />
-        <View style={styles.viewerActions}><BookingButton title={t("common:imagePreview.close")} onPress={() => setSelected(null)} /></View>
-      </SafeAreaView>
-    </Modal> : null}
-  </DetailCard>;
+  </HandoverCard>;
 }
 
 const styles = StyleSheet.create({
@@ -92,10 +71,5 @@ const styles = StyleSheet.create({
   stats: { flexDirection: "row", gap: 8 },
   photosHead: { flexDirection: "row", alignItems: "center", gap: 6 },
   photosTitle: { fontSize: 12, fontWeight: "700" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  photo: { width: "48%" },
   hint: { fontSize: 10, lineHeight: 14 },
-  viewer: { flex: 1, backgroundColor: "#0B0714" },
-  viewerActions: { padding: 16 },
-  fullPhoto: { flex: 1, width: "100%" },
 });

@@ -1,0 +1,7 @@
+{
+  "memberParity": {
+    "review": { "invalid": "Phản hồi phải có 1–1.000 ký tự.", "conflict": "Phản hồi đã thay đổi ở phiên khác. Hãy tải lại và kiểm tra trước khi chỉnh sửa tiếp.", "reload": "Tải lại phản hồi", "tripTitle": "Đánh giá sau chuyến thuê", "empty": "Chuyến thuê này chưa có đánh giá.", "missing": "Đánh giá trong thông báo không còn hiển thị.", "loadFailed": "Không thể tải đánh giá. Vui lòng thử lại." },
+    "calendar": { "open": "Lịch khai thác đội xe", "filters": "Bộ lọc lịch", "clear": "Xóa lọc", "close": "Đóng", "page": "Trang {{page}} / {{total}}", "notOwner": "Chức năng này dành cho chủ xe.", "invalidResponse": "Dữ liệu lịch chưa hợp lệ. Vui lòng tải lại.", "dateHint": "YYYY-MM-DD · tối đa 62 ngày", "legend": "Chú giải lịch", "previousPage": "Trang xe trước", "nextPage": "Trang xe sau", "vehicle": "Xem xe {{plate}}" },
+    "notification": { "chat": "Mở cuộc trò chuyện", "review": "Xem đánh giá và phản hồi", "booking": "Xem chuyến thuê", "unavailable": "Không thể mở nội dung này" }
+  }
+}

@@ -1,8 +1,8 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -442,7 +442,7 @@ export default function BookingListShell({
         }
         ListFooterComponent={
           loading || items.length === 0 ? undefined : loadingMore ? (
-            <ActivityIndicator color={theme.brand} style={styles.more} />
+            <ScooterLoading size="compact" style={styles.more} />
           ) : hasMore ? (
             <View style={styles.moreWrap}>
               <Pressable onPress={onLoadMore} style={styles.moreButton}>

@@ -29,6 +29,7 @@
       "needMoreInfo": "Ảnh cà vẹt thiếu thông tin hoặc chưa đủ rõ. Vui lòng chụp lại và xác thực lại.",
       "mismatch": "Thông tin cà vẹt không khớp với xe. Vui lòng kiểm tra và chọn lại ảnh.",
       "sessionExpired": "Phiên xác thực cà vẹt đã hết hạn hoặc thông tin đã thay đổi. Vui lòng xác thực lại.",
+      "licensePlateDuplicated": "Biển số xe này đã được đăng ký trên hệ thống. Vui lòng kiểm tra lại biển số.",
       "generic": "Không thể xử lý cà vẹt xe. Vui lòng thử lại."
     },
     "steps": {

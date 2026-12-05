@@ -1,9 +1,17 @@
 {
+  "disabled": {
+    "title": "Location sharing is turned off",
+    "message": "Trip location sharing is currently disabled by the administrator. Route data from past trips is still kept and can be viewed in the booking details.",
+    "backToBookings": "Back to rentals"
+  },
   "badge": {
     "live": "Live updates",
     "stale": "Signal lost",
     "ended": "Ended",
-    "none": "No data yet"
+    "none": "No data yet",
+    "sharingPaused": "Sharing stopped",
+    "sharingDeclined": "Not sharing",
+    "notShared": "Not shared"
   },
   "live": {
     "title": "Vehicle location · {{name}}",
@@ -20,6 +28,10 @@
     "coordinates": "Coordinates: {{lat}}, {{lng}}",
     "staleMessage": "No new location received for a while. The renter may have turned off GPS or lost connection — the map is showing the last known point.",
     "noData": "No location points received from the renter for this trip.",
+    "sharingPaused": "The renter stopped sharing their location. The map shows the last received point.",
+    "sharingDeclined": "The renter chose not to share their location for this trip.",
+    "sharingNotShared": "The renter hasn't shared their location for this trip yet.",
+    "mockWarning": "Location may be inaccurate: the renter's device reported a mock location.",
     "requestGps": "Ask renter to enable GPS",
     "invalidBooking": "Invalid booking.",
     "vehicleFallback": "Vehicle #{{id}}",
@@ -34,12 +46,24 @@
     "loading": "Loading route...",
     "routeMatched": "Route matched to real streets (map matching)",
     "routeUnmatched": "Route connects the GPS points (street matching unavailable)",
+    "liveTracking": "Rental in progress · route shows live GPS positions",
     "play": "Play",
     "pause": "Pause",
     "replay": "Replay",
     "sliderLabel": "Replay position in the route",
     "point": "Point {{current}}/{{total}}",
+    "prevPoint": "Previous GPS point",
+    "nextPoint": "Next GPS point",
     "startedAt": "Started {{time}}",
+    "follow": "Follow vehicle",
+    "showRoute": "Show route",
+    "hideRoute": "Hide route",
+    "expandMap": "Expand map",
+    "collapseMap": "Exit full map",
+    "collapseBar": "Collapse playbar",
+    "expandBar": "Expand playbar",
+    "historyTitle": "History by hour",
+    "historyEmpty": "No recorded points yet.",
     "summaryTitle": "Trip summary",
     "distance": "Distance",
     "maxSpeed": "Max speed",
@@ -55,15 +79,103 @@
     "toastErrorTitle": "Error",
     "toastErrorMessage": "Couldn't load the trip route."
   },
+  "consent": {
+    "title": "Share your location with the owner?",
+    "description": "When enabled, the owner can see the vehicle's location during your rental to help when needed. You can stop at any time.",
+    "privacy": "Location is only used for this trip and stops automatically when the trip ends.",
+    "agree": "Agree to share",
+    "decline": "Don't share",
+    "saveErrorTitle": "Couldn't save your choice",
+    "saveErrorMessage": "Saved on this device and will sync when you're back online."
+  },
   "banner": {
     "permissionDenied": "You haven't allowed location sharing in your browser. The owner can't track this trip.",
-    "ownerFollowing": "The owner can track this trip",
-    "updated": "updated {{time}}"
+    "sharingTitle": "Sharing your location",
+    "updated": "updated {{time}}",
+    "stop": "Stop sharing",
+    "pausedTitle": "You stopped sharing your location",
+    "pausedHint": "The owner can't see your location until you turn it back on.",
+    "declinedTitle": "You chose not to share your location",
+    "declinedHint": "You can turn it back on at any time during the trip.",
+    "notSharedTitle": "You haven't shared your location",
+    "notSharedHint": "Turn it on so the owner can help when needed during the trip.",
+    "resume": "Resume sharing",
+    "enable": "Enable sharing",
+    "updateErrorTitle": "Couldn't update",
+    "updateErrorMessage": "Please try again later."
   },
   "publisher": {
     "sendFailed": "Couldn't send your location. Will retry.",
     "geolocationUnsupported": "Your browser doesn't support GPS location.",
     "permissionDenied": "You haven't granted location permission to the browser. The owner can't track this trip.",
     "positionFailed": "Couldn't get your current location. Will retry."
+  },
+  "log": {
+    "title": "Coordinate log",
+    "count": "{{count}} points received",
+    "empty": "No coordinates have been sent for this trip yet.",
+    "showAll": "Show all ({{count}})",
+    "collapse": "Collapse",
+    "mock": "Mock",
+    "speed": "{{speed}} km/h",
+    "selectHint": "Click a row to rewind the map to that moment.",
+    "viewing": "Viewing {{time}}",
+    "backToLive": "Back to live",
+    "columns": {
+      "time": "Time",
+      "coordinates": "Coordinates",
+      "speed": "Speed"
+    }
+  },
+  "info": {
+    "aria": "How GPS positions are read",
+    "title": "How we read GPS",
+    "point": "The phone sends a position about every 8 seconds, each with its GPS accuracy (usually 5–20 m on open roads).",
+    "stationary": "The vehicle counts as stopped when its speed is below 3 km/h and it stays within the accuracy radius of the parked point; the position is pinned to that point so the line does not zigzag.",
+    "accuracy": "Points with accuracy above 50 m (tunnels, tall buildings) are not drawn on the route but still keep the connection alive.",
+    "signal": "While sharing, the renter's app runs a background service with a persistent notification, so positions keep flowing with the screen locked; force-closing the app or losing signal for over 2 minutes shows as \"signal lost\"."
+  },
+  "fleet": {
+    "title": "Active rental fleet map",
+    "subtitle": "{{count}} vehicles on rent",
+    "loading": "Loading fleet...",
+    "empty": "No vehicles are currently on rent.",
+    "error": "Couldn't load the fleet map.",
+    "retry": "Retry",
+    "refresh": "Refresh",
+    "updatedAt": "Updated {{time}}",
+    "openDetail": "Open details",
+    "viewTracking": "View location",
+    "licensePlateUnknown": "Unknown plate",
+    "vehicleFallback": "Vehicle #{{id}}",
+    "bookingCode": "Booking {{code}}",
+    "filter": {
+      "all": "All",
+      "live": "Live",
+      "stale": "Signal lost",
+      "none": "No data"
+    },
+    "searchPlaceholder": "Search by plate / booking code…",
+    "rowsShown": "Showing {{shown}}/{{total}} vehicles",
+    "noMatch": "No vehicles match the filter.",
+    "expandMap": "Expand map",
+    "collapseMap": "Collapse map",
+    "fetchAddress": "Get address",
+    "fetchingAddress": "Loading address…",
+    "speedKmh": "{{speed}} km/h",
+    "coordinates": "{{lat}}, {{lng}}",
+    "sharing": {
+      "sharing": "Sharing",
+      "paused": "Renter stopped sharing",
+      "declined": "Renter not sharing",
+      "notShared": "Not shared",
+      "ended": "Ended"
+    },
+    "state": {
+      "live": "Live",
+      "stale": "Signal lost",
+      "none": "No data",
+      "ended": "Ended"
+    }
   }
 }

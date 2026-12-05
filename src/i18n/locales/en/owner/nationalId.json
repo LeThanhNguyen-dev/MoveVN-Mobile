@@ -1,0 +1,43 @@
+{
+  "nationalId": {
+    "intro": {
+      "title": "Verify your CCCD",
+      "description": "To become a car owner, you need to verify your citizen identity card (CCCD). This only takes a few minutes.",
+      "step1Title": "Take a photo of your CCCD",
+      "step1Description": "Capture the front and back of your CCCD clearly.",
+      "step2Title": "Automatic verification",
+      "step2Description": "The system automatically reads information from your CCCD photo.",
+      "step3Title": "Information security",
+      "step3Description": "Your information is kept completely safe.",
+      "start": "Start verification"
+    },
+    "review": {
+      "title": "Confirm your information",
+      "description": "Please check the information read from your CCCD.",
+      "fullName": "Full name",
+      "idNumber": "CCCD number",
+      "warning": "If any information is incorrect, please retake the CCCD photo.",
+      "front": "Front",
+      "back": "Back",
+      "frontAlt": "Front of CCCD",
+      "backAlt": "Back of CCCD",
+      "retake": "Retake",
+      "accept": "Information is correct"
+    },
+    "upload": {
+      "title": "Upload CCCD photos",
+      "description": "Please upload photos of the front and back of your CCCD.",
+      "front": "Front",
+      "back": "Back",
+      "frontAlt": "Front of CCCD",
+      "backAlt": "Back of CCCD",
+      "tapToUpload": "Tap to upload",
+      "submit": "Verify CCCD"
+    },
+    "success": {
+      "title": "CCCD verified successfully",
+      "description": "Your CCCD has been verified successfully. You can continue updating your bank information.",
+      "continue": "Continue"
+    }
+  }
+}

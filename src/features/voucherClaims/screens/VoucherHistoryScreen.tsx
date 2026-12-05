@@ -1,9 +1,9 @@
+import ScooterLoading from "@/components/ScooterLoading";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -178,7 +178,7 @@ function VoucherHistoryScreen() {
 
         {loading && (
           <View style={styles.loading}>
-            <ActivityIndicator size="large" color={theme.brand} />
+            <ScooterLoading />
           </View>
         )}
 
