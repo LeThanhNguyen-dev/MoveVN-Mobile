@@ -5,7 +5,8 @@ import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
 import InspectionSummaryLink from "../components/InspectionSummaryLink";
 import { goBackOrFallback } from "@/navigation/goBackOrFallback";
-import { checkoutStartDate, escrowStatusPresentation, ownerEscrowSettlement, parseServerDate } from "../bookingDisplay";
+import { checkoutStartDate, parseServerDate } from "../bookingDisplay";
+import BookingPaymentSummary from "../components/BookingPaymentSummary";
 import { getPendingTopUp, type BookingTopUpPendingResponse } from "@/features/payments/services/paymentService";
 import InspectionFormScreen from "./InspectionFormScreen";
 import { useBookingNotificationRefresh } from "../useBookingNotificationRefresh";
@@ -216,9 +217,6 @@ export default function OwnerBookingDetailScreen({
     ? rentalProgress(booking.startDate, booking.endDate)
     : null;
   const progressPercent = progress ? Math.min(100, Math.max(0, Math.round((progress.elapsedDays / progress.totalDays) * 100))) : 0;
-  const remainingAmount = booking.remainingAmount ?? Math.max(0, booking.totalAmount - booking.depositAmount);
-  const ownerSettlement = ownerEscrowSettlement(booking);
-  const ownerEscrowStatus = escrowStatusPresentation(ownerSettlement.status);
   const activeHandoverReport = handover === "CheckIn" ? checkInReport : checkOutReport;
   const ScreenHeader = handover ? HandoverHeader : DetailHeader;
 
@@ -460,54 +458,14 @@ export default function OwnerBookingDetailScreen({
             </View>
             <Text style={styles.totalValue}>{formatMoney(booking.totalAmount)}</Text>
           </View>
-          <View style={styles.scheduleBox}>
-            <Text style={styles.scheduleTitle}>{t("mobile:ownerBooking.cost.scheduleTitle")}</Text>
-            <View style={styles.scheduleRow}>
-              <Text style={styles.scheduleLabel}>
-                {["DepositPaid", "Confirmed", "InProgress", "Completed"].includes(status) ? t("mobile:ownerBooking.cost.depositSent") : t("mobile:ownerBooking.cost.depositDue")}
-              </Text>
-              <Text style={styles.scheduleValue}>{formatMoney(booking.depositAmount)}</Text>
-            </View>
-            {remainingAmount > 0 ? (
-              <View style={styles.scheduleRow}>
-                <Text style={styles.scheduleLabel}>{t("mobile:ownerBooking.cost.customerPaysOnPickup")}</Text>
-                <Text style={styles.scheduleValue}>{formatMoney(remainingAmount)}</Text>
-              </View>
-            ) : null}
             {booking.securityDepositAmount > 0 ? (
-              <View style={styles.scheduleRow}>
-                <Text style={styles.scheduleLabel}>{t("mobile:ownerBooking.cost.securityDeposit")}</Text>
-                <Text style={styles.scheduleValue}>{formatMoney(booking.securityDepositAmount)}</Text>
-              </View>
+              <DetailRow label={t("mobile:ownerBooking.cost.securityDeposit")} value={formatMoney(booking.securityDepositAmount)} />
             ) : null}
-          </View>
           {booking.paymentDueAt && status === "Approved" ? <Text style={styles.hint}>{t("mobile:ownerBooking.cost.paymentDueAt", { time: formatDateTime(booking.paymentDueAt) })}</Text> : null}
           <BookingPricingDetails booking={booking} />
         </DetailCard>
 
-        {ownerSettlement.held > 0 ? (
-          <DetailCard style={[styles.settlementCard, { borderColor: p.mintBorder, backgroundColor: p.mintSoft }]}>
-            <DetailSectionHeader
-              icon={Wallet}
-              tone="mint"
-              title={t("booking:detail.ownerSettlementTitle")}
-              right={<DetailPill label={t(ownerEscrowStatus.labelKey)} tone={ownerEscrowStatus.tone} />}
-            />
-            <View style={styles.rows}>
-              <DetailRow label={t("booking:detail.ownerEscrowHeld")} value={formatMoney(ownerSettlement.held)} />
-              {ownerSettlement.feeFromEscrow > 0 ? (
-                <DetailRow label={t("booking:detail.ownerPlatformFeeDeducted")} value={`-${formatMoney(ownerSettlement.feeFromEscrow)}`} tone="danger" />
-              ) : null}
-              <DetailRow label={t("booking:detail.ownerNetReceive")} value={formatMoney(ownerSettlement.netReceive)} tone="success" strong />
-            </View>
-            <Text style={styles.settlementNote}>{t("booking:detail.ownerSettlementNote")}</Text>
-            {remainingAmount > 0 ? (
-              <Text style={styles.settlementNote}>
-                {t("booking:detail.ownerDirectRemainingHint", { amount: formatMoney(remainingAmount) })}
-              </Text>
-            ) : null}
-          </DetailCard>
-        ) : null}
+        <BookingPaymentSummary booking={booking} owner />
 
         <OutstandingSurcharge booking={booking} report={checkOutReport} role="Owner" onUpdated={load} />
 
@@ -798,8 +756,6 @@ const createStyles = (theme: Theme) =>
     reviewComment: { color: theme.text, fontFamily: font.regular, fontSize: 11.5, lineHeight: 17, marginLeft: 42 },
     // Cost
     rows: { gap: 9 },
-    settlementCard: { gap: 12 },
-    settlementNote: { color: theme.muted, fontFamily: font.regular, fontSize: 10.5, lineHeight: 16 },
     totalRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -820,24 +776,6 @@ const createStyles = (theme: Theme) =>
       letterSpacing: -0.3,
       fontVariant: ["tabular-nums"],
     },
-    scheduleBox: {
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.brandBorder,
-      backgroundColor: theme.brandSoft,
-      padding: 12,
-      gap: 7,
-    },
-    scheduleTitle: {
-      color: theme.brand,
-      fontFamily: font.bold,
-      fontSize: 10,
-      letterSpacing: 0.3,
-      textTransform: "uppercase",
-    },
-    scheduleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-    scheduleLabel: { color: theme.muted, fontFamily: font.regular, fontSize: 11, flexShrink: 1 },
-    scheduleValue: { color: theme.text, fontFamily: font.semibold, fontSize: 11.5, fontVariant: ["tabular-nums"] },
     cardTitle: { color: theme.text, fontFamily: font.display, fontSize: 14.5, lineHeight: 19, letterSpacing: -0.2, marginBottom: 6 },
     muted: { color: theme.muted, fontFamily: font.regular, fontSize: 11.5, lineHeight: 17 },
     noteBox: {
