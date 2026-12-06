@@ -9,12 +9,12 @@ import { useAssistantTheme } from "../assistantTheme";
 const pad = (n: number) => String(n).padStart(2, "0");
 const monthOf = (date: string) => date.slice(0, 7);
 function shiftMonth(month: string, amount: number) {
-  const [year, index] = month.split("-").map(Number);
+  const [year = Number.NaN, index = Number.NaN] = month.split("-").map(Number);
   return new Date(Date.UTC(year, index - 1 + amount, 1)).toISOString().slice(0, 7);
 }
 /** UTC arithmetic keeps the calendar independent of the phone's time zone. */
 export function rentalCalendarDays(month: string): (string | null)[] {
-  const [year, index] = month.split("-").map(Number);
+  const [year = Number.NaN, index = Number.NaN] = month.split("-").map(Number);
   const first = new Date(Date.UTC(year, index - 1, 1));
   const count = new Date(Date.UTC(year, index, 0)).getUTCDate();
   return [
