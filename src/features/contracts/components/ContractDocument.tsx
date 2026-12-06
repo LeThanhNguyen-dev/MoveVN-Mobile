@@ -162,7 +162,7 @@ export default function ContractDocument({ content }: { content: ContractContent
             <View key={i} style={styles.termBox}>
               <AppText style={[styles.p, styles.bold]}>{t.name || t.feeType}</AppText>
               <AppText style={styles.p}>
-                {t.description ||
+                {t.displayDescription || t.description ||
                   `${t.calculationMethod === "PerHour" ? `${money(t.unitPrice)}/giờ` : money(t.unitPrice)}${t.lateDayThresholdHours ? `; quá ${t.lateDayThresholdHours} giờ tính thêm 01 ngày thuê theo chính sách` : ""}`}
               </AppText>
             </View>
