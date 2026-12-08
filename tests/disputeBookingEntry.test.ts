@@ -1,0 +1,37 @@
+import React from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { themes } from "@/theme/tokens";
+vi.stubGlobal("React", React);
+vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+const mocks = vi.hoisted(() => ({ booking: vi.fn(), list: vi.fn() }));
+vi.mock("react-native", () => ({ ActivityIndicator: "Spinner", Pressable: "Button", Text: "Text", View: "View" }));
+vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }));
+vi.mock("@/features/booking/bookingService", () => ({ getBookingById: mocks.booking }));
+vi.mock("@/features/disputes/disputeService", () => ({ getMyDisputes: mocks.list }));
+vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (error: Error) => error.message }));
+vi.mock("@/features/disputes/screens/CreateDisputeScreen", () => ({ default: (props: object) => React.createElement("Create", props) }));
+vi.mock("@/features/disputes/screens/DisputeDetailScreen", () => ({ default: (props: object) => React.createElement("Detail", props) }));
+vi.mock("@/features/disputes/screens/DisputeListScreen", () => ({ default: (props: object) => React.createElement("List", props) }));
+import DisputesScreen from "@/features/disputes/screens/DisputesScreen";
+let tree: ReactTestRenderer;
+beforeEach(() => { vi.clearAllMocks(); mocks.booking.mockResolvedValue({ id: 88, bookingCode: "BK-0088" }); });
+afterEach(async () => { if (tree) await act(async () => tree.unmount()); });
+for (const count of [0, 1, 2]) it(`opens the appropriate booking dispute screen for ${count} existing cases`, async () => {
+  mocks.list.mockResolvedValue({ items: Array.from({ length: count }, (_, index) => ({ id: 77 + index, bookingId: 88 })), totalPages: 1 });
+  await act(async () => { tree = create(React.createElement(DisputesScreen, { role: "Customer", initialCreate: { bookingId: 88 }, onBack: vi.fn() })); });
+  expect(mocks.list).toHaveBeenCalledWith({ keyword: "BK-0088", page: 1, pageSize: 50 });
+  const view = tree.root.findByType((count === 0 ? "Create" : count === 1 ? "Detail" : "List") as never);
+  if (count === 0) expect(view.props.initial.bookingId).toBe(88);
+  if (count === 1) expect(view.props.disputeId).toBe(77);
+  if (count === 2) expect(view.props.initialKeyword).toBe("BK-0088");
+});
+it("keeps a failed lookup on a retry screen instead of creating a duplicate case", async () => {
+  mocks.list.mockRejectedValue(new Error("Mất kết nối"));
+  await act(async () => { tree = create(React.createElement(DisputesScreen, { role: "Owner", initialCreate: { bookingId: 88 }, onBack: vi.fn() })); });
+  expect(JSON.stringify(tree.toJSON())).toContain("Mất kết nối");
+  expect(tree.root.findAllByType("Create" as never)).toHaveLength(0);
+  mocks.list.mockResolvedValue({ items: [{ id: 77, bookingId: 88 }], totalPages: 1 });
+  await act(async () => tree.root.findAllByType("Button" as never)[0]!.props.onPress());
+  expect(tree.root.findByType("Detail" as never).props.disputeId).toBe(77);
+});

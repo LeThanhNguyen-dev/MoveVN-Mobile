@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { useTheme } from "@/theme/useTheme";
+import { getBookingById } from "@/features/booking/bookingService";
+import { getMyDisputes } from "@/features/disputes/disputeService";
+import { getApiErrorMessage } from "@/services/apiClient";
 
 import CreateDisputeScreen, { type DisputeCreatePrefill } from "@/features/disputes/screens/CreateDisputeScreen";
 import DisputeDetailScreen from "@/features/disputes/screens/DisputeDetailScreen";
@@ -6,7 +12,7 @@ import DisputeListScreen from "@/features/disputes/screens/DisputeListScreen";
 
 export type { DisputeCreatePrefill };
 
-type View = { name: "list" } | { name: "detail"; id: number } | { name: "create" };
+type DisputeView = { name: "list" } | { name: "detail"; id: number } | { name: "create" };
 
 // Cụm tranh chấp dùng chung cho Customer/Owner (mở từ tab Tài khoản,
 // có thể điền sẵn từ màn chi tiết booking).
@@ -26,13 +32,49 @@ export default function DisputesScreen({
   initialDetailId?: number | null;
   onConsumedInitial?: () => void;
   onBack: () => void;
-  onRouteChange?: (view: View["name"]) => void;
+  onRouteChange?: (view: DisputeView["name"]) => void;
   onExit?: () => void;
 }) {
-  const [view, setView] = useState<View>(() =>
+  const [view, setView] = useState<DisputeView>(() =>
     initialDetailId ? { name: "detail", id: initialDetailId } : initialCreate ? { name: "create" } : { name: "list" },
   );
   const [prefill, setPrefill] = useState<DisputeCreatePrefill | null>(initialCreate ?? null);
+  const { t } = useTranslation();
+  const { theme } = useTheme();
+  const [checking, setChecking] = useState(!!initialCreate?.bookingId && !initialDetailId);
+  const [entryError, setEntryError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [bookingKeyword, setBookingKeyword] = useState("");
+  const [entry] = useState(initialCreate);
+  useEffect(() => {
+    if (!entry?.bookingId || initialDetailId) return;
+    let cancelled = false;
+    setChecking(true);
+    setEntryError("");
+    void (async () => {
+      try {
+        const booking = await getBookingById(entry.bookingId!);
+        const matches = [];
+        let page = 1;
+        let totalPages = 1;
+        do {
+          const result = await getMyDisputes({ keyword: booking.bookingCode, page, pageSize: 50 });
+          if (cancelled) return;
+          matches.push(...result.items.filter(item => item.bookingId === entry.bookingId));
+          totalPages = result.totalPages;
+          page++;
+        } while (page <= totalPages && matches.length < 2);
+        if (cancelled) return;
+        setBookingKeyword(booking.bookingCode);
+        setView(matches.length === 1 ? { name: "detail", id: matches[0]!.id } : matches.length > 1 ? { name: "list" } : { name: "create" });
+      } catch (error) {
+        if (!cancelled) setEntryError(getApiErrorMessage(error, t("disputes:errors.loadListFailed")));
+      } finally {
+        if (!cancelled) setChecking(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [entry, initialDetailId, retry, t]);
   // Chốt chế độ deep-link lúc mount — tránh đổi luồng giữa chừng khi prefill được consume.
   const [isDeepLink] = useState(() => initialCreate != null);
 
@@ -52,6 +94,14 @@ export default function DisputesScreen({
     onConsumedInitial?.();
     setView({ name: "create" });
   }
+
+  if (checking || entryError) return <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16, backgroundColor: theme.background }}>
+    {checking ? <ActivityIndicator color={theme.brand} accessibilityLabel={t("disputes:detail.loading")} /> : <>
+      <Text accessibilityRole="alert" style={{ color: theme.text }}>{entryError}</Text>
+      <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={{ padding: 14 }}><Text style={{ color: theme.brand }}>{t("common:retry")}</Text></Pressable>
+    </>}
+    <Pressable accessibilityRole="button" onPress={exitToOrigin} style={{ padding: 14 }}><Text style={{ color: theme.text }}>{t("common:back")}</Text></Pressable>
+  </View>;
 
   if (view.name === "detail") {
     return (
@@ -87,5 +137,5 @@ export default function DisputesScreen({
     );
   }
 
-  return <DisputeListScreen onBack={onBack} onOpenDetail={(id) => setView({ name: "detail", id })} onCreate={() => openCreate()} />;
+  return <DisputeListScreen initialKeyword={bookingKeyword} onBack={isDeepLink ? exitToOrigin : onBack} onOpenDetail={(id) => setView({ name: "detail", id })} onCreate={() => openCreate(isDeepLink ? entry ?? undefined : undefined)} />;
 }

@@ -1,5 +1,7 @@
 import BookedVehicleDetails from "../components/detail/BookedVehicleDetails";
 import ScooterLoading from "@/components/ScooterLoading";
+import BookingHelpActions from "../components/BookingHelpActions";
+import DisputesScreen from "@/features/disputes/screens/DisputesScreen";
 import CheckoutConfirmation from "../components/CheckoutConfirmation";
 import BookingPaymentSummary from "../components/BookingPaymentSummary";
 import CheckoutEditor from "../components/CheckoutEditor";
@@ -22,6 +24,9 @@ import InspectionReportCard from "../components/InspectionReportCard";
 import InspectionFormScreen from "./InspectionFormScreen";
 import LatePickupWaitCard from "../components/LatePickupWaitCard";
 import ExtensionRequestPanel from "@/features/contracts/components/ExtensionRequestPanel";
+import ContractBlock from "@/features/contracts/components/ContractBlock";
+import BookingStepFrame from "../components/BookingStepFrame";
+import { bookingPhases, type BookingContractState } from "../bookingPhases";
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
 import {
   DetailButton,
@@ -41,8 +46,11 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
   const styles = createStyles(theme);
   const userId = useAuthStore((state) => state.user?.userId);
   const [showVehicleDetails, setShowVehicleDetails] = useState(false);
+  const [disputeOpen, setDisputeOpen] = useState(false);
   const [booking, setBooking] = useState<BookingResponse | null>(null);
   const [reports, setReports] = useState<InspectionReportResponse[]>([]);
+  const [contractState, setContracts] = useState<{ bookingId: number; items: BookingContractState[] } | null>(null);
+  const onContractsLoaded = useCallback((items: BookingContractState[]) => setContracts({ bookingId, items }), [bookingId]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -164,6 +172,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
 
+  if (disputeOpen) return <DisputesScreen role={role} initialCreate={{ bookingId }} onBack={() => setDisputeOpen(false)} onExit={() => { setDisputeOpen(false); void load(); }} />;
   if (form && booking) return <InspectionFormScreen booking={booking} reports={reports} type={form} onBack={() => setForm(null)} onSaved={(report) => {
     setReports((items) => [...items.filter((item) => item.type !== report.type), report]); setForm(null);
     setMessage(t("mobile:bookingDetail.alerts.reportSent")); void load();
@@ -179,6 +188,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
     ? booking.status === "Completed" ? "mint" : booking.status === "Cancelled" || booking.status === "Rejected" ? "danger"
       : booking.status === "Pending" || booking.status === "Approved" ? "warn" : "brand"
     : "neutral";
+  const phases = booking ? bookingPhases(booking, reports, contractState?.bookingId === bookingId ? contractState.items : undefined) : null;
 
   return <View style={{ flex: 1, backgroundColor: theme.background }}>
     <DetailHeader
@@ -195,6 +205,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
         {message ? <DetailNotice icon={CircleCheck} title={t("mobile:bookingDetail.header.updated")} tone="mint">{message}</DetailNotice> : null}
 
         {booking ? <>
+          <BookingHelpActions bookingId={booking.id} disabled={busy} onDispute={() => setDisputeOpen(true)} />
           {booking.restrictionCode ? (
             <DetailCard>
               <Text style={styles.muted}>{t(`booking:restriction.${booking.restrictionCode}`)}</Text>
@@ -274,6 +285,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
 
           <BookingPaymentSummary booking={booking} owner={viewerRole === "Owner"} />
           <ExtensionRequestPanel booking={booking} onBookingChanged={() => void load()} />
+          {phases && <BookingStepFrame phase={phases[0]}><ContractBlock key={booking.id} bookingId={booking.id} bookingStatus={booking.status} restricted={!!booking.restrictionCode} userId={userId ?? 0} canManage={viewerRole === "Owner"} onChanged={() => void load()} onContractsLoaded={onContractsLoaded} /></BookingStepFrame>}
           <OutstandingSurcharge booking={booking} report={reports.find(r => r.type === "CheckOut")} role={role} onUpdated={load} />
 
           {(["CheckIn", "CheckOut"] as const).map((type) => {
@@ -285,7 +297,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
               || (type === "CheckOut" && viewerRole === "Customer" && !state.report && booking.status === "InProgress");
             const hasActions = state.canCreate || state.canConfirm || revisionCase || editorCase || noteCase || waitingCase;
 
-            return <View key={type} style={styles.sectionGroup}>
+            return <BookingStepFrame key={type} phase={phases![type === "CheckIn" ? 1 : 2]}><View style={styles.sectionGroup}>
               {state.report ? <InspectionReportCard checkInReport={reports.find(report => report.type === "CheckIn")} booking={booking} report={state.report} /> : <DetailCard>
                 <DetailSectionHeader
                   icon={type === "CheckIn" ? KeyRound : PackageCheck}
@@ -324,7 +336,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
                 {type === "CheckIn" && viewerRole === "Customer" && !state.report && booking.status === "DepositPaid" ? <Text style={styles.muted}>{t("mobile:bookingDetail.inspection.waitingPickupReport")}</Text> : null}
                 {type === "CheckOut" && viewerRole === "Customer" && !state.report && booking.status === "InProgress" ? <Text style={styles.muted}>{t("mobile:bookingDetail.inspection.waitingReturnReport")}</Text> : null}
               </DetailCard> : null}
-            </View>;
+            </View></BookingStepFrame>;
           })}
 
           {viewerRole === "Customer" && (booking.canCancelForRestriction || (!booking.restrictionCode && ["Pending", "Approved", "DepositPaid"].includes(booking.status))) ? <DetailCard>

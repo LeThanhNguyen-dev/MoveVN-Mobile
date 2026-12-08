@@ -5,23 +5,12 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react
 import { Pressable, Text, useAssistantLocale } from "../assistantLocale";
 import { rentalInstant, rentalParts } from "../assistantLanguage";
 import { useAssistantTheme } from "../assistantTheme";
+import { rentalCalendarDays, shiftRentalMonth } from "../rentalCalendar";
+
+export { rentalCalendarDays } from "../rentalCalendar";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const monthOf = (date: string) => date.slice(0, 7);
-function shiftMonth(month: string, amount: number) {
-  const [year, index] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, index - 1 + amount, 1)).toISOString().slice(0, 7);
-}
-/** UTC arithmetic keeps the calendar independent of the phone's time zone. */
-export function rentalCalendarDays(month: string): (string | null)[] {
-  const [year, index] = month.split("-").map(Number);
-  const first = new Date(Date.UTC(year, index - 1, 1));
-  const count = new Date(Date.UTC(year, index, 0)).getUTCDate();
-  return [
-    ...Array.from({ length: (first.getUTCDay() + 6) % 7 }, () => null),
-    ...Array.from({ length: count }, (_, i) => `${month}-${pad(i + 1)}`),
-  ];
-}
 
 type Props = {
   label: string;
@@ -79,9 +68,9 @@ export default function AssistantRentalField({ label, mode, value, onChange, min
           <Text style={{ color: theme.muted, marginBottom: 12 }}>{en ? "Vietnam time (UTC+7)" : "Giờ Việt Nam (UTC+7)"}</Text>
           {mode === "date" ? <ScrollView bounces={false}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <Pressable accessibilityLabel={en ? "Previous month" : "Tháng trước"} disabled={month <= monthOf(earliestDate)} onPress={() => setMonth(shiftMonth(month, -1))} style={[cell, { width: 48, opacity: month <= monthOf(earliestDate) ? .35 : 1 }]}><ChevronLeft size={22} color={theme.accent} /></Pressable>
+              <Pressable accessibilityLabel={en ? "Previous month" : "Tháng trước"} disabled={month <= monthOf(earliestDate)} onPress={() => setMonth(shiftRentalMonth(month, -1))} style={[cell, { width: 48, opacity: month <= monthOf(earliestDate) ? .35 : 1 }]}><ChevronLeft size={22} color={theme.accent} /></Pressable>
               <Text accessibilityLiveRegion="polite" style={title}>{monthLabel}</Text>
-              <Pressable accessibilityLabel={en ? "Next month" : "Tháng sau"} onPress={() => setMonth(shiftMonth(month, 1))} style={[cell, { width: 48 }]}><ChevronRight size={22} color={theme.accent} /></Pressable>
+              <Pressable accessibilityLabel={en ? "Next month" : "Tháng sau"} onPress={() => setMonth(shiftRentalMonth(month, 1))} style={[cell, { width: 48 }]}><ChevronRight size={22} color={theme.accent} /></Pressable>
             </View>
             <View style={{ flexDirection: "row" }}>{(en ? ["M", "T", "W", "T", "F", "S", "S"] : ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]).map((day, i) => <Text key={i} style={{ width: "14.285714%", textAlign: "center", color: theme.muted, paddingVertical: 8 }}>{day}</Text>)}</View>
             <View style={{ flexDirection: "row", flexWrap: "wrap" }}>{rentalCalendarDays(month).map((day, i) => day ? <View key={day} style={{ width: "14.285714%", padding: 2 }}><Pressable accessibilityLabel={day} accessibilityRole="radio" accessibilityState={{ selected: day === selection, checked: day === selection, disabled: day < earliestDate }} disabled={day < earliestDate} onPress={() => setSelection(day)} style={[cell, { backgroundColor: day === selection ? theme.brand : day === today ? theme.brandSoft : theme.surface, opacity: day < earliestDate ? .3 : 1 }]}><Text style={{ color: day === selection ? theme.onBrand : theme.text, fontSize: 16, fontWeight: day === selection ? "800" : "500" }}>{Number(day.slice(-2))}</Text></Pressable></View> : <View key={`blank-${i}`} style={{ width: "14.285714%" }} />)}</View>

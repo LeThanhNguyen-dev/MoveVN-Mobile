@@ -1,4 +1,5 @@
 import type { BookingResponse, InspectionReportResponse } from "./types";
+import { checkoutPaymentState } from "./bookingPhases";
 
 const timestamp = (value?: string | null) => value ? new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`).getTime() : NaN;
 
@@ -27,7 +28,7 @@ export function bookingActions(booking: BookingResponse, reports: InspectionRepo
     createCheckOut: owner && activeReturn && !checkOut && started,
     confirmCheckOut: customer && activeReturn && !!checkOut && !checkOut.isCustomerConfirmed && started,
     disputeCheckOut: customer && activeReturn && !!checkOut && !checkOut.isCustomerConfirmed && started,
-    confirmReceipt: owner && booking.status === "Returned",
+    confirmReceipt: owner && booking.status === "Returned" && !!checkOut && !checkOut.requiresRevision && !checkoutPaymentState(booking, checkOut).blocked,
     settle: owner && booking.status === "Completed" && booking.escrowStatus === "Held" && started && (!Number.isFinite(holdBase) || now >= holdBase + 48 * 3600000),
     paySurcharge: customer && ["Returned", "Completed"].includes(booking.status) && !!checkOut && Math.max(checkOut.outstandingSurchargeAmount ?? booking.outstandingSurchargeAmount ?? 0, checkOut.externalPendingSurchargeAmount ?? booking.externalPendingSurchargeAmount ?? 0) > 0,
     confirmExternalSurcharge: owner && ["Returned", "Completed"].includes(booking.status) && !!checkOut && (checkOut.externalPendingSurchargeAmount ?? booking.externalPendingSurchargeAmount ?? 0) > 0,

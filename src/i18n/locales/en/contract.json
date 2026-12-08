@@ -27,6 +27,7 @@
     "System": "System"
   },
   "drawer": {
+    "readHint": "Scroll to read the full contract.",
     "scrollHint": "Scroll to read the whole contract, then sign",
     "close": "Close",
     "history": "Contract history ({{count}})",

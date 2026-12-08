@@ -22,7 +22,7 @@ vi.mock("react-native", () => ({
     return React.createElement("FlatList", {}, ListHeaderComponent, data.length ? data.map((item: any) => React.createElement(React.Fragment, { key: item.id }, renderItem({ item }))) : ListEmptyComponent, ListFooterComponent);
   }),
 }));
-vi.mock("lucide-react-native", () => Object.fromEntries(["Bot", "CalendarDays", "FileCheck2", "Search", "CalendarCheck", "Headphones", "History", "Plus", "RotateCcw", "Send", "ThumbsDown", "ThumbsUp", "X"].map(name => [name, name])));
+vi.mock("lucide-react-native", () => Object.fromEntries(["Bot", "CalendarDays", "ChevronLeft", "ChevronRight", "Clock3", "FileCheck2", "Search", "CalendarCheck", "Headphones", "History", "Plus", "RotateCcw", "Send", "ThumbsDown", "ThumbsUp", "X"].map(name => [name, name])));
 vi.mock("@/features/assistant/components/AssistantMascot", () => ({ default: "AssistantMascot", AssistantThinking: "AssistantThinking" }));
 vi.mock("@/features/assistant/useAssistantMotion", () => ({ useAssistantMotion: () => false }));
 vi.mock("expo-image", () => ({ Image: "Image" }));
@@ -345,8 +345,8 @@ it("opens vehicle details separately from choosing a vehicle to book", async () 
   expect(props.onViewVehicle).toHaveBeenCalledWith(7);
   expect(mocks.patch).not.toHaveBeenCalled();
   await press("Đặt xe này");
-  expect(mocks.patch).toHaveBeenCalledWith("c1", 0, { vehicleId: 7 });
-  expect(tree.root.findByType("BookingFunnel" as never)).toBeDefined();
+  expect(mocks.patch).not.toHaveBeenCalled();
+  expect(tree.root.findByType("BookingFunnel" as never).props.initialVehicleId).toBe(7);
   expect(props.onViewVehicle).toHaveBeenCalledTimes(1);
 });
 
@@ -358,12 +358,14 @@ it("reopens an old car card without patching its stale dates over the saved cust
   mocks.patch.mockResolvedValue({ ...saved, version: 5 });
   mocks.state.mockResolvedValue({ activeFilters: { startAt: saved.slots.startAt, endAt: saved.slots.endAt }, slotEvidence: { startAt: { origin: "CustomerForm", confirmation: "Confirmed", precision: "DateTime" }, endAt: { origin: "CustomerForm", confirmation: "Confirmed", precision: "DateTime" } } });
   await render(); await press("Đặt xe này");
-  expect(mocks.patch).toHaveBeenCalledExactlyOnceWith("c1", 4, { vehicleId: 7 });
+  expect(mocks.patch).not.toHaveBeenCalled();
   const { default: RealFunnel } = await vi.importActual<typeof import("@/features/assistant/components/BookingFunnel")>("@/features/assistant/components/BookingFunnel");
   const funnelProps = tree.root.findByType("BookingFunnel" as never).props as React.ComponentProps<typeof RealFunnel>;
   expect(funnelProps.initialPeriod).toEqual(oldPeriod);
   await act(async () => tree.update(React.createElement(RealFunnel, funnelProps)));
-  const fields = tree.root.findAllByType("TextInput" as never);
+  expect(mocks.patch).not.toHaveBeenCalled();
+  const { default: RentalField } = await import("@/features/assistant/components/AssistantRentalField");
+  const fields = tree.root.findAllByType(RentalField);
   expect(fields[0]!.props.value).toBe("2099-11-21");
   expect(fields[1]!.props.value).toBe("09:00");
   expect(fields[2]!.props.value).toBe("2099-11-24");

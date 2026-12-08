@@ -26,7 +26,10 @@ export default function OutstandingSurchargePayment({ booking, report, role, onU
       const updated = await settleCheckoutSurcharges(booking.id, { action, expectedVersion: report.version ?? 1, ...(action === "ConfirmExternal" ? { note: note.trim() } : {}) });
       await onUpdated?.(); setNote("");
       if (action === "Wallet" && (updated.outstandingSurchargeAmount ?? 0) > 0) setError(t("booking:checkout.outstandingWalletInsufficient"));
-    } catch (e) { setError(getApiErrorMessage(e, t("booking:checkout.outstandingUpdateError"))); }
+    } catch (e) {
+      setError(getApiErrorMessage(e, t("booking:checkout.outstandingUpdateError")));
+      try { await onUpdated?.(); } catch { /* Keep the payment error and draft available for retry. */ }
+    }
     finally { lock.current = false; setBusy(false); }
   }
   if (amount <= 0 || !["Returned", "Completed"].includes(booking.status)) return null;
@@ -58,7 +61,7 @@ export default function OutstandingSurchargePayment({ booking, report, role, onU
     </> : null}
 
     {booking.status === "Returned" ? <DetailNotice title={t("mobile:inspection.outstanding.nextStepTitle")} tone="brand">
-      {role === "Owner" ? t("mobile:inspection.outstanding.nextStepOwner") : t("mobile:inspection.outstanding.nextStepCustomer")}
+      {t(role === "Owner" && external > 0 ? "booking:phases.checkoutHint.receiveMoney" : "booking:phases.checkoutHint.payment")}
     </DetailNotice> : null}
     {error ? <Text accessibilityRole="alert" style={{ color: theme.danger, fontFamily: font.medium, fontSize: 10.5, lineHeight: 15 }}>{error}</Text> : null}
   </View>;

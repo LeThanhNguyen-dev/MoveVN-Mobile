@@ -7,6 +7,7 @@ import { themes } from "@/theme/tokens";
 import type { BookingDraft } from "@/features/assistant/assistantService";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+vi.mock("lucide-react-native", () => Object.fromEntries(["CalendarDays", "ChevronLeft", "ChevronRight", "Clock3", "X"].map(name => [name, name])));
 const mocks = vi.hoisted(() => ({ get: vi.fn(), state: vi.fn(), patch: vi.fn(), prepare: vi.fn(), confirm: vi.fn(), payment: vi.fn(), status: vi.fn(), open: vi.fn() }));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", TextInput: "TextInput", Pressable: "Pressable", ScrollView: "ScrollView", ActivityIndicator: "ActivityIndicator",
@@ -18,6 +19,8 @@ vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }
 vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (_err: unknown, fallback: string) => fallback }));
 vi.mock("@/features/vehicles/components/RentalPeriodSheet", () => ({ default: "RentalPeriodSheet" }));
 vi.mock("@/features/locations/components/AddressAutocomplete", () => ({ default: "AddressAutocomplete" }));
+// Isolate the funnel's date validation from the calendar/time picker UI.
+vi.mock("@/features/assistant/components/AssistantRentalField", () => ({ default: ({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) => React.createElement("TextInput", { value, onChangeText: onChange, accessibilityLabel: label }) }));
 vi.mock("@/features/assistant/assistantService", () => ({
   assistantFailure: (_err: unknown, fallback: string) => fallback,
   getDraft: mocks.get, getConversationState: mocks.state, patchDraft: mocks.patch, prepareDraft: mocks.prepare,

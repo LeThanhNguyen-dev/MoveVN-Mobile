@@ -3,6 +3,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.stubGlobal("React", React);
+vi.mock("@/services/deviceStorage", () => ({ getItemAsync: vi.fn(async () => null), setItemAsync: vi.fn(async () => {}), deleteItemAsync: vi.fn(async () => {}) }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 const mocks = vi.hoisted(() => ({
@@ -12,10 +13,14 @@ const mocks = vi.hoisted(() => ({
   updateBankInfo: vi.fn(),
   uploadNationalId: vi.fn(),
   refreshAuthSession: vi.fn(),
+  setActiveRole: vi.fn(),
   translate: (key: string) => key,
 }));
 
 vi.mock("@/features/owner/services/ownerService", () => ({ ...mocks }));
+vi.mock("@/features/auth/hooks/useAuth", () => ({ useAuthStore: { getState: () => ({ setActiveRole: mocks.setActiveRole }) } }));
+vi.mock("@/features/owner/screens/OwnerCccdVerificationScreen", () => ({ default: "OwnerCccdVerificationScreen" }));
+vi.mock("@/features/driverLicenses/screens/DriverLicenseScreen", () => ({ default: "DriverLicenseScreen" }));
 vi.mock("@/services/apiClient", () => ({ refreshAuthSession: mocks.refreshAuthSession }));
 vi.mock("@/components/AppText", () => ({ default: ({ children }: { children: React.ReactNode }) => React.createElement("Text", null, children) }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: {
@@ -36,7 +41,7 @@ vi.mock("react-native", () => ({
   ActivityIndicator: "ActivityIndicator", Image: "Image", StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock("lucide-react-native", () => Object.fromEntries(
-  ["AlertTriangle", "ArrowLeft", "Camera", "CheckCircle2", "Clock", "ImagePlus", "RefreshCw"].map((name) => [name, name]),
+  ["AlertTriangle", "ArrowLeft", "ArrowRight", "Camera", "CheckCircle2", "Circle", "CreditCard", "FileBadge", "IdCard", "Clock", "ImagePlus", "RefreshCw"].map((name) => [name, name]),
 ));
 
 import OwnerVerificationScreen from "@/features/owner/screens/OwnerVerificationScreen";
@@ -61,7 +66,7 @@ beforeEach(() => {
   mocks.createApplication.mockResolvedValue({ id: 12, status: "WaitingBankInfo", nextStep: "BankInfo" });
   mocks.updateBankInfo.mockResolvedValue({ ...application, status: "ReadyToSubmit", bankInfoCompleted: true });
   mocks.submitApplication.mockResolvedValue({ status: "Approved", isOwner: true, requiresTokenRefresh: true, nextStep: "OwnerDashboard" });
-  mocks.refreshAuthSession.mockResolvedValue({});
+  mocks.refreshAuthSession.mockResolvedValue({ user: { roles: ["Customer", "Owner"] } });
 });
 
 afterEach(async () => {
@@ -80,25 +85,25 @@ function pressableWithText(key: string) {
       .some((child) => child.children.join("").includes(key)));
 }
 
-it("lets an already verified mobile user save bank details and complete the owner upgrade", async () => {
-  const onBack = await mount();
-  const fields = tree!.root.findAll((node) => node.type as unknown === "TextInput");
-  expect(fields).toHaveLength(3);
-  await act(async () => {
-    fields.find((field) => field.props.accessibilityLabel === "mobile:ownerHome.verification.bankName")!.props.onChangeText("Vietcombank");
-    fields.find((field) => field.props.accessibilityLabel === "mobile:ownerHome.verification.bankAccountNumber")!.props.onChangeText("123456789");
-    fields.find((field) => field.props.accessibilityLabel === "mobile:ownerHome.verification.bankAccountHolderName")!.props.onChangeText("NGUYEN VAN A");
-  });
+it("opens the shared wallet bank setup from the verification overview", async () => {
+  const onOpenWalletBank = vi.fn();
+  await act(async () => { tree = create(React.createElement(OwnerVerificationScreen, { onBack: vi.fn(), onOpenWalletBank })); });
+  await act(async () => pressableWithText("setupBank")!.props.onPress());
+  expect(onOpenWalletBank).toHaveBeenCalledOnce();
+  expect(pressableWithText("upgradeOwner")).toBeUndefined();
+});
 
-  await act(async () => { await pressableWithText("saveBankInfo")!.props.onPress(); });
-  expect(mocks.updateBankInfo).toHaveBeenCalledWith({
-    bankName: "Vietcombank", bankAccountNumber: "123456789", bankAccountHolderName: "NGUYEN VAN A",
-  });
-
+it("refreshes Owner access after all verification requirements are complete", async () => {
+  mocks.getMyApplication.mockResolvedValue({ ...application, bankInfoCompleted: true, driverLicenseVerified: true, emailVerified: true });
+  const onOwnerUpgraded = vi.fn();
+  const onBack = vi.fn();
+  await act(async () => { tree = create(React.createElement(OwnerVerificationScreen, { onBack, onOwnerUpgraded })); });
   await act(async () => { await pressableWithText("upgradeOwner")!.props.onPress(); });
   expect(mocks.submitApplication).toHaveBeenCalledTimes(1);
   expect(mocks.refreshAuthSession).toHaveBeenCalledTimes(1);
-  expect(onBack).toHaveBeenCalledTimes(1);
+  expect(mocks.setActiveRole).toHaveBeenCalledWith("Owner");
+  expect(onOwnerUpgraded).toHaveBeenCalledOnce();
+  expect(onBack).not.toHaveBeenCalled();
 });
 
 it("does not offer the upgrade action before CCCD verification", async () => {

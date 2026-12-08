@@ -63,7 +63,7 @@ function CancellationBookingRow({ booking, onOpen }: { booking: OwnerCancellatio
   const { t, i18n } = useTranslation(); const { theme, styles } = useAnalyticsStyles(); const [expanded, setExpanded] = useState(false);
   const date = useMemo(() => new Intl.DateTimeFormat(getFormatLocale(), { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }), [i18n.resolvedLanguage]);
   return <View style={{ borderWidth: 0.5, borderColor: theme.border, borderRadius: 12, padding: 12, gap: 6 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={t(key("openBooking"), { code: booking.bookingCode })} onPress={onOpen} style={({ pressed }) => [styles.row, { minHeight: 44 }, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t(key("openBookingAria"), { code: booking.bookingCode })} onPress={onOpen} style={({ pressed }) => [styles.row, { minHeight: 44 }, pressed && styles.pressed]}>
       <View style={styles.flex}><AppText style={styles.link}>{booking.bookingCode}</AppText><AppText style={styles.eyebrow}>{booking.vehicleName} · {booking.licensePlate}</AppText></View><ChevronRight size={16} color={theme.brand} />
     </Pressable>
     <AppText style={[styles.amount, { fontSize: 17, color: booking.totalIncome < 0 ? theme.danger : theme.text }]}>{money(booking.totalIncome)}</AppText>
