@@ -9,6 +9,7 @@ import TourOverlay from "@/features/onboarding/components/TourOverlay";
 import { useBookingTour } from "@/features/onboarding/bookingTour";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AccountTabScreen from "@/features/app/screens/AccountTabScreen";
+import AccountReviewsScreen from "@/features/review/screens/AccountReviewsScreen";
 import WalletScreen from "@/features/wallets/screens/WalletScreen";
 import type { WalletTabKey } from "@/features/wallets/navigation/WalletNavigator";
 import UserProfileScreen from "@/features/app/screens/UserProfileScreen";
@@ -47,6 +48,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
   useGpsPublisher();
   const [activeTab, setActiveTab] = useState<CustomerTabKey>("explore");
   const [showProfile, setShowProfile] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [walletInitialTab, setWalletInitialTab] = useState<WalletTabKey>("home");
   const [walletReturnToOwnerVerification, setWalletReturnToOwnerVerification] = useState(false);
@@ -114,7 +116,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
 
   useEffect(() => {
     if (!pendingPush || pendingPush.userId !== user.userId || pendingPush.roleTarget !== "Customer") return;
-    setShowProfile(false); setShowWallet(false); setProfileUserId(null);
+    setShowProfile(false); setShowReviews(false); setShowWallet(false); setProfileUserId(null);
     useFavoriteStore.setState({ open: false });
     if (pendingPush.kind === "chat" && pendingPush.roomId) {
       setChatEntry({ requestId: pendingPush.requestId, roomId: pendingPush.roomId }); setActiveTab("messages");
@@ -196,6 +198,15 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
         />
       ) : showProfile ? (
         <UserProfileScreen onBack={() => setShowProfile(false)} user={user} />
+      ) : showReviews ? (
+        <AccountReviewsScreen onBack={() => setShowReviews(false)} onOpenBooking={(bookingId, bookingRole) => {
+          setShowReviews(false);
+          if (bookingRole !== "Customer") return;
+          setPendingTripId(bookingId);
+          setTripRequest(value => value + 1);
+          setTripsRoute("TripDetail");
+          setActiveTab("trips");
+        }} />
       ) : showWallet ? (
         <View style={[styles.screen, styles.overlayPad]}>
           <WalletScreen initialTab={walletInitialTab} onBack={closeWallet} />
@@ -234,6 +245,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
             ) : (
               <AccountTabScreen
                 onProfilePress={() => setShowProfile(true)}
+                onReviewsPress={() => setShowReviews(true)}
                 onWalletPress={openWallet}
                 ownerVerificationOnOpen={reopenOwnerVerification}
                 onOwnerVerificationOpened={() => setReopenOwnerVerification(false)}

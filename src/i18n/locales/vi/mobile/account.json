@@ -29,6 +29,7 @@
     },
     "menu": {
       "favorites": "Yêu thích",
+      "reviews": "Đánh giá",
       "deals": "Ưu đãi",
       "disputes": "Tranh chấp",
       "stats": "Thống kê",
@@ -63,6 +64,41 @@
     "verify": {
       "cccd": "Xác minh CCCD",
       "gplx": "Xác minh GPLX"
+    },
+    "reviews": {
+      "kicker": "Trải nghiệm của bạn",
+      "title": "Đánh giá của tôi",
+      "subtitle": "Xem đánh giá nhận được và đánh giá bạn đã viết sau mỗi chuyến đi.",
+      "directionLabel": "Loại đánh giá",
+      "roleLabel": "Vai trò của tôi trong chuyến đi",
+      "summaryLabel": "Thống kê đánh giá",
+      "received": "Đánh giá nhận được",
+      "written": "Đánh giá đã viết",
+      "role": { "owner": "Với vai trò chủ xe", "customer": "Với vai trò khách thuê" },
+      "hint": {
+        "received": { "owner": "Khách thuê đánh giá bạn và xe của bạn.", "customer": "Chủ xe đánh giá bạn sau chuyến thuê." },
+        "written": { "owner": "Những đánh giá bạn đã viết cho khách thuê.", "customer": "Những đánh giá bạn đã viết cho chủ xe và xe đã thuê." }
+      },
+      "total": "{{count}} đánh giá",
+      "filteredCount": "{{count}} đánh giá phù hợp",
+      "newest": "Mới nhất trước",
+      "allRatings": "Tất cả",
+      "starCount": "{{count}} sao",
+      "reviewFor": "Bạn đánh giá",
+      "reviewFrom": "Đánh giá từ",
+      "noComment": "Không có nhận xét bằng chữ.",
+      "noMatches": "Chưa có đánh giá phù hợp",
+      "loading": "Đang tải đánh giá…",
+      "loadError": "Không tải được đánh giá. Vui lòng thử lại.",
+      "empty": { "received": "Bạn chưa nhận được đánh giá nào", "written": "Bạn chưa viết đánh giá nào" },
+      "emptyHint": {
+        "received": "Đánh giá sẽ xuất hiện tại đây sau khi chuyến đi hoàn thành.",
+        "written": "Bạn có thể viết đánh giá trong chi tiết chuyến đi sau khi hoàn thành."
+      },
+      "clearRating": "Chọn Tất cả để xem lại các đánh giá khác.",
+      "previous": "Trang trước",
+      "next": "Trang sau",
+      "page": "Trang {{page}} / {{total}}"
     },
     "cccdInfo": {
       "title": "Thông tin CCCD",
