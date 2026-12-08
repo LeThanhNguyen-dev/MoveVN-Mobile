@@ -6,15 +6,18 @@ import { DetailCard, DetailNotice, DetailSectionHeader } from "./detail/BookingD
 import { detailFont as font, useDetailTheme, type DetailPalette } from "@/features/vehicles/components/detail/detailTheme";
 import { bookingFlowGuide, FLOW_STEPS, type FlowRole } from "../bookingFlowGuide";
 import type { BookingResponse, InspectionReportResponse } from "../types";
+import type { BookingPhaseId } from "../bookingPhases";
 
 export default function BookingFlowGuide({
   booking,
   reports,
   role,
+  nextSection,
 }: {
   booking: BookingResponse;
   reports: InspectionReportResponse[];
   role: FlowRole;
+  nextSection?: BookingPhaseId | null;
 }) {
   const { p } = useDetailTheme();
   const { t } = useTranslation();
@@ -85,7 +88,7 @@ export default function BookingFlowGuide({
                 : t("mobile:bookingDetail.flow.waitTitle")
         }
       >
-        {t(`mobile:bookingDetail.flow.next.${guide.key}`, { hours: guide.hours ?? 0 })}
+        {nextSection === "Contract" && ["DepositPaid", "Confirmed"].includes(booking.status) ? t("booking:nextSection.contractHint") : t(`booking:flow.next.${guide.key}`, { hours: guide.hours ?? 0 })}
       </DetailNotice>
     </DetailCard>
   );

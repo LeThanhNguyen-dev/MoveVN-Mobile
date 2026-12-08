@@ -39,10 +39,12 @@ export default function DisputeListScreen({
   onBack,
   onOpenDetail,
   onCreate,
+  initialKeyword = "",
 }: {
   onBack: () => void;
   onOpenDetail: (id: number) => void;
   onCreate: () => void;
+  initialKeyword?: string;
 }) {
   const { theme, mode } = useTheme();
   const { t } = useTranslation();
@@ -55,8 +57,8 @@ export default function DisputeListScreen({
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [fineStatusFilter, setFineStatusFilter] = useState("");
-  const [keywordDraft, setKeywordDraft] = useState("");
-  const [keyword, setKeyword] = useState("");
+  const [keywordDraft, setKeywordDraft] = useState(initialKeyword);
+  const [keyword, setKeyword] = useState(initialKeyword);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 

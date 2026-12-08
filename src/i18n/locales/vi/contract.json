@@ -27,6 +27,7 @@
     "System": "Hệ thống"
   },
   "drawer": {
+    "readHint": "Kéo xuống để đọc toàn bộ nội dung hợp đồng.",
     "scrollHint": "Kéo xuống để đọc toàn bộ hợp đồng rồi ký",
     "close": "Đóng",
     "history": "Lịch sử hợp đồng ({{count}})",

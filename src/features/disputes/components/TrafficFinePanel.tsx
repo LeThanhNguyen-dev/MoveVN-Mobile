@@ -32,9 +32,13 @@ type ProofAsset = { uri: string; name: string; mime: string; size?: number | nul
 export default function TrafficFinePanel({
   dispute,
   onChange,
+  onBusyChange,
+  disabled = false,
 }: {
   dispute: DisputeDetailResponse;
   onChange: (detail: DisputeDetailResponse) => void;
+  onBusyChange?: (busy: boolean) => void;
+  disabled?: boolean;
 }) {
   const { theme, mode } = useTheme();
   const { t } = useTranslation();
@@ -46,6 +50,7 @@ export default function TrafficFinePanel({
   const [files, setFiles] = useState<ProofAsset[]>([]);
   const actionLock = useRef(false);
   const [busy, setBusy] = useState(false);
+  const pendingAction = busy || disabled;
   const [error, setError] = useState("");
 
   const fine = dispute.trafficFine;
@@ -53,7 +58,7 @@ export default function TrafficFinePanel({
     return (
       <View style={styles.oldBox}>
         <Text style={styles.title}>{t("disputes:trafficFine.legacyTitle")}</Text>
-        <Text style={styles.body}>{t("mobile:dispute.fine.legacyDescription")}</Text>
+        <Text style={styles.body}>{t("disputes:trafficFine.legacyDescription")}</Text>
       </View>
     );
   }
@@ -64,6 +69,7 @@ export default function TrafficFinePanel({
   const pending = fine.paymentProofs.find((p) => p.status === "Pending");
 
   async function pickFiles() {
+    if (pendingAction) return;
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
@@ -83,11 +89,12 @@ export default function TrafficFinePanel({
     action: "respond" | "payment-proof" | "confirm-owner-receipt",
     extra: { acceptResponsibility?: boolean } = {},
   ) {
-    if (actionLock.current) return;
+    if (actionLock.current || disabled) return;
     const current = fine;
     if (!current) return;
     actionLock.current = true;
     setBusy(true);
+    onBusyChange?.(true);
     setError("");
     try {
       let evidence: { urls: string[]; tokens: string[] } | undefined;
@@ -128,6 +135,7 @@ export default function TrafficFinePanel({
     } finally {
       actionLock.current = false;
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 
@@ -179,15 +187,15 @@ export default function TrafficFinePanel({
       <Text style={styles.muted}>
         {fine.hasConfirmedRentalTimes
           ? t("disputes:trafficFine.rentalPeriodConfirmed")
-          : t("mobile:dispute.fine.rentalEstimated")}{" "}
+          : t("disputes:trafficFine.rentalPeriodEstimated")}{" "}
         {fine.matchesRentalPeriod
           ? t("disputes:trafficFine.rentalPeriodMatch")
           : t("disputes:trafficFine.rentalPeriodMismatch")}
       </Text>
       <Text style={styles.body}>
         {fine.paymentMode === "ReimburseOwner"
-          ? t("mobile:dispute.fine.paymentModeReimburse")
-          : t("mobile:dispute.fine.paymentModeDirect")}
+          ? t("disputes:trafficFine.paymentModeReimburse")
+          : t("disputes:trafficFine.paymentModeDirect")}
         {t("disputes:trafficFine.trackingNote")}
       </Text>
       {fine.ownerPaidAt ? (
@@ -216,7 +224,7 @@ export default function TrafficFinePanel({
         </Text>
       ) : null}
       {fine.rejectionReason ? (
-        <Text style={styles.warn}>{t("mobile:dispute.fine.rejectionReason", { reason: fine.rejectionReason })}</Text>
+        <Text style={styles.warn}>{t("disputes:trafficFine.rejectionReason", { reason: fine.rejectionReason })}</Text>
       ) : null}
 
       {fine.paymentProofs.length > 0 ? (
@@ -254,15 +262,17 @@ export default function TrafficFinePanel({
         <View style={styles.actions}>
           <Text style={styles.body}>{t("disputes:trafficFine.acceptanceHint")}</Text>
           <Text style={styles.label}>{t("mobile:dispute.fine.dissentReasonLabel")}</Text>
-          <TextInput value={note} onChangeText={setNote} maxLength={2000} multiline style={[styles.input, styles.multiline]} />
+          <TextInput editable={!pendingAction} value={note} onChangeText={setNote} maxLength={2000} multiline style={[styles.input, styles.multiline]} />
           <View style={styles.actionRow}>
-            <Pressable disabled={busy} onPress={() => void act("respond", { acceptResponsibility: true })} style={[styles.primaryButton, styles.rowButton]}>
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: pendingAction, busy }} disabled={pendingAction} onPress={() => void act("respond", { acceptResponsibility: true })} style={[styles.primaryButton, styles.rowButton, pendingAction && styles.disabled]}>
               {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:trafficFine.accept")}</Text>}
             </Pressable>
             <Pressable
-              disabled={busy || !note.trim()}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: pendingAction || !note.trim(), busy }}
+              disabled={pendingAction || !note.trim()}
               onPress={() => void act("respond", { acceptResponsibility: false })}
-              style={[styles.secondaryButton, styles.rowButton, (busy || !note.trim()) && styles.disabled]}
+              style={[styles.secondaryButton, styles.rowButton, (pendingAction || !note.trim()) && styles.disabled]}
             >
               <Text style={styles.secondaryText}>{t("disputes:trafficFine.dispute")}</Text>
             </Pressable>
@@ -283,17 +293,18 @@ export default function TrafficFinePanel({
           </Text>
           <Text style={styles.body}>{t("disputes:trafficFine.amountToProve", { amount: formatDisputeMoney(fine.amount) })}</Text>
           <Text style={styles.label}>{t("mobile:dispute.fine.paidAtLabel")}</Text>
-          <TextInput value={paidAt} onChangeText={setPaidAt} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
+          <TextInput editable={!pendingAction} value={paidAt} onChangeText={setPaidAt} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
           <Text style={styles.label}>{t("disputes:trafficFine.referenceLabel")}</Text>
-          <TextInput value={reference} onChangeText={setReference} maxLength={150} style={styles.input} />
-          <Pressable onPress={() => void pickFiles()} style={styles.secondaryButton}>
+          <TextInput editable={!pendingAction} value={reference} onChangeText={setReference} maxLength={150} style={styles.input} />
+          <Pressable accessibilityRole="button" disabled={pendingAction} onPress={() => void pickFiles()} style={styles.secondaryButton}>
             <Text style={styles.secondaryText}>{t("mobile:dispute.fine.pickProof", { count: files.length, max: 6 })}</Text>
           </Pressable>
-          <PhotoPreview photos={files} disabled={busy} onRemove={index => setFiles(prev => prev.filter((_, i) => i !== index))} />
+          <PhotoPreview photos={files} disabled={pendingAction} onRemove={index => setFiles(prev => prev.filter((_, i) => i !== index))} />
           <Pressable
-            disabled={busy || !validProofAssets(files) || !parseVietnamDateTime(paidAt) || !reference.trim()}
+            accessibilityRole="button"
+            disabled={pendingAction || !validProofAssets(files) || !parseVietnamDateTime(paidAt) || !reference.trim()}
             onPress={() => void act("payment-proof")}
-            style={[styles.primaryButton, (busy || !validProofAssets(files) || !parseVietnamDateTime(paidAt) || !reference.trim()) && styles.disabled]}
+            style={[styles.primaryButton, (pendingAction || !validProofAssets(files) || !parseVietnamDateTime(paidAt) || !reference.trim()) && styles.disabled]}
           >
             {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:trafficFine.submitProof")}</Text>}
           </Pressable>
@@ -301,7 +312,7 @@ export default function TrafficFinePanel({
       ) : null}
 
       {owner && fine.paymentMode === "ReimburseOwner" && pending && !pending.ownerReceiptConfirmedAt ? (
-        <Pressable disabled={busy} onPress={() => void act("confirm-owner-receipt")} style={[styles.primaryButton, busy && styles.disabled]}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: pendingAction, busy }} disabled={pendingAction} onPress={() => void act("confirm-owner-receipt")} style={[styles.primaryButton, pendingAction && styles.disabled]}>
           {busy ? (
             <ActivityIndicator color="#fff" size="small" />
           ) : (
@@ -317,9 +328,9 @@ export default function TrafficFinePanel({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    box: { gap: 8, borderWidth: 1, borderColor: "#BAE6FD", backgroundColor: theme.surface, borderRadius: 12, padding: 12 },
-    oldBox: { gap: 6, borderWidth: 1, borderColor: "#FCD34D", backgroundColor: "#FFFBEB", borderRadius: 12, padding: 12 },
-    headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    box: { gap: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 14, padding: 16 },
+    oldBox: { gap: 8, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 14, padding: 16 },
+    headerRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
     title: { color: theme.text, fontSize: 14, fontWeight: "800", flex: 1 },
     badge: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4, flexShrink: 0 },
     dot: { width: 7, height: 7, borderRadius: 4 },
@@ -328,8 +339,8 @@ const createStyles = (theme: Theme) =>
     kv: { gap: 1 },
     muted: { color: theme.muted, fontSize: 12 },
     value: { color: theme.text, fontSize: 13, fontWeight: "600" },
-    body: { color: theme.text, fontSize: 13, lineHeight: 19 },
-    warn: { color: "#92400e", backgroundColor: "#FEF3C7", fontSize: 12, borderRadius: 8, padding: 8 },
+    body: { color: theme.text, fontSize: 14, lineHeight: 22 },
+    warn: { color: theme.text, backgroundColor: theme.surfaceAlt, fontSize: 13, lineHeight: 21, borderRadius: 10, padding: 12 },
     error: { color: theme.danger, fontSize: 12, fontWeight: "600" },
     proofs: { gap: 8 },
     proof: { gap: 4, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 10 },
@@ -346,11 +357,11 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
     },
     multiline: { minHeight: 70, textAlignVertical: "top" },
-    actionRow: { flexDirection: "row", gap: 8 },
-    rowButton: { flex: 1 },
-    primaryButton: { borderRadius: 12, backgroundColor: theme.brand, paddingVertical: 12, alignItems: "center" },
-    primaryText: { color: "#fff", fontSize: 13, fontWeight: "800" },
-    secondaryButton: { borderRadius: 12, borderWidth: 1, borderColor: theme.brandBorder, paddingVertical: 12, alignItems: "center" },
-    secondaryText: { color: theme.brand, fontSize: 13, fontWeight: "800" },
+    actionRow: { gap: 10 },
+    rowButton: { width: "100%" },
+    primaryButton: { minHeight: 48, borderRadius: 10, backgroundColor: theme.brand, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
+    primaryText: { color: theme.onBrand, fontSize: 14, fontWeight: "600", textAlign: "center", lineHeight: 20 },
+    secondaryButton: { minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: theme.brandBorder, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
+    secondaryText: { color: theme.brand, fontSize: 14, fontWeight: "600", textAlign: "center", lineHeight: 20 },
     disabled: { opacity: 0.4 },
   });

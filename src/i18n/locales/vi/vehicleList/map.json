@@ -7,7 +7,7 @@
     "distanceFromPickup": "Cách điểm chọn {{distance}} km",
     "mapTitle": "Bản đồ xe",
     "mapCount": "{{located}} xe có vị trí / {{total}} xe phù hợp",
-    "loadError": "Không tải được xe trên bản đồ. Hãy thử lại bộ lọc.",
+    "loadError": "Không tải được xe trên bản đồ. Vui lòng thử lại.",
     "choosePickupForRadius": "Chọn địa chỉ nhận xe trong bộ lọc để xem vòng tròn bán kính.",
     "pickupPoint": "Điểm nhận xe bạn chọn",
     "listTitle": "Xe trên bản đồ",

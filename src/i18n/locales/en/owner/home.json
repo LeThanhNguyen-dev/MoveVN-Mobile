@@ -1,5 +1,17 @@
 {
   "home": {
+    "finance": {
+      "title": "Payments to review",
+      "description": "Review held rental deposits, surcharges and bank transfers.",
+      "error": "Unable to load payment reconciliation alerts.",
+      "held": "Completed bookings with held rental deposits",
+      "surcharge": "Bookings with unpaid / unconfirmed surcharges",
+      "withdrawal": "Bank transfers being processed",
+      "filter": {
+        "EscrowHeld": "Completed bookings with held rental deposits",
+        "SurchargeOutstanding": "Bookings with unpaid / unconfirmed surcharges"
+      }
+    },
     "header": {
       "eyebrow": "Vehicle owner space",
       "title": "Vehicle owner overview",

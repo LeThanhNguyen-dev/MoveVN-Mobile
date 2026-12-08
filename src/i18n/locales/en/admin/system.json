@@ -268,7 +268,8 @@
       "dispute": "Disputes / traffic fines",
       "ownerProfile": "Owner profiles",
       "customerProfile": "Customer profiles",
-      "systemConfig": "Configuration"
+      "systemConfig": "Configuration",
+      "vehicle": "Vehicles"
     },
     "sources": {
       "Business": "Business operations",
@@ -375,7 +376,10 @@
       "DeleteUser": "Account deleted",
       "RestoreUser": "Account restored",
       "ChangeStatus": "Account status changed",
-      "RevokeSession": "Sign-in session revoked"
+      "RevokeSession": "Sign-in session revoked",
+      "Vehicle__Update": "Update vehicle information",
+      "Vehicle__StatusChanged": "Change vehicle status",
+      "Sponsor__ObligationReversed": "Reverse sponsor obligation on cancellation"
     },
     "role": {
       "Admin": "Admin",
@@ -394,7 +398,8 @@
       "CustomerProfile": "Customer profile",
       "SystemConfig": "System configuration",
       "Payment": "Payment",
-      "Dispute": "Dispute"
+      "Dispute": "Dispute",
+      "Vehicle": "Vehicle"
     },
     "status": {
       "Submitted": "Pending case verification",
@@ -435,7 +440,8 @@
       "NeedMoreEvidence": "Awaiting more evidence",
       "Escalated": "Escalated to admin",
       "DecisionIssued": "Awaiting result confirmation",
-      "AwaitingExternalSettlement": "Awaiting settlement confirmation"
+      "AwaitingExternalSettlement": "Awaiting settlement confirmation",
+      "Hidden": "Hidden"
     },
     "field": {
       "status": "Status",
@@ -562,7 +568,49 @@
       "resolvedat": "Resolved at",
       "resolvedby": "Resolved by",
       "closedat": "Closed at",
-      "closedby": "Closed by"
+      "closedby": "Closed by",
+      "year": "Year",
+      "description": "Description",
+      "descriptionen": "English description",
+      "address": "Address",
+      "areaid": "Area ID",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "deliveryfreeradiuskm": "Free delivery radius (km)",
+      "deliveryfeeperkm": "Delivery fee per km",
+      "deliverymaxradiuskm": "Maximum delivery radius (km)",
+      "priceperday": "Daily rental price",
+      "depositpercent": "Deposit (%)",
+      "securityrequiresdeposit": "Security deposit required",
+      "securitydepositamount": "Security deposit",
+      "featureids": "Feature IDs",
+      "surchargepolicies": "Surcharge policies",
+      "includedkm": "Included mileage",
+      "allowancescope": "Allowance scope",
+      "lategracehours": "Late return grace hours",
+      "latedaythresholdhours": "Late return daily threshold (hours)",
+      "latedailyrate": "Daily late return fee",
+      "maxamount": "Maximum fee",
+      "calculationmethod": "Calculation method",
+      "unitprice": "Unit price",
+      "isactive": "Active",
+      "name": "Name",
+      "brandid": "Brand ID",
+      "modelid": "Model ID",
+      "variantid": "Variant ID",
+      "vehicletype": "Vehicle type",
+      "pricing": "Pricing settings",
+      "pricingmode": "Pricing mode",
+      "fixedpriceperday": "Fixed daily price",
+      "autominprice": "Minimum automatic price",
+      "automaxprice": "Maximum automatic price",
+      "approvedby": "Approved by",
+      "approvedat": "Approved at",
+      "moderationholdreportid": "Moderation hold report ID",
+      "cancelled": "Cancelled obligations",
+      "flaggedforrecovery": "Obligations flagged for recovery",
+      "budgetreleased": "Budget released",
+      "requiremanualapproval": "Manual approval required"
     },
     "transaction": {
       "BookingDeposit": "Booking deposit payment",
@@ -903,6 +951,7 @@
       "managePrompts": "Manage prompts",
       "drawerDescription": "Configure how the task runs: model, key, prompt and parameters.",
       "vehicleChatbotHint": "The vehicle chatbot requires an enabled chat model with JSON support.",
+      "chatbotProvidersHint": "Supports Groq, Gemini, OpenRouter, OrcaRouter and Cerebras. OrcaRouter/Cerebras require a Base URL and an active API key.",
       "stepModelHint": "The step model must support tool calling.",
       "stopSequencesHint": "Separate values with commas.",
       "fallbackOrderHint": "Breaks ties when priorities match.",
@@ -910,6 +959,9 @@
     },
     "providers": {
       "title": "Providers",
+      "orcaUrlHint": "Enter the OrcaRouter API Base URL. The chatbot appends /chat/completions when sending requests.",
+      "cerebrasUrlHint": "Cerebras Base URL: https://api.cerebras.ai/v1. Add a Cerebras key under API keys to connect the chatbot and AI Search.",
+      "createCerebras": "Add Cerebras",
       "description": "LLM providers, keys, models and usage.",
       "create": "Add provider",
       "searchPlaceholder": "Search provider, code or base URL...",
@@ -947,6 +999,15 @@
     },
     "models": {
       "title": "Models",
+      "remove": "Remove model",
+      "createCerebrasQwen": "Add Qwen 3.8 27B",
+      "createCerebrasOss": "Add GPT OSS 120B",
+      "deleteConfirm": "Remove {{name}} from the system? You can add the model again when needed.",
+      "deleteConfigs": "{{count}} configurations using this model will be removed. Other models and backup configurations will be kept.",
+      "deleteSteps": "{{count}} configurations using this step model will return to their primary model.",
+      "noBackup": "These tasks will have no enabled configuration: {{tasks}}. Add a replacement configuration to continue using them.",
+      "deleteSuccess": "Model and its related configurations removed.",
+      "deleteFailed": "Could not remove the model. Please try again.",
       "description": "Models by provider with JSON, tools and streaming capabilities.",
       "create": "Add model",
       "emptyTitle": "No models yet",

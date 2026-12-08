@@ -268,7 +268,8 @@
       "dispute": "Khiếu nại / phạt nguội",
       "ownerProfile": "Hồ sơ chủ xe",
       "customerProfile": "Hồ sơ khách hàng",
-      "systemConfig": "Cấu hình"
+      "systemConfig": "Cấu hình",
+      "vehicle": "Xe"
     },
     "sources": {
       "Business": "Nghiệp vụ hệ thống",
@@ -375,7 +376,10 @@
       "DeleteUser": "Xóa tài khoản",
       "RestoreUser": "Khôi phục tài khoản",
       "ChangeStatus": "Đổi trạng thái tài khoản",
-      "RevokeSession": "Thu hồi phiên đăng nhập"
+      "RevokeSession": "Thu hồi phiên đăng nhập",
+      "Vehicle__Update": "Chỉnh sửa thông tin xe",
+      "Vehicle__StatusChanged": "Thay đổi trạng thái xe",
+      "Sponsor__ObligationReversed": "Xử lý nghĩa vụ tài trợ khi hủy đơn"
     },
     "role": {
       "Admin": "Quản trị",
@@ -394,7 +398,8 @@
       "CustomerProfile": "Hồ sơ khách hàng",
       "SystemConfig": "Cấu hình hệ thống",
       "Payment": "Thanh toán",
-      "Dispute": "Khiếu nại"
+      "Dispute": "Khiếu nại",
+      "Vehicle": "Xe"
     },
     "status": {
       "Submitted": "Chờ xác minh hồ sơ",
@@ -435,7 +440,8 @@
       "NeedMoreEvidence": "Chờ bổ sung",
       "Escalated": "Chuyển Admin",
       "DecisionIssued": "Chờ xác nhận kết quả",
-      "AwaitingExternalSettlement": "Chờ xác nhận quyết toán"
+      "AwaitingExternalSettlement": "Chờ xác nhận quyết toán",
+      "Hidden": "Đã ẩn"
     },
     "field": {
       "status": "Trạng thái",
@@ -562,7 +568,49 @@
       "resolvedat": "Thời điểm xử lý",
       "resolvedby": "Người xử lý",
       "closedat": "Thời điểm đóng hồ sơ",
-      "closedby": "Người đóng hồ sơ"
+      "closedby": "Người đóng hồ sơ",
+      "year": "Năm sản xuất",
+      "description": "Mô tả",
+      "descriptionen": "Mô tả tiếng Anh",
+      "address": "Địa chỉ",
+      "areaid": "Mã khu vực",
+      "latitude": "Vĩ độ",
+      "longitude": "Kinh độ",
+      "deliveryfreeradiuskm": "Bán kính giao xe miễn phí (km)",
+      "deliveryfeeperkm": "Phí giao xe mỗi km",
+      "deliverymaxradiuskm": "Bán kính giao xe tối đa (km)",
+      "priceperday": "Giá thuê mỗi ngày",
+      "depositpercent": "Tỷ lệ đặt cọc (%)",
+      "securityrequiresdeposit": "Yêu cầu tiền thế chấp",
+      "securitydepositamount": "Tiền thế chấp",
+      "featureids": "Mã tiện ích",
+      "surchargepolicies": "Chính sách phụ phí",
+      "includedkm": "Số km miễn phí",
+      "allowancescope": "Phạm vi miễn phí",
+      "lategracehours": "Số giờ trả trễ được miễn",
+      "latedaythresholdhours": "Ngưỡng tính một ngày trả trễ",
+      "latedailyrate": "Phí trả trễ mỗi ngày",
+      "maxamount": "Mức phí tối đa",
+      "calculationmethod": "Cách tính",
+      "unitprice": "Đơn giá",
+      "isactive": "Đang áp dụng",
+      "name": "Tên",
+      "brandid": "Mã hãng xe",
+      "modelid": "Mã mẫu xe",
+      "variantid": "Mã phiên bản xe",
+      "vehicletype": "Loại xe",
+      "pricing": "Thiết lập giá",
+      "pricingmode": "Chế độ giá",
+      "fixedpriceperday": "Giá cố định mỗi ngày",
+      "autominprice": "Giá tự động tối thiểu",
+      "automaxprice": "Giá tự động tối đa",
+      "approvedby": "Người duyệt xe",
+      "approvedat": "Thời điểm duyệt xe",
+      "moderationholdreportid": "Mã báo cáo giữ kiểm duyệt",
+      "cancelled": "Số nghĩa vụ đã hủy",
+      "flaggedforrecovery": "Số nghĩa vụ chờ thu hồi",
+      "budgetreleased": "Đã giải phóng ngân sách",
+      "requiremanualapproval": "Cần duyệt thủ công"
     },
     "transaction": {
       "BookingDeposit": "Thanh toán cọc booking",
@@ -903,6 +951,7 @@
       "managePrompts": "Quản lý prompt",
       "drawerDescription": "Cấu hình cách chạy tác vụ: model, key, prompt và tham số.",
       "vehicleChatbotHint": "Chatbot xe yêu cầu model chat đang bật và hỗ trợ JSON.",
+      "chatbotProvidersHint": "Hỗ trợ Groq, Gemini, OpenRouter, OrcaRouter và Cerebras. OrcaRouter/Cerebras cần Base URL và API key đang bật.",
       "stepModelHint": "Model lập bước phải hỗ trợ tool calling.",
       "stopSequencesHint": "Phân tách bằng dấu phẩy.",
       "fallbackOrderHint": "Dùng để phá hoà khi priority trùng.",
@@ -910,6 +959,9 @@
     },
     "providers": {
       "title": "Nhà cung cấp",
+      "orcaUrlHint": "Nhập Base URL API OrcaRouter. Hệ thống tự thêm /chat/completions khi gọi chatbot.",
+      "cerebrasUrlHint": "Base URL Cerebras: https://api.cerebras.ai/v1. Thêm key Cerebras trong mục API key để kết nối chatbot và AI Search.",
+      "createCerebras": "Thêm Cerebras",
       "description": "Nhà cung cấp LLM, key, model và mức sử dụng.",
       "create": "Thêm provider",
       "searchPlaceholder": "Tìm provider, mã hoặc base URL...",
@@ -947,6 +999,15 @@
     },
     "models": {
       "title": "Model",
+      "remove": "Gỡ model",
+      "createCerebrasQwen": "Thêm Qwen 3.8 27B",
+      "createCerebrasOss": "Thêm GPT OSS 120B",
+      "deleteConfirm": "Gỡ model {{name}} khỏi hệ thống? Bạn có thể thêm lại model khi cần.",
+      "deleteConfigs": "{{count}} cấu hình dùng model này sẽ bị gỡ. Các model và cấu hình dự phòng khác được giữ lại.",
+      "deleteSteps": "{{count}} cấu hình dùng model này để lập bước sẽ trở về dùng model chính.",
+      "noBackup": "Các tác vụ sau sẽ không còn cấu hình đang bật: {{tasks}}. Hãy thêm cấu hình thay thế để tiếp tục sử dụng.",
+      "deleteSuccess": "Đã gỡ model và dọn các cấu hình liên quan.",
+      "deleteFailed": "Không thể gỡ model. Vui lòng thử lại.",
       "description": "Model theo provider và năng lực JSON, tools, streaming.",
       "create": "Thêm model",
       "emptyTitle": "Chưa có model",

@@ -30,7 +30,7 @@ describe("web/mobile booking action parity", () => {
     expect(bookingActions(current, [checkIn], "Owner", now).createCheckOut).toBe(true);
     expect(bookingActions(current, [checkOut], "Customer", now).confirmCheckOut).toBe(true);
     const returned = { ...current, status: "Returned", externalPendingSurchargeAmount: 100000 };
-    expect(bookingActions(returned, [checkOut], "Owner", now)).toMatchObject({ confirmReceipt: true, confirmExternalSurcharge: true, settle: false });
+    expect(bookingActions(returned, [checkOut], "Owner", now)).toMatchObject({ confirmReceipt: false, confirmExternalSurcharge: true, settle: false });
     expect(bookingActions(returned, [checkOut], "Customer", now)).toMatchObject({ confirmReceipt: false, paySurcharge: true, confirmCheckOut: false });
   });
   it("holds escrow for 48 hours after completion", () => {

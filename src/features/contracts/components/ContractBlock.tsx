@@ -48,6 +48,7 @@ export default function ContractBlock({
   userId,
   canManage,
   onChanged,
+  onContractsLoaded,
 }: {
   bookingId: number;
   bookingStatus?: string;
@@ -55,6 +56,7 @@ export default function ContractBlock({
   userId: number;
   canManage: boolean;
   onChanged?: () => void;
+  onContractsLoaded?: (contracts: ContractSummary[]) => void;
 }) {
   const { theme } = useTheme();
   const { t } = useTranslation();
@@ -81,13 +83,14 @@ export default function ContractBlock({
 
   const load = useCallback(async () => {
     try {
-      setContracts(await getContractsByBooking(bookingId)); setLoadError("");
+      const items = await getContractsByBooking(bookingId);
+      setContracts(items); onContractsLoaded?.(items); setLoadError("");
     } catch (error) {
       setLoadError(getApiErrorMessage(error, t("mobile:contract.block.loadFailed")));
     } finally {
       setLoading(false);
     }
-  }, [bookingId, t]);
+  }, [bookingId, onContractsLoaded, t]);
 
   useEffect(() => {
     const timer = setInterval(() => { if (!actionLock.current) void load(); }, 30000);

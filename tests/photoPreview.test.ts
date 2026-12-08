@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { themes } from "@/theme/tokens";
 
 vi.stubGlobal("React", React);
+vi.mock("lucide-react-native", () => ({ X: "X" }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 vi.mock("react-native", () => ({ Image: "Image", Modal: "Modal", Pressable: "Pressable", View: "View", Text: "Text", ActivityIndicator: "ActivityIndicator", StyleSheet: { create: (value: unknown) => value, absoluteFill: {} } }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }));
