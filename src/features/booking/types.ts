@@ -27,6 +27,7 @@ export interface BookingResponse {
   vehicleName?: string;
   vehicleType?: string | null;
   vehicleImage?: string;
+  vehicleLicensePlate?: string | null;
   ownerId: number;
   ownerName?: string;
   startDate: string;
@@ -49,6 +50,9 @@ export interface BookingResponse {
   escrowSettledAt?: string;
   completedAt?: string | null;
   returnedAt?: string | null;
+  pickupConfirmedAt?: string | null;
+  pickupAutomaticallyConfirmed?: boolean;
+  actualReturnAt?: string | null;
   paymentDueAt?: string;
   pickupAddress: string;
   returnAddress?: string;
@@ -129,6 +133,11 @@ export interface BookingListRequest {
   keyword?: string;
   fromDate?: string;
   toDate?: string;
+  fromAt?: string;
+  toAt?: string;
+  dateBasis?: "RentalPeriod" | "ScheduledPickup" | "ScheduledReturn" | "RecordedRental" | "PickupConfirmed" | "ActualReturn" | "Created";
+  vehicleType?: string;
+  depositStatus?: string;
   page?: number;
   pageSize?: number;
 }

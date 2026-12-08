@@ -26,6 +26,15 @@
       "depositPaid": "Đã cọc",
       "inProgress": "Đang thuê"
     },
+    "dateBasis": {
+      "RentalPeriod": "Khoảng thuê dự kiến",
+      "ScheduledPickup": "Ngày nhận dự kiến",
+      "ScheduledReturn": "Ngày trả dự kiến",
+      "RecordedRental": "Thời gian thuê thực tế",
+      "PickupConfirmed": "Thời điểm nhận xe thực tế",
+      "ActualReturn": "Thời điểm trả xe thực tế",
+      "Created": "Ngày tạo booking"
+    },
     "a11y": {
       "statusFilter": "Bộ lọc trạng thái",
       "openStatusFilter": "Mở bộ lọc trạng thái",
@@ -37,8 +46,11 @@
     "filterSheet": {
       "titleOwner": "Bộ lọc đơn thuê",
       "titleCustomer": "Bộ lọc chuyến đi",
-      "subtitle": "Chọn một trạng thái · áp dụng ngay",
+      "subtitle": "Tìm theo xe, trạng thái và thời gian",
       "reset": "Xóa lọc"
+    },
+    "filterStatus": {
+      "returnQueue": "Chờ hoàn tất"
     },
     "searchSheet": {
       "titleOwner": "Tìm đơn thuê",
@@ -96,6 +108,11 @@
       "profile": "Hồ sơ",
       "pendingNote": "Đơn đang chờ bạn duyệt · phản hồi sớm để khách không hủy.",
       "depositDue": "Hạn cọc {{time}}",
+      "pickup": "Nhận xe",
+      "return": "Trả xe",
+      "recorded": "Đã ghi nhận",
+      "autoRecorded": "Tự động xác nhận",
+      "notRecorded": "Chưa ghi nhận thực tế",
       "a11y": {
         "openBooking": "{{vehicle}} · {{code}}",
         "viewProfile": "Xem hồ sơ {{name}}"
@@ -103,12 +120,52 @@
     },
     "search": {
       "field": "Tìm đơn thuê",
-      "keywordPlaceholder": "Mã đơn, tên xe…",
-      "fromLabel": "Từ ngày (YYYY-MM-DD)",
-      "toLabel": "Đến ngày (YYYY-MM-DD)",
+      "keywordPlaceholder": "Mã đơn, tên xe, biển số…",
+      "keywordPlaceholderOwner": "Mã đơn, xe, biển số, khách thuê…",
+      "keywordPlaceholderCustomer": "Mã đơn, xe, biển số…",
+      "plateHint": "Có thể nhập biển số liền hoặc có dấu gạch, ví dụ 51K21846.",
+      "bookingDetails": "Thông tin chuyến đi",
+      "status": "Trạng thái chuyến đi",
+      "vehicleType": "Loại xe",
+      "allVehicleTypes": "Tất cả loại xe",
+      "car": "Ô tô",
+      "motorbike": "Xe máy",
+      "depositStatus": "Tình trạng cọc",
+      "allPayments": "Tất cả tình trạng",
+      "depositPaid": "Đã thanh toán cọc",
+      "depositPartial": "Thanh toán một phần",
+      "depositUnpaid": "Chưa thanh toán",
+      "timeRange": "Khoảng thời gian",
+      "dateBasis": "Lọc khoảng thời gian theo",
+      "fromDate": "Từ ngày",
+      "toDate": "Đến ngày",
+      "fromTime": "Giờ bắt đầu",
+      "toTime": "Giờ kết thúc",
+      "timezone": "Múi giờ Việt Nam · mặc định 00:00–23:59",
+      "quickRange": "Lọc nhanh",
+      "presets": {
+        "today": "Hôm nay",
+        "week": "7 ngày",
+        "month": "Tháng này"
+      },
+      "clear": "Xóa bộ lọc",
+      "recordedHelp": "Tìm chuyến xe thực sự đang được thuê trong khoảng đã chọn. Chỉ dùng giờ nhận/trả được ghi nhận, không suy ra từ lịch dự kiến.",
       "apply": "Áp dụng bộ lọc",
       "validationDate": "Nhập ngày theo dạng YYYY-MM-DD.",
-      "validationRange": "Ngày bắt đầu không được sau ngày kết thúc."
+      "validationTime": "Nhập giờ theo dạng HH:mm, từ 00:00 đến 23:59.",
+      "validationRange": "Thời điểm bắt đầu không được sau thời điểm kết thúc.",
+      "datePicker": {
+        "hint": "Chọn ngày và giờ theo múi giờ Việt Nam",
+        "chooseDate": "Chọn ngày",
+        "previousMonth": "Tháng trước",
+        "nextMonth": "Tháng sau",
+        "time": "Giờ trong ngày",
+        "hour": "Giờ",
+        "minute": "Phút",
+        "defaultTime": "Mặc định {{time}}",
+        "clear": "Bỏ ngày",
+        "done": "Xác nhận ngày giờ"
+      }
     },
     "legacy": {
       "errorLoad": "Không tải được danh sách đơn thuê.",

@@ -29,6 +29,7 @@
     },
     "menu": {
       "favorites": "Favorites",
+      "reviews": "Reviews",
       "deals": "Deals",
       "disputes": "Disputes",
       "stats": "Statistics",
@@ -63,6 +64,41 @@
     "verify": {
       "cccd": "Verify ID card",
       "gplx": "Verify driver's license"
+    },
+    "reviews": {
+      "kicker": "Your experience",
+      "title": "My reviews",
+      "subtitle": "See reviews you received and wrote after each trip.",
+      "directionLabel": "Review type",
+      "roleLabel": "My role in the trip",
+      "summaryLabel": "Review summary",
+      "received": "Received reviews",
+      "written": "Written reviews",
+      "role": { "owner": "As a vehicle owner", "customer": "As a renter" },
+      "hint": {
+        "received": { "owner": "Reviews renters left about you and your vehicles.", "customer": "Reviews owners left about you after a rental." },
+        "written": { "owner": "Reviews you wrote for your renters.", "customer": "Reviews you wrote for the owners and vehicles you rented." }
+      },
+      "total": "{{count}} reviews",
+      "filteredCount": "{{count}} matching reviews",
+      "newest": "Newest first",
+      "allRatings": "All",
+      "starCount": "{{count}} stars",
+      "reviewFor": "You reviewed",
+      "reviewFrom": "Review from",
+      "noComment": "No written comment.",
+      "noMatches": "No matching reviews",
+      "loading": "Loading reviews…",
+      "loadError": "Could not load reviews. Please try again.",
+      "empty": { "received": "You have not received any reviews yet", "written": "You have not written any reviews yet" },
+      "emptyHint": {
+        "received": "Reviews will appear here when a trip is completed.",
+        "written": "After a trip is completed, you can write a review from its details."
+      },
+      "clearRating": "Select All to see other reviews.",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {{page}} / {{total}}"
     },
     "cccdInfo": {
       "title": "ID card information",

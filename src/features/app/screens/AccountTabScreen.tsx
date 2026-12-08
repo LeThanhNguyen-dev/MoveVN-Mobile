@@ -23,6 +23,7 @@ import {
   Moon,
   Scale,
   ShieldCheck,
+  Star,
   Sun,
   UserPlus,
   UserRound,
@@ -85,6 +86,7 @@ const verificationTotal = 4;
 
 export default function AccountTabScreen({
   onProfilePress,
+  onReviewsPress,
   onWalletPress,
   ownerVerificationOnOpen = false,
   onOwnerVerificationOpened,
@@ -97,6 +99,7 @@ export default function AccountTabScreen({
   onExitDisputes,
 }: {
   onProfilePress: () => void;
+  onReviewsPress?: () => void;
   onWalletPress?: (initialTab?: WalletTabKey, returnToOwnerVerification?: boolean) => void;
   ownerVerificationOnOpen?: boolean;
   onOwnerVerificationOpened?: () => void;
@@ -274,6 +277,7 @@ export default function AccountTabScreen({
       title: t("mobile:account.sections.manage"),
       items: [
         { key: "notifications", label: t("common:notifications.title"), icon: Bell, accent: theme.brand, value: unreadCount > 0 ? t("mobile:account.status.unreadCount", { total: unreadCount }) : undefined, onPress: () => useNotificationStore.setState({ centerOpen: true }) },
+        ...(onReviewsPress ? [{ key: "reviews", label: t("mobile:account.menu.reviews"), icon: Star, accent: "#D99017", onPress: onReviewsPress }] : []),
         ...(canViewOwnerAnalytics && onCalendarPress ? [{ key: "fleet-calendar", label: t("mobile:memberParity.calendar.open"), icon: CalendarDays, accent: theme.brand, onPress: onCalendarPress }] : []),
         { key: "wallet", label: t("account:quickLinks.wallet.title"), icon: Wallet, accent: "#059669", onPress: onWalletPress },
         ...(activeRole === "Customer" && user.roles.includes("Customer") ? [{ key: "favorites", label: t("mobile:account.menu.favorites"), icon: Heart, accent: "#E11D48", onPress: openFavoriteVehicles }] : []),

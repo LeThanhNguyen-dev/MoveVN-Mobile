@@ -5,6 +5,7 @@ import { CalendarCheck, CarFront, LayoutDashboard, MessageSquare, UserRound } fr
 import { BackHandler, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AccountTabScreen from "@/features/app/screens/AccountTabScreen";
+import AccountReviewsScreen from "@/features/review/screens/AccountReviewsScreen";
 import WalletScreen from "@/features/wallets/screens/WalletScreen";
 import OwnerOverviewScreen from "@/features/app/screens/OwnerOverviewScreen";
 import OwnerAnalyticsScreen from "@/features/ownerAnalytics/OwnerAnalyticsScreen";
@@ -39,6 +40,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
   );
   const [activeTab, setActiveTab] = useState<OwnerTabKey>("overview");
   const [showProfile, setShowProfile] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
@@ -63,7 +65,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
   const pendingPush = usePushNavigation(state => state.pending);
   useEffect(() => {
     if (!pendingPush || pendingPush.userId !== user.userId || pendingPush.roleTarget !== "Owner") return;
-    setShowProfile(false); setShowWallet(false); setShowAnalytics(false); setShowCalendar(false); setShowFleet(false); setProfileUserId(null);
+    setShowProfile(false); setShowReviews(false); setShowWallet(false); setShowAnalytics(false); setShowCalendar(false); setShowFleet(false); setProfileUserId(null);
     setTrackingEntry(null);
     if (pendingPush.kind === "chat" && pendingPush.roomId) {
       setChatEntry({ requestId: pendingPush.requestId, roomId: pendingPush.roomId }); setActiveTab("messages");
@@ -139,6 +141,13 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
         />
       ) : showProfile ? (
         <UserProfileScreen onBack={() => setShowProfile(false)} user={user} />
+      ) : showReviews ? (
+        <AccountReviewsScreen onBack={() => setShowReviews(false)} onOpenBooking={(bookingId, bookingRole) => {
+          setShowReviews(false);
+          if (bookingRole !== "Owner") return;
+          setPushBooking({ bookingId, requestId: `review-${bookingId}-${Date.now()}` });
+          setActiveTab("bookings");
+        }} />
       ) : showWallet ? (
         <View style={[styles.screen, styles.overlayPad]}>
           <WalletScreen onBack={() => setShowWallet(false)} />
@@ -175,6 +184,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
             ) : (
               <AccountTabScreen
                 onProfilePress={() => setShowProfile(true)}
+                onReviewsPress={() => setShowReviews(true)}
                 onWalletPress={() => setShowWallet(true)}
                 onAnalyticsPress={() => setShowAnalytics(true)}
                 onCalendarPress={() => setShowCalendar(true)}

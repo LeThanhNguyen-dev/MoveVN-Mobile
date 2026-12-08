@@ -3,6 +3,36 @@ import { endpoints } from "@/services/endpoints";
 import type { ApiResponse } from "@/features/auth/types";
 import i18n from "@/i18n";
 
+export type AccountReviewDirection = "received" | "written";
+export type AccountReviewRole = "owner" | "customer";
+
+export type AccountReviewResponse = ReviewResponse & {
+  revieweeName: string;
+  revieweeAvatar: string | null;
+  bookingCode: string;
+  bookingRole: "Owner" | "Customer";
+  vehicleName: string | null;
+};
+
+export type AccountReviewPage = {
+  items: AccountReviewResponse[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  totalReviews: number;
+  averageRating: number | null;
+  ratingCounts: Record<string, number>;
+};
+
+export async function getMyReviews(direction: AccountReviewDirection, role: AccountReviewRole, page: number, rating?: number, signal?: AbortSignal): Promise<AccountReviewPage> {
+  const response = await apiClient.get<ApiResponse<AccountReviewPage>>(endpoints.reviews.my, {
+    params: { direction, role, page, pageSize: 5, rating }, signal,
+  });
+  if (!response.data.status || !response.data.data) throw new Error(response.data.message || i18n.t("mobile:account.reviews.loadError"));
+  return response.data.data;
+}
+
 export type ReviewReply = { id: number; reviewId: number; replierId: number; replierName: string;
   replierAvatar: string | null; comment: string; createdAt: string; updatedAt: string; version: number };
 
