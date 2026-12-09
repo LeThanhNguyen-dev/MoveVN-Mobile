@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePushNavigation } from "@/features/notifications/pushNavigation";
+import { useLicenseRenewalNavigation } from "@/features/driverLicenses/licenseRenewalNavigation";
+import { getSessionGeneration } from "@/features/auth/hooks/useAuth";
+import DriverLicenseScreen from "@/features/driverLicenses/screens/DriverLicenseScreen";
 import { CalendarCheck, CarFront, LayoutDashboard, MessageSquare, UserRound } from "lucide-react-native";
 import { BackHandler, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -63,6 +66,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
   const [trackingEntry, setTrackingEntry] = useState<{ bookingId: number; vehicleName?: string; requestId: string } | null>(null);
   const [pushBooking, setPushBooking] = useState<{ bookingId: number; requestId: string } | null>(null);
   const pendingPush = usePushNavigation(state => state.pending);
+  const licenseRenewal = useLicenseRenewalNavigation(state => state.pending);
   useEffect(() => {
     if (!pendingPush || pendingPush.userId !== user.userId || pendingPush.roleTarget !== "Owner") return;
     setShowProfile(false); setShowReviews(false); setShowWallet(false); setShowAnalytics(false); setShowCalendar(false); setShowFleet(false); setProfileUserId(null);
@@ -107,7 +111,9 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: theme.background }]}>
-      {showCalendar ? (
+      {licenseRenewal?.userId === user.userId && licenseRenewal.generation === getSessionGeneration() ? (
+        <DriverLicenseScreen key={licenseRenewal.vehicleType ?? "Car"} initialVehicleType={licenseRenewal.vehicleType} onBack={() => useLicenseRenewalNavigation.getState().clear()} />
+      ) : showCalendar ? (
         <OwnerCalendarScreen user={user} onBack={() => setShowCalendar(false)}
           onOpenBooking={bookingId => { setShowCalendar(false); setTrackingEntry(null); setPushBooking({ bookingId, requestId: `calendar-${bookingId}-${Date.now()}` }); setActiveTab("bookings"); }}
           onOpenVehicle={vehicleId => { setShowCalendar(false); setVehicleEntry(value => ({ key: value.key + 1, route: { name: "detail", vehicleId } })); setActiveTab("vehicles"); }} />

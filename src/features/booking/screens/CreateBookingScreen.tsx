@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -16,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import AppText from "@/components/AppText";
 import type { ExploreStackParamList } from "@/navigation/types";
 import {
@@ -53,6 +55,11 @@ import { validatePromotion } from "@/features/promotions/services/promotionServi
 import { getEligibleVouchersForBooking } from "@/features/voucherClaims/services/voucherClaimService";
 import type { EligibleVoucherForBooking } from "@/features/voucherClaims/types";
 import { getApiErrorMessage } from "@/services/apiClient";
+import { getMyDriverLicense } from "@/features/driverLicenses/services/driverLicenseService";
+import type { DriverLicenseStatusResponse } from "@/features/driverLicenses/types";
+import { getLicenseExpiryState } from "@/features/driverLicenses/driverLicenseExpiry";
+import LicenseExpiryNotice from "@/features/driverLicenses/components/LicenseExpiryNotice";
+import DriverLicenseScreen from "@/features/driverLicenses/screens/DriverLicenseScreen";
 
 type CreateRoute = RouteProp<ExploreStackParamList, "CreateBooking">;
 type CreateNav = NativeStackNavigationProp<ExploreStackParamList, "CreateBooking">;
@@ -78,6 +85,20 @@ export default function CreateBookingScreen({
   const [nextAvailableDate, setNextAvailableDate] = useState<string | null>(null);
 
   const [vehicle, setVehicle] = useState<VehicleResponse | null | undefined>(undefined);
+  const [driverLicense, setDriverLicense] = useState<DriverLicenseStatusResponse | null>(null);
+  const [renewLicense, setRenewLicense] = useState(false);
+  const [serverLicenseExpired, setServerLicenseExpired] = useState(false);
+  const bookingLicense = driverLicense?.licenses.find(item => item.vehicleType === vehicle?.vehicleType);
+  const licenseExpired = serverLicenseExpired || getLicenseExpiryState(bookingLicense) === "Expired";
+
+  useEffect(() => {
+    if (renewLicense) return;
+    let cancelled = false;
+    void getMyDriverLicense().then(data => {
+      if (!cancelled) { setDriverLicense(data); setServerLicenseExpired(false); }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [renewLicense]);
   const [busyPeriods, setBusyPeriods] = useState<BusyPeriod[]>([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(true);
   const [availabilityError, setAvailabilityError] = useState(false);
@@ -321,6 +342,10 @@ export default function CreateBookingScreen({
   }
 
   async function handleSubmit() {
+    if (licenseExpired) {
+      setSubmitError(t("accountVerification:licenseExpiry.bookingBlocked"));
+      return;
+    }
     if (days <= 0) {
       setSubmitError(t("mobile:checkout.create.invalidSchedule"));
       return;
@@ -373,6 +398,7 @@ export default function CreateBookingScreen({
         { text: t("mobile:checkout.create.viewTrip"), onPress: () => onCreated?.(created.id) },
       ]);
     } catch (err) {
+      if ((err as { response?: { data?: { code?: string } } })?.response?.data?.code === "LICENSE_8312") setServerLicenseExpired(true);
       const nextAvailable = getNextAvailableFromError(err);
       if (nextAvailable) {
         setNextAvailableDate(nextAvailable);
@@ -432,6 +458,7 @@ export default function CreateBookingScreen({
             </View>
           ) : (
             <>
+              <LicenseExpiryNotice license={serverLicenseExpired ? { expiryState: "Expired" } : bookingLicense ?? {}} vehicleType={vehicle.vehicleType} onRenew={() => setRenewLicense(true)} />
               <CheckoutTripCard
                 availabilityError={availabilityError}
                 availabilityLoading={availabilityLoading}
@@ -522,13 +549,20 @@ export default function CreateBookingScreen({
             bottomInset={insets.bottom}
             days={days}
             deposit={pricePreview?.deposit ?? null}
-            error={submitError}
+            error={licenseExpired ? t("accountVerification:licenseExpiry.bookingBlocked") : submitError}
+            disabled={licenseExpired}
             onSubmit={() => void handleSubmit()}
             submitting={submitting}
             total={pricePreview?.total ?? null}
           />
         ) : null}
       </KeyboardAvoidingView>
+
+      <Modal visible={renewLicense} animationType="slide" onRequestClose={() => setRenewLicense(false)}>
+        <SafeAreaView style={styles.screen}>
+          {renewLicense ? <DriverLicenseScreen initialVehicleType={vehicle?.vehicleType === "Motorbike" ? "Motorbike" : "Car"} onBack={() => { setRenewLicense(false); setSubmitError(null); }} /> : null}
+        </SafeAreaView>
+      </Modal>
 
       <RentalPeriodSheet
         availabilityError={availabilityError}

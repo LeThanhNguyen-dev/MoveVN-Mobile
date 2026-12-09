@@ -54,6 +54,22 @@
     "durationMinutes": "{{minutes}} phút",
     "durationSeconds": "{{seconds}} giây"
   },
+  "licenseExpiry": {
+    "issueDate": "Ngày cấp",
+    "expiryDate": "Có giá trị đến",
+    "state": "Thời hạn GPLX",
+    "Unknown": "Chưa rõ thời hạn",
+    "Unlimited": "Không thời hạn",
+    "Valid": "Còn hạn",
+    "ExpiringSoon": "Sắp hết hạn",
+    "Expired": "Đã hết hạn",
+    "expiredNotice": "GPLX {{type}} đã hết hạn ngày {{date}}. Bạn cần cập nhật GPLX mới trước khi đặt loại xe này.",
+    "expiringNotice": "GPLX {{type}} có giá trị đến {{date}}. Vui lòng gia hạn và cập nhật trước khi hết hạn.",
+    "unknownNotice": "Chưa đọc được ngày hết hạn GPLX. Bạn vẫn có thể đặt xe. Vui lòng cập nhật ảnh rõ ngày hết hạn khi có thể.",
+    "renew": "Cập nhật GPLX",
+    "testHint": "GPLX đã xác minh nhưng hết hạn vẫn cần được cập nhật trước khi đặt xe.",
+    "bookingBlocked": "Không thể đặt xe vì GPLX đã hết hạn. Vui lòng cập nhật GPLX mới."
+  },
   "licenseModal": {
     "title": "Hạng GPLX được phép lái",
     "intro": "GPLX này được lái xe yêu cầu các hạng:",

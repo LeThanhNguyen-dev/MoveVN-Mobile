@@ -12,6 +12,7 @@ type Props = {
   deposit: number | null;
   days: number;
   submitting: boolean;
+  disabled?: boolean;
   error: string | null;
   bottomInset: number;
   onSubmit: () => void;
@@ -23,6 +24,7 @@ export default function CheckoutSubmitDock({
   deposit,
   days,
   submitting,
+  disabled = false,
   error,
   bottomInset,
   onSubmit,
@@ -59,13 +61,13 @@ export default function CheckoutSubmitDock({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("mobile:checkout.submit.aria")}
-          accessibilityState={{ busy: submitting, disabled: submitting }}
-          disabled={submitting}
+          accessibilityState={{ busy: submitting, disabled: submitting || disabled }}
+          disabled={submitting || disabled}
           onPress={onSubmit}
           style={({ pressed }) => [styles.ctaWrap, pressed && !submitting && styles.pressed]}
         >
           <LinearGradient
-            colors={submitting ? [p.surfaceAlt, p.surfaceAlt] : p.gradient}
+            colors={submitting || disabled ? [p.surfaceAlt, p.surfaceAlt] : p.gradient}
             end={{ x: 1, y: 1 }}
             start={{ x: 0, y: 0 }}
             style={styles.cta}

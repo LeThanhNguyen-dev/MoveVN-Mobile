@@ -12,6 +12,8 @@ import {
 } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native"
 import AppText from "@/components/AppText";
+import LicenseExpiryNotice from "@/features/driverLicenses/components/LicenseExpiryNotice";
+import type { CustomerDriverLicense, DriverLicenseVehicleType } from "@/features/driverLicenses/types";
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 
@@ -20,7 +22,8 @@ type HubIcon = ComponentType<{ color?: string; size?: number; strokeWidth?: numb
 type VerificationHubScreenProps = {
   onBack: () => void;
   onVerifyCccd: () => void;
-  onVerifyGplx: () => void;
+  onVerifyGplx: (vehicleType?: DriverLicenseVehicleType) => void;
+  licenses?: CustomerDriverLicense[];
   email: string;
   emailVerified: boolean;
   cccdVerified: boolean;
@@ -48,6 +51,7 @@ export default function VerificationHubScreen({
   cccdVerified,
   gplxVerified,
   gplxLicenseClass,
+  licenses,
   bankVerified,
 }: VerificationHubScreenProps) {
   const { theme } = useTheme();
@@ -113,6 +117,8 @@ export default function VerificationHubScreen({
             </AppText>
           </View>
         </View>
+
+        {licenses?.map(license => <LicenseExpiryNotice key={license.vehicleType} license={license} vehicleType={license.vehicleType} onRenew={() => onVerifyGplx(license.vehicleType === "Motorbike" ? "Motorbike" : "Car")} />)}
 
         {items.map((item) => (
           <DocumentCard key={item.key} item={item} />

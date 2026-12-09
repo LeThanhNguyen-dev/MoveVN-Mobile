@@ -3,6 +3,7 @@ import { getAuthUser, getSessionGeneration, getToken, useAuthStore } from "@/fea
 import { openReviewPanel } from "@/features/review/reviewNavigation";
 import type { MemberDestination } from "./memberDestination";
 import { usePushNavigation } from "./pushNavigation";
+import { useLicenseRenewalNavigation } from "@/features/driverLicenses/licenseRenewalNavigation";
 
 let navigationSerial = 0;
 
@@ -14,6 +15,11 @@ export async function launchMemberDestination(destination: MemberDestination) {
 
   const userId = user.userId;
   const sessionIsCurrent = () => generation === getSessionGeneration() && getAuthUser()?.userId === userId;
+
+  if (destination.kind === "driverLicense") {
+    useLicenseRenewalNavigation.setState({ pending: { userId, generation, vehicleType: destination.vehicleType } });
+    return;
+  }
 
   if (destination.kind === "review") {
     openReviewPanel(destination);

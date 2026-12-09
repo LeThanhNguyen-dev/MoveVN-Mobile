@@ -10,6 +10,9 @@ export type DriverLicenseVerificationRequestDto = {
   externalProvider?: string | null;
   externalResultJson?: string | null;
   confidence?: number | null;
+  licenseExpiryDate?: string | null;
+  licenseExpiryStatus?: string | null;
+  expiryState?: DriverLicenseExpiryState;
   decisionReason?: string | null;
   processedAt?: string | null;
   reviewedBy?: number | null;
@@ -27,6 +30,8 @@ export type DriverLicenseStatusResponse = {
   licenses: CustomerDriverLicense[];
   verifiedAt?: string | null;
   canUpdateAfter?: string | null;
+  hasExpiredLicense?: boolean;
+  hasExpiringSoonLicense?: boolean;
   latestRequest?: DriverLicenseVerificationRequestDto | null;
 };
 
@@ -34,6 +39,13 @@ export type CustomerDriverLicense = {
   vehicleType: string;
   driverLicenseNumber?: string | null;
   licenseClass?: string | null;
+  licenseIssueDate?: string | null;
+  licenseExpiryDate?: string | null;
+  licenseExpiryStatus?: string | null;
+  expiryState?: DriverLicenseExpiryState;
+  daysUntilExpiry?: number | null;
+  isExpired?: boolean;
+  isExpiringSoon?: boolean;
   frontImageUrl?: string | null;
   verificationRequestId: number;
   ocrConfidence?: number | null;
@@ -52,6 +64,9 @@ export type DriverLicenseSubmitResponse = {
   message?: string | null;
   driverLicenseNumber?: string | null;
   licenseClass?: string | null;
+  expiryDate?: string | null;
+  expiryStatus?: string | null;
+  expiryState?: DriverLicenseExpiryState;
   requestedVehicleType?: string | null;
   verifiedVehicleTypes: string[];
   ocrConfidence?: number | null;
@@ -67,6 +82,8 @@ export type DriverLicenseVerificationListItem = {
   confidence?: number | null;
   decisionReason?: string | null;
   licenseClass?: string | null;
+  licenseExpiryDate?: string | null;
+  expiryState?: DriverLicenseExpiryState;
   requestedVehicleType?: string | null;
   createdAt: string;
 };
@@ -89,6 +106,9 @@ export type PagedResult<T> = {
 };
 
 export type DriverLicenseAiResult = {
+  expiryState?: DriverLicenseExpiryState;
+  licenseExpiryDate?: string | null;
+  licenseExpiryStatus?: string | null;
   valid?: boolean;
   recommendation?: string;
   ocrConfidence?: number;
@@ -110,3 +130,5 @@ export type DriverLicenseAiResult = {
   flags?: string[];
   message?: string | null;
 };
+
+export type DriverLicenseExpiryState = "Unknown" | "Unlimited" | "Valid" | "ExpiringSoon" | "Expired";

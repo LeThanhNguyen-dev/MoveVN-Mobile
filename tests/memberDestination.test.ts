@@ -6,6 +6,7 @@ vi.mock("@/features/chat/chatService", () => ({ getChatRoom: mocks.room, getOrCr
 import { memberDestination } from "@/features/notifications/memberDestination";
 import { launchMemberDestination } from "@/features/notifications/memberNavigation";
 import { usePushNavigation } from "@/features/notifications/pushNavigation";
+import { useLicenseRenewalNavigation } from "@/features/driverLicenses/licenseRenewalNavigation";
 import { closeReviewPanel, openReviewPanel, useReviewNavigation } from "@/features/review/reviewNavigation";
 const roomId = "674000000000000000000001";
 const room = { id: roomId, bookingId: 77, ownerId: 10, customerId: 20, participants: [{ userId: 10, role: "Owner" }, { userId: 20, role: "Customer" }] };
@@ -14,6 +15,24 @@ it("routes chat metadata to chat and review-reply metadata to reviews", () => {
   expect(memberDestination({ type: "Chat", dataJson: JSON.stringify({ roomId, bookingId: 77, action: "OpenChat" }) })).toEqual({ kind: "chat", roomId, bookingId: 77 });
   expect(memberDestination({ type: "ReviewReply", dataJson: '{"bookingId":77,"reviewId":3}' })).toEqual({ kind: "review", bookingId: 77, reviewId: 3 });
   expect(memberDestination({ type: "BookingReminder", dataJson: '{"bookingId":77,"roleTarget":"owner"}' })).toEqual({ kind: "booking", bookingId: 77, roleTarget: "Owner" });
+});
+it("opens renewal for the vehicle type in an expiry reminder", async () => {
+  useLicenseRenewalNavigation.getState().clear();
+  const target = memberDestination({ type: "DriverLicenseExpiry", dataJson: '{"vehicleType":"Motorbike","action":"DriverLicenseExpiry"}' });
+  expect(target).toEqual({ kind: "driverLicense", vehicleType: "Motorbike" });
+  await launchMemberDestination(target!);
+  expect(useLicenseRenewalNavigation.getState().pending).toMatchObject({ userId: 10, generation: mocks.generation, vehicleType: "Motorbike" });
+  expect(mocks.room).not.toHaveBeenCalled();
+  useLicenseRenewalNavigation.getState().clear();
+});
+it("refuses renewal navigation outside an authenticated member session", async () => {
+  useLicenseRenewalNavigation.getState().clear();
+  mocks.token = false;
+  await launchMemberDestination({ kind: "driverLicense", vehicleType: "Car" });
+  expect(useLicenseRenewalNavigation.getState().pending).toBeNull();
+  mocks.token = true; mocks.role = "Admin";
+  await launchMemberDestination({ kind: "driverLicense", vehicleType: "Car" });
+  expect(useLicenseRenewalNavigation.getState().pending).toBeNull();
 });
 it.each(["invalid", "[]", "null", '{"bookingId":true}', '{"bookingId":0}', '{"bookingId":1.5}', '{"bookingId":"1e3"}', '{"bookingId":9007199254740992}'])("rejects malformed metadata: %s", dataJson => {
   expect(memberDestination({ type: "Booking", dataJson })).toBeNull();
