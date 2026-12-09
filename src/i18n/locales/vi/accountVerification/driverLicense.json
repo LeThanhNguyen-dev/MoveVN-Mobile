@@ -68,7 +68,9 @@
     "unknownNotice": "Chưa đọc được ngày hết hạn GPLX. Bạn vẫn có thể đặt xe. Vui lòng cập nhật ảnh rõ ngày hết hạn khi có thể.",
     "renew": "Cập nhật GPLX",
     "testHint": "GPLX đã xác minh nhưng hết hạn vẫn cần được cập nhật trước khi đặt xe.",
-    "bookingBlocked": "Không thể đặt xe vì GPLX đã hết hạn. Vui lòng cập nhật GPLX mới."
+    "bookingBlocked": "Không thể đặt xe vì GPLX đã hết hạn. Vui lòng cập nhật GPLX mới.",
+    "bookingEndBlockedTitle": "Thời hạn GPLX không đủ cho chuyến này",
+    "bookingEndBlocked": "GPLX {{type}} có giá trị đến {{date}}, trước ngày trả xe {{rentalEndDate}}. Vui lòng chọn ngày trả trong hạn hoặc cập nhật GPLX trước khi đặt chuyến này."
   },
   "licenseModal": {
     "title": "Hạng GPLX được phép lái",

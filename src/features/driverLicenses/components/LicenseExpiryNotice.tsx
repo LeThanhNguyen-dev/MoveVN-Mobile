@@ -3,27 +3,31 @@ import { AlertTriangle } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import AppText from "@/components/AppText";
 import { useTheme } from "@/theme/useTheme";
-import { formatLicenseDate, getLicenseExpiryState, type LicenseExpiryInfo } from "../driverLicenseExpiry";
+import { formatLicenseDate, getLicenseBookingExpiryCheck, type LicenseExpiryInfo } from "../driverLicenseExpiry";
 
-export default function LicenseExpiryNotice({ license, vehicleType, onRenew }: {
+export default function LicenseExpiryNotice({ license, vehicleType, onRenew, rentalEndDate }: {
   license?: LicenseExpiryInfo | null;
   vehicleType: string;
   onRenew?: () => void;
+  rentalEndDate?: string | null;
 }) {
   const { t } = useTranslation("accountVerification");
   const { theme } = useTheme();
   if (!license) return null;
-  const state = getLicenseExpiryState(license);
+  const bookingCheck = getLicenseBookingExpiryCheck(license, rentalEndDate);
+  const state = bookingCheck.state;
+  const expiresBeforeReturn = bookingCheck.blocked && state !== "Expired";
   const date = formatLicenseDate(license.licenseExpiryDate ?? license.expiryDate);
-  if (state === "Valid" || state === "Unlimited") return null;
+  if ((state === "Valid" || state === "Unlimited") && !bookingCheck.blocked) return null;
   return (
-    <View accessibilityRole={state === "Expired" ? "alert" : undefined} style={[styles.box, { backgroundColor: state === "Expired" ? theme.dangerSoft : theme.brandSoft }]}>
-      <AlertTriangle color={state === "Expired" ? theme.danger : theme.brand} size={18} />
+    <View accessibilityRole={state === "Expired" || bookingCheck.blocked ? "alert" : undefined} style={[styles.box, { backgroundColor: state === "Expired" || bookingCheck.blocked ? theme.dangerSoft : theme.brandSoft }]}>
+      <AlertTriangle color={state === "Expired" || bookingCheck.blocked ? theme.danger : theme.brand} size={18} />
       <View style={styles.body}>
-        <AppText style={[styles.title, { color: theme.text }]}>{t(`licenseExpiry.${state}`)}</AppText>
-        <AppText style={[styles.text, { color: theme.text }]}>{t(`licenseExpiry.${state === "Expired" ? date === "-" ? "bookingBlocked" : "expiredNotice" : state === "ExpiringSoon" ? "expiringNotice" : "unknownNotice"}`, {
+        <AppText style={[styles.title, { color: theme.text }]}>{expiresBeforeReturn ? t("licenseExpiry.bookingEndBlockedTitle") : t(`licenseExpiry.${state}`)}</AppText>
+        <AppText style={[styles.text, { color: theme.text }]}>{t(`licenseExpiry.${expiresBeforeReturn ? "bookingEndBlocked" : state === "Expired" ? date === "-" ? "bookingBlocked" : "expiredNotice" : state === "ExpiringSoon" ? "expiringNotice" : "unknownNotice"}`, {
           type: t(vehicleType === "Car" ? "driverLicense.vehicleCar" : "driverLicense.vehicleMotorbike"),
           date,
+          rentalEndDate: formatLicenseDate(bookingCheck.rentalEndDate),
         })}</AppText>
         {onRenew ? <Pressable accessibilityRole="button" onPress={onRenew} style={styles.action}><AppText style={[styles.title, { color: theme.brand, textDecorationLine: "underline" }]}>{t("licenseExpiry.renew")}</AppText></Pressable> : null}
       </View>

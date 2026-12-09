@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatLicenseDate, getLicenseExpiryState } from "@/features/driverLicenses/driverLicenseExpiry";
+import { formatLicenseDate, getLicenseBookingExpiryCheck, getLicenseExpiryState } from "@/features/driverLicenses/driverLicenseExpiry";
 
 const now = new Date("2026-12-09T05:00:00Z");
 it("expires at Vietnam midnight after the printed date, even with a stale API state", () => {
@@ -20,4 +20,22 @@ it("displays date-only expiry without timezone conversion", () => {
   expect(formatLicenseDate("2035-07-15")).toBe("15/07/2035");
   expect(formatLicenseDate("15/07/2035")).toBe("15/07/2035");
   expect(formatLicenseDate("31/02/2030")).toBe("-");
+});
+it("allows return on expiry date but blocks a rental ending after expiry", () => {
+  const license = { licenseExpiryDate: "2026-12-15", expiryStatus: "FixedDate" };
+  expect(getLicenseBookingExpiryCheck(license, "2026-12-15T22:00", now).blocked).toBe(false);
+  expect(getLicenseBookingExpiryCheck(license, "2026-12-16T09:00", now).blocked).toBe(true);
+});
+it("blocks a currently valid license when the rental ends after expiry", () => {
+  const license = { licenseExpiryDate: "2027-02-15", expiryStatus: "FixedDate" };
+  expect(getLicenseBookingExpiryCheck(license, "2027-02-16T09:00", new Date("2027-01-01T05:00Z")).blocked).toBe(true);
+});
+it("uses the Vietnam calendar day for return timestamps with an offset", () => {
+  const license = { licenseExpiryDate: "2026-12-15", expiryStatus: "FixedDate" };
+  expect(getLicenseBookingExpiryCheck(license, "2026-12-15T17:30:00Z", now).blocked).toBe(true);
+  expect(getLicenseBookingExpiryCheck(license, "2026-12-15T22:00:00+07:00", now).blocked).toBe(false);
+});
+it("does not block a rental when the API explicitly reports an unknown expiry", () => {
+  const license = { licenseExpiryDate: "2020-01-01", licenseExpiryStatus: "Unknown" };
+  expect(getLicenseBookingExpiryCheck(license, "2027-12-15T09:00", now).blocked).toBe(false);
 });

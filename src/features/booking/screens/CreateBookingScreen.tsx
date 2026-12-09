@@ -57,7 +57,7 @@ import type { EligibleVoucherForBooking } from "@/features/voucherClaims/types";
 import { getApiErrorMessage } from "@/services/apiClient";
 import { getMyDriverLicense } from "@/features/driverLicenses/services/driverLicenseService";
 import type { DriverLicenseStatusResponse } from "@/features/driverLicenses/types";
-import { getLicenseExpiryState } from "@/features/driverLicenses/driverLicenseExpiry";
+import { formatLicenseDate, getLicenseBookingExpiryCheck, type LicenseExpiryInfo } from "@/features/driverLicenses/driverLicenseExpiry";
 import LicenseExpiryNotice from "@/features/driverLicenses/components/LicenseExpiryNotice";
 import DriverLicenseScreen from "@/features/driverLicenses/screens/DriverLicenseScreen";
 
@@ -87,15 +87,21 @@ export default function CreateBookingScreen({
   const [vehicle, setVehicle] = useState<VehicleResponse | null | undefined>(undefined);
   const [driverLicense, setDriverLicense] = useState<DriverLicenseStatusResponse | null>(null);
   const [renewLicense, setRenewLicense] = useState(false);
-  const [serverLicenseExpired, setServerLicenseExpired] = useState(false);
-  const bookingLicense = driverLicense?.licenses.find(item => item.vehicleType === vehicle?.vehicleType);
-  const licenseExpired = serverLicenseExpired || getLicenseExpiryState(bookingLicense) === "Expired";
+  const [serverLicenseFailure, setServerLicenseFailure] = useState<LicenseExpiryInfo | null>(null);
+  const bookingLicense = serverLicenseFailure ?? driverLicense?.licenses.find(item => item.vehicleType === vehicle?.vehicleType);
+  const licenseBookingCheck = getLicenseBookingExpiryCheck(bookingLicense, endDate);
+  const licenseExpired = licenseBookingCheck.blocked;
+  const licenseBookingError = t(`accountVerification:licenseExpiry.${licenseExpired && licenseBookingCheck.state !== "Expired" ? "bookingEndBlocked" : "bookingBlocked"}`, {
+    type: t(vehicle?.vehicleType === "Car" ? "accountVerification:driverLicense.vehicleCar" : "accountVerification:driverLicense.vehicleMotorbike"),
+    date: formatLicenseDate(licenseBookingCheck.expiryDate),
+    rentalEndDate: formatLicenseDate(licenseBookingCheck.rentalEndDate),
+  });
 
   useEffect(() => {
     if (renewLicense) return;
     let cancelled = false;
     void getMyDriverLicense().then(data => {
-      if (!cancelled) { setDriverLicense(data); setServerLicenseExpired(false); }
+      if (!cancelled) { setDriverLicense(data); setServerLicenseFailure(null); }
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [renewLicense]);
@@ -343,7 +349,7 @@ export default function CreateBookingScreen({
 
   async function handleSubmit() {
     if (licenseExpired) {
-      setSubmitError(t("accountVerification:licenseExpiry.bookingBlocked"));
+      setSubmitError(licenseBookingError);
       return;
     }
     if (days <= 0) {
@@ -398,7 +404,11 @@ export default function CreateBookingScreen({
         { text: t("mobile:checkout.create.viewTrip"), onPress: () => onCreated?.(created.id) },
       ]);
     } catch (err) {
-      if ((err as { response?: { data?: { code?: string } } })?.response?.data?.code === "LICENSE_8312") setServerLicenseExpired(true);
+      const failure = (err as { response?: { data?: { code?: string; data?: { expiryDate?: string | null } } } })?.response?.data;
+      if (failure?.code === "LICENSE_8312") setServerLicenseFailure({
+        licenseExpiryDate: failure.data?.expiryDate,
+        expiryState: "Expired",
+      });
       const nextAvailable = getNextAvailableFromError(err);
       if (nextAvailable) {
         setNextAvailableDate(nextAvailable);
@@ -458,7 +468,7 @@ export default function CreateBookingScreen({
             </View>
           ) : (
             <>
-              <LicenseExpiryNotice license={serverLicenseExpired ? { expiryState: "Expired" } : bookingLicense ?? {}} vehicleType={vehicle.vehicleType} onRenew={() => setRenewLicense(true)} />
+              <LicenseExpiryNotice license={bookingLicense ?? {}} vehicleType={vehicle.vehicleType} rentalEndDate={endDate} onRenew={() => setRenewLicense(true)} />
               <CheckoutTripCard
                 availabilityError={availabilityError}
                 availabilityLoading={availabilityLoading}
@@ -549,7 +559,7 @@ export default function CreateBookingScreen({
             bottomInset={insets.bottom}
             days={days}
             deposit={pricePreview?.deposit ?? null}
-            error={licenseExpired ? t("accountVerification:licenseExpiry.bookingBlocked") : submitError}
+            error={licenseExpired ? licenseBookingError : submitError}
             disabled={licenseExpired}
             onSubmit={() => void handleSubmit()}
             submitting={submitting}
