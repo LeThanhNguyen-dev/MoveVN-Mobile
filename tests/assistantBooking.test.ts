@@ -127,7 +127,8 @@ it("requires separate consent before confirming an increased price", async () =>
   expect(button("Xác nhận đặt xe").props.disabled).toBe(false);
   await press("Xác nhận đặt xe");
   expect(mocks.confirm).toHaveBeenCalledWith("token", true);
-  expect(button("Lấy đường dẫn thanh toán")).toBeDefined();
+  expect(JSON.stringify(tree.toJSON())).toContain("chủ xe duyệt");
+  expect(mocks.payment).not.toHaveBeenCalled();
 });
 
 it("keeps expired or superseded confirmations inert", async () => {

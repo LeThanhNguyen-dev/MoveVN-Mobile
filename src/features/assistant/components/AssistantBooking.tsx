@@ -8,6 +8,7 @@ import type { AssistantTheme as Theme } from "../assistantTheme";
 import { useAssistantTheme as useTheme } from "../assistantTheme";
 import { assistantFailure } from "../assistantService";
 import { actionIsExpired } from "@/features/assistant/assistantProtocol";
+import { AssistantAddressCard } from "./AssistantAddressCard";
 import {
   confirmAction,
   getAssistantPaymentStatus,
@@ -252,10 +253,10 @@ export function ConfirmationCard({
       {result ? (
         <>
           <Text style={styles.cardTitle}>
-            {result.status === "Cancelled" ? "Đơn đã hủy." : "Đơn đã tạo, bạn có thể thanh toán bên dưới."}
+            {result.status === "Cancelled" ? "Đơn đã hủy." : "Yêu cầu thuê đã được tạo. Bạn mở đơn để theo dõi chủ xe duyệt và bước tiếp theo."}
           </Text>
           {result.message ? <NativeText style={styles.body}>{result.message}</NativeText> : null}
-          {result.status === "PaymentPending" && result.bookingId ? (
+          {result.status === "PaymentPending" && result.payment && result.bookingId ? (
             <BookingPaymentCard conversationId={conversationId} bookingId={result.bookingId} initial={result.payment} onViewBooking={onViewBooking} />
           ) : null}
         </>
@@ -289,6 +290,7 @@ export const AgentBlocks = memo(function AgentBlocks({
   onChanged,
   onBooked,
   onViewBooking,
+  onContinue,
   disabled = false,
 }: {
   blocks: AssistantBlock[];
@@ -296,11 +298,13 @@ export const AgentBlocks = memo(function AgentBlocks({
   onChanged: () => void;
   onBooked?: (bookingId: number) => void;
   onViewBooking?: (bookingId: number) => void;
+  onContinue?: (content: string) => Promise<void>;
   disabled?: boolean;
 }) {
   return (
     <>
       {blocks.map((block, index) => {
+        if (block.type === "addressCard") return <AssistantAddressCard key={index} data={block.data} conversationId={conversationId} disabled={disabled} onChanged={onChanged} onContinue={onContinue} />;
         if (block.type === "confirmCard")
           return (
             <ConfirmationCard

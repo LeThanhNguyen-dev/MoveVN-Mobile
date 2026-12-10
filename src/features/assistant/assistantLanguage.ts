@@ -12,6 +12,20 @@ export const subscribeAssistantLocale = (listener: () => void) => { listeners.ad
 export function setAssistantLocale(next: AssistantLocale) { if (next !== locale) { locale = next; listeners.forEach(listener => listener()); } }
 
 const en: Record<string, string> = {
+  "Vị trí giao xe": "Delivery location",
+  "Vị trí trả xe": "Return location",
+  "Tìm địa chỉ": "Find address",
+  "Đang tìm địa chỉ...": "Finding address...",
+  "Đang tải bản đồ...": "Loading map...",
+  "Xác nhận vị trí và tiếp tục": "Confirm location and continue",
+  "Tiếp tục đặt xe": "Continue booking",
+  "Tiếp tục đặt xe với địa chỉ vừa xác nhận": "Continue booking with the confirmed address",
+  "Xem vị trí trên bản đồ": "View location on map",
+  "Chưa tìm được địa chỉ. Bạn kiểm tra lại số nhà, đường và khu vực nhé.": "No address found. Please check the street number, street and area.",
+  "Chưa xác định được vị trí. Bạn chọn lại địa chỉ giúp mình nhé.": "The location could not be resolved. Please select the address again.",
+  "Thông tin đã thay đổi. Bạn tiếp tục đặt xe để lấy địa chỉ và báo giá mới nhé.": "The rental details have changed. Continue booking to get the current location and quote.",
+  "Thông tin đã thay đổi. Bạn tiếp tục trong tin nhắn mới nhất nhé.": "The details have changed. Please continue in the latest message.",
+  "Yêu cầu thuê đã được tạo. Bạn mở đơn để theo dõi chủ xe duyệt và bước tiếp theo.": "Your rental request has been created. Open the booking to follow the owner's approval and next step.",
   "Yêu cầu #": "Support request #",
   "Đã chọn xe #": "Selected car #",
   "Xem đơn #": "View booking #",

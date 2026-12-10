@@ -43,6 +43,9 @@ function safeBlock(value: unknown): boolean {
   const data = value.data;
   if (value.type === "quoteCard") return quote(data);
   if (value.type === "draftCard") return text(data.draftId) && number(data.version);
+  if (value.type === "addressCard") return text(data.draftId) && Number.isSafeInteger(data.version) && Number(data.version) > 0
+    && Number.isSafeInteger(data.vehicleId) && Number(data.vehicleId) > 0 && ["pickup", "return"].includes(String(data.field))
+    && text(data.query) && data.query.length <= 500;
   if (value.type !== "confirmCard" || typeof data.confirmToken !== "string" || !/^[a-f0-9]{64}$/i.test(data.confirmToken) || !date(data.expiresAt)) return false;
   if (data.kind === "cancel") return number(data.bookingId) && object(data.quote) && number(data.quote.refundAmount) && number(data.quote.forfeitedAmount) && text(data.quote.policyMessage);
   return text(data.draftId) && number(data.version) && object(data.slots) && Array.isArray(data.missing) && quote(data.quote);

@@ -251,7 +251,7 @@ function AssistantContent({
   const localeRef = useRef(locale); localeRef.current = locale;
   const assistantFailure = (error: unknown, fallback: string) => failure(error, fallback, localeRef.current);
   const latestDraftVersion = Math.max(-1, ...items.map(item => item.draftVersion ?? -1));
-  const latestConfirmationId = [...items].reverse().find(item => item.answer?.blocks?.some(block => block.type === "confirmCard"))?.id;
+  const latestActionId = [...items].reverse().find(item => item.answer?.blocks?.some(block => ["confirmCard", "addressCard"].includes(block.type)))?.id;
 
   useEffect(() => {
     if (conversation && user) void SecureStore.setItemAsync(storageKey, conversation.id).catch(() => undefined);
@@ -744,9 +744,10 @@ function AssistantContent({
                       onBookVehicle={isCustomer && onQuickBook ? bookVehicle : undefined}
                       onUsePromo={isCustomer && onQuickBook ? applyPromoCode : undefined}
                       onDraftChanged={handleDraftChanged}
+                      onContinue={async content => { await send(content); }}
                       onBooked={onBookingConfirmed}
                       disabled={busy || loading || staff || closed || !answerActionsAllowed(item, latestDraftVersion < 0 ? undefined : latestDraftVersion, pending)}
-                      actionsDisabled={item.id !== latestConfirmationId}
+                      actionsDisabled={item.id !== latestActionId}
                     /></AssistantLocaleProvider>
                   )}
                   {item.role === "assistant" && item.status === "Completed" && item.requestId && (
@@ -903,6 +904,7 @@ function AnswerDetails({
   onBookVehicle,
   onUsePromo,
   onDraftChanged,
+  onContinue,
   onBooked,
   disabled,
   actionsDisabled,
@@ -918,6 +920,7 @@ function AnswerDetails({
   onBookVehicle?: (vehicleId: number, startAt?: string | null, endAt?: string | null) => void;
   onUsePromo?: (code: string) => void;
   onDraftChanged?: () => void;
+  onContinue?: (content: string) => Promise<void>;
   onBooked?: (bookingId: number) => void;
   disabled?: boolean;
   actionsDisabled?: boolean;
@@ -938,6 +941,7 @@ function AnswerDetails({
           blocks={answer.blocks}
           conversationId={conversationId}
           onChanged={() => onDraftChanged?.()}
+          onContinue={onContinue}
           onBooked={onBooked}
           onViewBooking={onViewBooking}
           disabled={disabled || actionsDisabled}
