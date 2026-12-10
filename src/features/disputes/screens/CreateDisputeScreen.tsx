@@ -8,11 +8,12 @@ import * as ImagePicker from "expo-image-picker";
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 import { getApiErrorMessage } from "@/services/apiClient";
-import type { UploadFileInput } from "@/types/upload";
+import { MAX_EVIDENCE_IMAGES, isValidDisputeEvidence, toDisputeEvidence, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
 import { getMyBookings, getOwnerBookings, getBookingById } from "@/features/booking/bookingService";
 import type { BookingResponse } from "@/features/booking/types";
 import { problemLabels } from "@/features/disputes/components/disputeLabels";
 import { createDispute, uploadDisputeEvidenceImages } from "@/features/disputes/disputeService";
+import { isDisputeBookingEligible } from "../disputeModel";
 import SelectDisputeBookingScreen from "@/features/disputes/screens/SelectDisputeBookingScreen";
 import { formatDateTime, formatMoney } from "@/features/booking/utils/format";
 import BookingStatusBadge from "@/features/booking/components/BookingStatusBadge";
@@ -21,14 +22,13 @@ import TrafficFineCreateFields, {
   emptyTrafficFineForm,
   toCreateTrafficFineRequest,
   validateTrafficFineForm,
+  validProofAssets,
   type TrafficFineForm,
 } from "@/features/disputes/components/TrafficFineCreateFields";
 
-const MAX_EVIDENCE_IMAGES = 6;
-const MAX_EVIDENCE_IMAGE_SIZE = 5 * 1024 * 1024;
 const REPORT_TYPES = ["Damage", "Payment", "LateReturn", "Accident", "TrafficFine", "Other"];
 
-type EvidenceAsset = { id: string; uri: string; name: string; mime: string; size?: number | null };
+type EvidenceAsset = DisputeEvidence & { id: string };
 
 export type DisputeCreatePrefill = {
   bookingId?: number;
@@ -60,6 +60,8 @@ export default function CreateDisputeScreen({
   const [ownerReceipts, setOwnerReceipts] = useState<EvidenceAsset[]>([]);
   const [evidence, setEvidence] = useState<EvidenceAsset[]>([]);
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
+  const [bookingsError, setBookingsError] = useState("");
+  const [bookingAttempt, setBookingAttempt] = useState(0);
   const [bookingsLoading, setBookingsLoading] = useState(true);
   const submitLock = useRef(false);
   const [submitting, setSubmitting] = useState(false);
@@ -86,22 +88,23 @@ export default function CreateDisputeScreen({
     return () => {
       cancelled = true;
     };
-  }, [lockedBookingId]);
+  }, [lockedBookingId, bookingAttempt]);
 
   // Tải danh sách 1 lần duy nhất theo role — lọc trạng thái ở client để
   // đổi Loại vấn đề không refetch lại toàn bộ (form nhẹ, không giật).
   useEffect(() => {
     let cancelled = false;
     setBookingsLoading(true);
+    setBookingsError("");
     void (async () => {
       try {
-        const statuses = ["Completed", "Returned", "Returning", "InProgress"];
+        const statuses = ["Completed", "Returned", "Returning", "InProgress"] as const;
         const loaded: BookingResponse[] = [];
         for (const status of statuses) {
           let page = 1;
           let statusLoaded = 0;
           while (true) {
-            const result = await (role === "Owner" ? getOwnerBookings : getMyBookings)({ status: status as never, page, pageSize: 50 });
+            const result = await (role === "Owner" ? getOwnerBookings : getMyBookings)({ status, page, pageSize: 50 });
             loaded.push(...result.items);
             statusLoaded += result.items.length;
             if (result.items.length === 0 || statusLoaded >= result.totalCount) break;
@@ -110,8 +113,8 @@ export default function CreateDisputeScreen({
         }
         loaded.sort((a, b) => +new Date(b.startDate) - +new Date(a.startDate));
         if (!cancelled) setBookings(loaded);
-      } catch {
-        if (!cancelled) setBookings([]);
+      } catch (cause) {
+        if (!cancelled) setBookingsError(getApiErrorMessage(cause, t("disputes:errors.loadBookingsFailed")));
       } finally {
         if (!cancelled) setBookingsLoading(false);
       }
@@ -119,7 +122,7 @@ export default function CreateDisputeScreen({
     return () => {
       cancelled = true;
     };
-  }, [role]);
+  }, [role, bookingAttempt, t]);
 
   // Booking đang chọn (ưu tiên danh sách, fallback sang booking ghim).
   const selectedBooking = useMemo(() => {
@@ -129,52 +132,34 @@ export default function CreateDisputeScreen({
     return null;
   }, [bookings, lockedBooking, bookingId]);
 
-  async function pickImages(kind: "evidence" | "receipts") {
+  async function pickImages() {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
       quality: 0.8,
       selectionLimit: MAX_EVIDENCE_IMAGES,
     });
     if (result.canceled) return;
-    const picked: EvidenceAsset[] = result.assets
-      .filter((a) => a.uri)
-      .slice(0, MAX_EVIDENCE_IMAGES)
-      .map((a, index) => ({
-        id: `${Date.now()}-${index}`,
-        uri: a.uri ?? "",
-        name: a.fileName ?? "bang-chung.jpg",
-        mime: a.mimeType ?? "image/jpeg",
-        size: a.fileSize ?? null,
-      }));
-    const invalid = picked.find(
-      (f) => !["image/jpeg", "image/png", "image/webp"].includes(f.mime) || (f.size != null && f.size > MAX_EVIDENCE_IMAGE_SIZE),
-    );
-    if (invalid) {
-      setError(t("disputes:toast.invalidImageMessage"));
+    const picked = result.assets.map((asset, index) => ({ ...toDisputeEvidence(asset), id: String(Date.now()) + "-" + index }));
+    if (evidence.length + picked.length > MAX_EVIDENCE_IMAGES || picked.some(file => !isValidDisputeEvidence(file))) {
+      setError(t("disputes:toast.invalidImagesLimitMessage"));
       return;
     }
-    if (kind === "receipts") {
-      setOwnerReceipts(picked);
-    } else {
-      setEvidence((prev) => [...prev, ...picked].slice(0, MAX_EVIDENCE_IMAGES));
-    }
+    setEvidence(previous => [...previous, ...picked]);
     setError("");
   }
 
-  function toUploadInput(list: EvidenceAsset[]): UploadFileInput[] {
-    return list.map(({ uri, name, mime }) => ({ uri, name, type: mime }));
-  }
+  const bookingEligible = !!selectedBooking && isDisputeBookingEligible(selectedBooking, reportType);
 
   async function submit() {
-    if (!bookingId || !description.trim()) {
+    if (!bookingEligible || !description.trim()) {
       setError(t("mobile:dispute.create.validationRequired"));
       return;
     }
     if (reportType === "TrafficFine") {
       const fineError = validateTrafficFineForm(fineForm, ownerReceipts.length);
-      if (fineError) {
-        setError(fineError);
+      if (fineError || (fineForm.paymentMode === "ReimburseOwner" && !validProofAssets(ownerReceipts))) {
+        setError(fineError ?? t("disputes:toast.invalidImagesLimitMessage"));
         return;
       }
     }
@@ -194,16 +179,16 @@ export default function CreateDisputeScreen({
   }
 
   async function doCreate() {
-    if (submitLock.current) return;
+    if (submitLock.current || !selectedBooking || !isDisputeBookingEligible(selectedBooking, reportType)) return;
     submitLock.current = true;
     setSubmitting(true);
     setError("");
     try {
       const uploaded =
-        evidence.length > 0 ? await uploadDisputeEvidenceImages(toUploadInput(evidence)) : { urls: [], tokens: [] };
+        evidence.length > 0 ? await uploadDisputeEvidenceImages(evidence.map(toDisputeUpload)) : { urls: [], tokens: [] };
       const ownerReceipt =
         reportType === "TrafficFine" && fineForm.paymentMode === "ReimburseOwner"
-          ? await uploadDisputeEvidenceImages(toUploadInput(ownerReceipts))
+          ? await uploadDisputeEvidenceImages(ownerReceipts.map(toDisputeUpload))
           : undefined;
       const dispute = await createDispute({
         bookingId: Number(bookingId),
@@ -225,7 +210,7 @@ export default function CreateDisputeScreen({
 
   const canSubmit = canSubmitDispute({
     submitting,
-    bookingId,
+    bookingId: bookingEligible ? bookingId : "",
     description,
     reportType,
     evidenceCount: evidence.length,
@@ -236,10 +221,12 @@ export default function CreateDisputeScreen({
   if (picking) {
     return (
       <SelectDisputeBookingScreen
-        role={role}
+        role={role === "Owner" ? "Owner" : "Customer"}
         reportType={reportType}
         bookings={bookings}
         loading={bookingsLoading}
+        error={bookingsError}
+        onRetry={() => setBookingAttempt(value => value + 1)}
         selectedId={bookingId}
         lockedBooking={lockedBooking}
         onBack={() => setPicking(false)}
@@ -287,6 +274,19 @@ export default function CreateDisputeScreen({
       ) : (
         <Text style={styles.muted}>{t("mobile:dispute.create.bookingEmpty")}</Text>
       )}
+      {selectedBooking && !bookingEligible ? <Text style={styles.error}>{t(reportType === "Damage" ? "mobile:dispute.selectBooking.hintDamageWindow" : "mobile:dispute.selectBooking.hintCompleted")}</Text> : null}
+      {selectedBooking ? <View style={styles.bookingFacts}>
+        <Text style={styles.factTitle}>{t("disputes:create.vehicleLabel")}</Text>
+        <Text style={styles.factValue}>{selectedBooking.vehicleName || t("disputes:create.vehicleFallback")}{selectedBooking.vehicleDetails?.licensePlate ? ` · ${selectedBooking.vehicleDetails.licensePlate}` : ""}</Text>
+        <View style={styles.factRow}>
+          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.pickupAt")}</Text><Text style={styles.factValue}>{formatDateTime(selectedBooking.startDate)}</Text></View>
+          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.returnAt")}</Text><Text style={styles.factValue}>{formatDateTime(selectedBooking.endDate)}</Text></View>
+        </View>
+        <View style={styles.factRow}>
+          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.bookedAt")}</Text><Text style={styles.factValue}>{formatDateTime(selectedBooking.createdAt)}</Text></View>
+          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.pickupAddress")}</Text><Text style={styles.factValue}>{selectedBooking.pickupAddress || "—"}</Text></View>
+        </View>
+      </View> : null}
       <Pressable disabled={submitting} onPress={() => setPicking(true)} style={styles.pickButton}>
         <Text style={styles.pickText}>
           {selectedBooking ? t("mobile:dispute.create.changeBooking") : t("mobile:dispute.create.pickBooking")}
@@ -312,26 +312,37 @@ export default function CreateDisputeScreen({
           value={fineForm}
           onChange={setFineForm}
           owner={role === "Owner"}
-          receipts={ownerReceipts.map((r) => ({ uri: r.uri, name: r.name, mime: r.mime, size: r.size }))}
+          disabled={submitting}
+          receipts={ownerReceipts}
           onReceipts={(files) => setOwnerReceipts(files.map((f, i) => ({ id: `${Date.now()}-r-${i}`, ...f })))}
         />
       ) : null}
       {reportType === "Payment" ? (
-        <View style={styles.chips}>
-          {(["BookingDeposit", "PlatformCommission"] as const).map((scope) => (
-            <Pressable key={scope} onPress={() => setPaymentScope(scope)} style={[styles.chip, paymentScope === scope && styles.chipActive]}>
-              <Text style={[styles.chipText, paymentScope === scope && styles.chipTextActive]}>
-                {scope === "BookingDeposit"
-                  ? t("mobile:dispute.create.depositScope")
-                  : t("disputes:create.paymentScopeCommission")}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <>
+          <Text style={styles.label}>{t("disputes:create.paymentScopeLabel")}</Text>
+          <View style={styles.chips}>
+            {(["BookingDeposit", "PlatformCommission"] as const).map((scope) => (
+              <Pressable
+                key={scope}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: paymentScope === scope, disabled: submitting }}
+                disabled={submitting}
+                onPress={() => setPaymentScope(scope)}
+                style={[styles.chip, paymentScope === scope && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, paymentScope === scope && styles.chipTextActive]}>
+                  {t(scope === "BookingDeposit" ? "disputes:create.paymentScopeDeposit" : "disputes:create.paymentScopeCommission")}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.muted}>{t("disputes:create.paymentScopeHint")}</Text>
+        </>
       ) : null}
 
       <Text style={styles.label}>{t("disputes:create.descriptionLabel")}</Text>
       <TextInput
+        editable={!submitting}
         value={description}
         onChangeText={setDescription}
         placeholder={t("disputes:create.descriptionPlaceholder")}
@@ -343,7 +354,8 @@ export default function CreateDisputeScreen({
       <Text style={styles.label}>
         {t("disputes:create.evidenceLabel", { count: evidence.length, max: MAX_EVIDENCE_IMAGES })}
       </Text>
-      <Pressable disabled={submitting} onPress={() => void pickImages("evidence")} style={styles.pickButton}>
+      <Text style={styles.muted}>{t("disputes:create.evidenceHint")}</Text>
+      <Pressable disabled={submitting} onPress={() => void pickImages()} style={styles.pickButton}>
         <Text style={styles.pickText}>{t("mobile:dispute.create.chooseImages")}</Text>
       </Pressable>
       <PhotoPreview photos={evidence} disabled={submitting} onRemove={index => setEvidence(prev => prev.filter((_, i) => i !== index))} />
@@ -425,6 +437,11 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 10,
     },
     bookingRowActive: { borderColor: theme.brand, backgroundColor: theme.brandSoft },
+    bookingFacts: { gap: 8, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surfaceAlt, borderRadius: 12, padding: 12 },
+    factTitle: { color: theme.muted, fontSize: 11, fontWeight: "700" },
+    factRow: { flexDirection: "row", gap: 10 },
+    factCell: { flex: 1, gap: 3 },
+    factValue: { color: theme.text, fontSize: 12, lineHeight: 18, fontWeight: "600" },
     bookingInfo: { flex: 1, gap: 4 },
     bookingTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
     vehicleName: { color: theme.text, fontSize: 13, fontWeight: "700" },

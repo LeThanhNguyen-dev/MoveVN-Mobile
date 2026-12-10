@@ -8,12 +8,12 @@ import { getDisputeEvidenceProgress, getDisputeNextStep, isAdminDispute } from "
 import { formatDisputeDateTime } from "./disputeLabels";
 import DisputeConfirmationStatus from "./DisputeConfirmationStatus";
 
-export default function DisputeWorkflowSummary({ dispute, userId }: { dispute: DisputeDetailResponse; userId?: number }) {
+export default function DisputeWorkflowSummary({ dispute, role, userId }: { dispute: DisputeDetailResponse; role?: string; userId?: number }) {
   const { theme } = useTheme();
   const { t } = useTranslation("disputes");
   const styles = useMemo(() => createStyles(theme), [theme]);
   const adminManaged = isAdminDispute(dispute);
-  const nextStep = getDisputeNextStep(dispute, userId === dispute.ownerId ? "Owner" : "Customer", userId);
+  const nextStep = getDisputeNextStep(dispute, role ?? (userId === dispute.ownerId ? "Owner" : "Customer"), userId);
   const evidence = getDisputeEvidenceProgress(dispute);
   const handoff = [...dispute.auditLogs]
     .filter(log => log.action === "DisputeEscalated" || log.action === "DisputeResponseOverdue")

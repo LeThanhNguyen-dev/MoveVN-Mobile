@@ -23,6 +23,15 @@
       "fineResolved": "Hoàn tất",
       "fineRejected": "Bị từ chối"
     },
+    "pending": {
+      "title": "Việc bạn cần làm",
+      "evidence": "Bổ sung bằng chứng",
+      "decision": "Xem và xác nhận phương án",
+      "settlement": "Xác nhận đã chuyển hoặc nhận tiền",
+      "fineResponse": "Phản hồi trách nhiệm phạt nguội",
+      "fineProof": "Gửi chứng từ thanh toán phạt nguội",
+      "fineReceipt": "Xác nhận đã nhận tiền hoàn trả"
+    },
     "detail": {
       "infoTitle": "Thông tin",
       "customerUpper": "KHÁCH HÀNG",

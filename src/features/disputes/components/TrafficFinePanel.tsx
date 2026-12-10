@@ -1,3 +1,4 @@
+import { MAX_EVIDENCE_IMAGES, toDisputeEvidence, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
 import PhotoPreview from "@/components/PhotoPreview";
 import { useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,19 +26,19 @@ import type { DisputeDetailResponse } from "@/features/disputes/types";
 import { parseVietnamDateTime, validProofAssets } from "@/features/disputes/components/TrafficFineCreateFields";
 import OwnerPaymentCard from "./OwnerPaymentCard";
 
-type ProofAsset = { uri: string; name: string; mime: string; size?: number | null };
-
 // Port RN của FrontEnd TrafficFinePanel — chỉ phần khách/chủ xe
 // (xác minh/escalate của staff không có trên mobile).
 export default function TrafficFinePanel({
   dispute,
   onChange,
   onBusyChange,
+  onActionLayout,
   disabled = false,
 }: {
   dispute: DisputeDetailResponse;
   onChange: (detail: DisputeDetailResponse) => void;
   onBusyChange?: (busy: boolean) => void;
+  onActionLayout?: (y: number) => void;
   disabled?: boolean;
 }) {
   const { theme, mode } = useTheme();
@@ -47,7 +48,7 @@ export default function TrafficFinePanel({
   const [note, setNote] = useState("");
   const [paidAt, setPaidAt] = useState("");
   const [reference, setReference] = useState("");
-  const [files, setFiles] = useState<ProofAsset[]>([]);
+  const [files, setFiles] = useState<DisputeEvidence[]>([]);
   const actionLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const pendingAction = busy || disabled;
@@ -71,18 +72,19 @@ export default function TrafficFinePanel({
   async function pickFiles() {
     if (pendingAction) return;
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
       quality: 0.8,
-      selectionLimit: 6,
+      selectionLimit: MAX_EVIDENCE_IMAGES,
     });
     if (result.canceled) return;
-    setFiles(
-      result.assets
-        .filter((a) => a.uri)
-        .slice(0, 6)
-        .map((a) => ({ uri: a.uri ?? "", name: a.fileName ?? "chung-tu.jpg", mime: a.mimeType ?? "image/jpeg", size: a.fileSize ?? null })),
-    );
+    const picked = result.assets.map(toDisputeEvidence);
+    if (!validProofAssets(picked)) {
+      setError(t("disputes:toast.invalidImagesLimitMessage"));
+      return;
+    }
+    setFiles(picked);
+    setError("");
   }
 
   async function act(
@@ -103,7 +105,7 @@ export default function TrafficFinePanel({
           throw new Error(i18n.t("mobile:dispute.fine.proofRequired"));
         }
         evidence = await uploadDisputeEvidenceImages(
-          files.map(({ uri, name, mime }) => ({ uri, name, type: mime })),
+          files.map(toDisputeUpload),
         );
       }
       const updated = await updateTrafficFine(dispute.id, action, {
@@ -259,7 +261,7 @@ export default function TrafficFinePanel({
       ) : null}
 
       {customer && fine.status === "AwaitingCustomerResponse" ? (
-        <View style={styles.actions}>
+        <View style={styles.actions} onLayout={event => onActionLayout?.(event.nativeEvent.layout.y)}>
           <Text style={styles.body}>{t("disputes:trafficFine.acceptanceHint")}</Text>
           <Text style={styles.label}>{t("mobile:dispute.fine.dissentReasonLabel")}</Text>
           <TextInput editable={!pendingAction} value={note} onChangeText={setNote} maxLength={2000} multiline style={[styles.input, styles.multiline]} />
@@ -281,7 +283,7 @@ export default function TrafficFinePanel({
       ) : null}
 
       {customer && fine.status === "AwaitingPayment" ? (
-        <View style={styles.actions}>
+        <View style={styles.actions} onLayout={event => onActionLayout?.(event.nativeEvent.layout.y)}>
           {fine.paymentMode === "ReimburseOwner" ? <OwnerPaymentCard payment={dispute.ownerPayment} /> : null}
           <Text style={styles.title}>
             {t("disputes:trafficFine.submitProofTitle", {
@@ -292,12 +294,22 @@ export default function TrafficFinePanel({
             })}
           </Text>
           <Text style={styles.body}>{t("disputes:trafficFine.amountToProve", { amount: formatDisputeMoney(fine.amount) })}</Text>
+          <Text style={styles.label}>{t("disputes:trafficFine.noteLabel")}</Text>
+          <TextInput
+            accessibilityLabel={t("disputes:trafficFine.noteLabel")}
+            editable={!pendingAction}
+            value={note}
+            onChangeText={setNote}
+            maxLength={2000}
+            multiline
+            style={[styles.input, styles.multiline]}
+          />
           <Text style={styles.label}>{t("mobile:dispute.fine.paidAtLabel")}</Text>
           <TextInput editable={!pendingAction} value={paidAt} onChangeText={setPaidAt} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
           <Text style={styles.label}>{t("disputes:trafficFine.referenceLabel")}</Text>
           <TextInput editable={!pendingAction} value={reference} onChangeText={setReference} maxLength={150} style={styles.input} />
           <Pressable accessibilityRole="button" disabled={pendingAction} onPress={() => void pickFiles()} style={styles.secondaryButton}>
-            <Text style={styles.secondaryText}>{t("mobile:dispute.fine.pickProof", { count: files.length, max: 6 })}</Text>
+            <Text style={styles.secondaryText}>{t("mobile:dispute.fine.pickProof", { count: files.length, max: MAX_EVIDENCE_IMAGES })}</Text>
           </Pressable>
           <PhotoPreview photos={files} disabled={pendingAction} onRemove={index => setFiles(prev => prev.filter((_, i) => i !== index))} />
           <Pressable
@@ -312,7 +324,7 @@ export default function TrafficFinePanel({
       ) : null}
 
       {owner && fine.paymentMode === "ReimburseOwner" && pending && !pending.ownerReceiptConfirmedAt ? (
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: pendingAction, busy }} disabled={pendingAction} onPress={() => void act("confirm-owner-receipt")} style={[styles.primaryButton, pendingAction && styles.disabled]}>
+        <Pressable onLayout={event => onActionLayout?.(event.nativeEvent.layout.y)} accessibilityRole="button" accessibilityState={{ disabled: pendingAction, busy }} disabled={pendingAction} onPress={() => void act("confirm-owner-receipt")} style={[styles.primaryButton, pendingAction && styles.disabled]}>
           {busy ? (
             <ActivityIndicator color="#fff" size="small" />
           ) : (

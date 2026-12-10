@@ -165,7 +165,9 @@ export default function AccountTabScreen({
     return () => listener.remove();
   }, [canViewOwnerAnalytics, showAnalytics]);
 
-  const disputesVisible = showDisputes || !!initialDisputes;
+  const canViewDisputes = (activeRole === "Customer" || activeRole === "Owner")
+    && user.roles.includes(activeRole);
+  const disputesVisible = canViewDisputes && (showDisputes || !!initialDisputes);
 
   useEffect(() => {
     onDisputesVisibilityChange?.(disputesVisible);
@@ -284,7 +286,7 @@ export default function AccountTabScreen({
         { key: "wallet", label: t("account:quickLinks.wallet.title"), icon: Wallet, accent: "#059669", onPress: onWalletPress },
         ...(activeRole === "Customer" && user.roles.includes("Customer") ? [{ key: "favorites", label: t("mobile:account.menu.favorites"), icon: Heart, accent: "#E11D48", onPress: openFavoriteVehicles }] : []),
         { key: "deals", label: t("mobile:account.menu.deals"), icon: BadgePercent, accent: "#D97706" },
-        { key: "disputes", label: t("mobile:account.menu.disputes"), icon: Scale, accent: "#DC2626", onPress: () => setShowDisputes(true) },
+        ...(canViewDisputes ? [{ key: "disputes", label: t("mobile:account.menu.disputes"), icon: Scale, accent: "#DC2626", onPress: () => setShowDisputes(true) }] : []),
         { key: "violations", label: t("violations:list.titleMine"), icon: Flag, accent: "#EA580C", onPress: () => openViolations() },
         { key: "availability-alerts", label: t("mobile:account.menu.availabilityAlerts"), icon: Bell, accent: theme.brand, onPress: () => openAvailabilityAlerts() },
         ...(canViewOwnerAnalytics ? [{ key: "stats", label: t("mobile:account.menu.stats"), icon: BarChart3, accent: "#2563EB", onPress: () => onAnalyticsPress ? onAnalyticsPress() : setShowAnalytics(true) }] : []),
@@ -422,7 +424,7 @@ export default function AccountTabScreen({
     return <PolicyListScreen onBack={() => setShowPolicies(false)} />;
   }
 
-  if (showDisputes || initialDisputes) {
+  if (disputesVisible) {
     // Deep-link (vào từ chi tiết booking): back phải thoát về trang gốc,
     // nên chỉ truyền onExit trong trường hợp này. Mở từ menu thì đi list như cũ.
     const isDeepLink = !showDisputes && !!initialDisputes;
