@@ -404,11 +404,16 @@ export default function CreateBookingScreen({
         { text: t("mobile:checkout.create.viewTrip"), onPress: () => onCreated?.(created.id) },
       ]);
     } catch (err) {
-      const failure = (err as { response?: { data?: { code?: string; data?: { expiryDate?: string | null } } } })?.response?.data;
-      if (failure?.code === "LICENSE_8312") setServerLicenseFailure({
-        licenseExpiryDate: failure.data?.expiryDate,
-        expiryState: "Expired",
-      });
+      const failure = (err as { response?: { data?: { code?: string; data?: { expiryDate?: string | null; reason?: string | null } } } })?.response?.data;
+      if (failure?.code === "LICENSE_8312") {
+        // Backend luôn trả expiryDate khi chặn theo hạn. Giữ reason chỉ để
+        // fallback khi thiếu ngày, tránh khóa vĩnh viễn với trạng thái Expired.
+        const expiryDate = failure.data?.expiryDate;
+        setServerLicenseFailure(expiryDate ? {
+          licenseExpiryDate: expiryDate,
+          expiryState: failure.data?.reason === "ExpiresBeforeReturn" ? "ExpiringSoon" : "Expired",
+        } : null);
+      }
       const nextAvailable = getNextAvailableFromError(err);
       if (nextAvailable) {
         setNextAvailableDate(nextAvailable);
@@ -468,7 +473,7 @@ export default function CreateBookingScreen({
             </View>
           ) : (
             <>
-              <LicenseExpiryNotice license={bookingLicense ?? {}} vehicleType={vehicle.vehicleType} rentalEndDate={endDate} onRenew={() => setRenewLicense(true)} />
+              {bookingLicense ? <LicenseExpiryNotice license={bookingLicense} vehicleType={vehicle.vehicleType} rentalEndDate={endDate} onRenew={() => setRenewLicense(true)} /> : null}
               <CheckoutTripCard
                 availabilityError={availabilityError}
                 availabilityLoading={availabilityLoading}
