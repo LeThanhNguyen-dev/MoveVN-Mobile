@@ -7,7 +7,9 @@ import { useTheme } from "@/theme/useTheme";
 import type { BookingResponse } from "@/features/booking/types";
 import { formatDateTime, formatMoney } from "@/features/booking/utils/format";
 import BookingStatusBadge from "@/features/booking/components/BookingStatusBadge";
-import { isDamageDisputeWindowOpen } from "@/features/disputes/disputeModel";
+import { isDisputeBookingEligible } from "@/features/disputes/disputeModel";
+
+const searchText = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 
 // Màn chọn booking riêng cho luồng tạo tranh chấp — thay cho list inline
 // trong form (từng bị tràn đè các trường khác). Dùng FlatList ảo hóa nên
@@ -17,6 +19,8 @@ export default function SelectDisputeBookingScreen({
   reportType,
   bookings,
   loading,
+  error,
+  onRetry,
   selectedId,
   lockedBooking,
   onSelect,
@@ -26,6 +30,8 @@ export default function SelectDisputeBookingScreen({
   reportType: string;
   bookings: BookingResponse[];
   loading: boolean;
+  error: string;
+  onRetry: () => void;
   selectedId: string;
   lockedBooking: BookingResponse | null;
   onSelect: (booking: BookingResponse) => void;
@@ -37,22 +43,20 @@ export default function SelectDisputeBookingScreen({
   const [query, setQuery] = useState("");
 
   const eligible = useMemo(() => {
-    const allowed =
-      reportType === "TrafficFine"
-        ? ["Completed", "Returned", "Returning", "InProgress"]
-        : ["Completed", "Returned", "Returning"];
-    const q = query.trim().toLowerCase();
+    const words = searchText(query).trim().split(/\s+/).filter(Boolean);
+    const candidates = lockedBooking && !bookings.some(booking => booking.id === lockedBooking.id)
+      ? [lockedBooking, ...bookings] : bookings;
     const now = Date.now();
-    const list = bookings.filter(
-      (b) =>
-        allowed.includes(b.status) &&
-        (!q || b.bookingCode.toLowerCase().includes(q)) &&
-        // Ẩn booking đã quá 48h để người dùng không chọn rồi bị backend từ chối.
-        (reportType !== "Damage" || isDamageDisputeWindowOpen(b.completedAt ?? b.returnedAt, now)),
+    return candidates.filter(booking =>
+      isDisputeBookingEligible(booking, reportType, now) &&
+      words.every(word => searchText([
+        booking.bookingCode,
+        booking.vehicleName,
+        booking.vehicleDetails?.licensePlate,
+        booking.ownerName,
+        booking.customerName,
+      ].filter(Boolean).join(" ")).includes(word)),
     );
-    // Luôn giữ booking được ghim ở đầu dù nó không lọt bộ lọc trạng thái.
-    if (lockedBooking && !list.some((b) => b.id === lockedBooking.id)) return [lockedBooking, ...list];
-    return list;
   }, [bookings, reportType, query, lockedBooking]);
 
   return (
@@ -74,7 +78,7 @@ export default function SelectDisputeBookingScreen({
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder={t("mobile:dispute.selectBooking.searchPlaceholder")}
+          placeholder={t("disputes:create.bookingSearch")}
           placeholderTextColor={theme.placeholder}
           style={styles.input}
         />
@@ -84,10 +88,14 @@ export default function SelectDisputeBookingScreen({
             : reportType === "Damage"
               ? t("mobile:dispute.selectBooking.hintDamageWindow")
               : t("mobile:dispute.selectBooking.hintCompleted")}{" "}
-          {t("mobile:dispute.selectBooking.count", { count: eligible.length })}
+          {t("disputes:create.bookingResults", { count: eligible.length })}
         </Text>
       </View>
 
+      {error ? <View style={{ gap: 8, paddingHorizontal: 16 }}>
+        <Text accessibilityRole="alert" style={styles.muted}>{error}</Text>
+        <Pressable accessibilityRole="button" onPress={onRetry}><Text style={styles.muted}>{t("disputes:documents.retry")}</Text></Pressable>
+      </View> : null}
       {loading ? (
         <ActivityIndicator color={theme.brand} style={styles.loader} />
       ) : (
@@ -95,10 +103,12 @@ export default function SelectDisputeBookingScreen({
           data={eligible}
           keyExtractor={(b) => String(b.id)}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.muted}>{t("mobile:dispute.selectBooking.empty")}</Text>}
+          ListEmptyComponent={<Text style={styles.muted}>{t("create.bookingNoResults")}</Text>}
           renderItem={({ item }) => {
             const active = selectedId === String(item.id);
-            const counterpart = role === "Owner" ? item.customerName : item.ownerName;
+            const counterpart = role === "Owner"
+              ? item.customerName ? `${t("create.customerLabel")}: ${item.customerName}` : ""
+              : item.ownerName ? `${t("create.ownerLabel")}: ${item.ownerName}` : "";
             return (
               <Pressable
                 onPress={() => onSelect(item)}
@@ -110,9 +120,10 @@ export default function SelectDisputeBookingScreen({
                   </Text>
                   <BookingStatusBadge status={item.status} />
                 </View>
-                {item.vehicleName ? (
-                  <Text numberOfLines={1} style={styles.vehicle}>{item.vehicleName}</Text>
-                ) : null}
+                  {item.vehicleName ? (
+                    <Text numberOfLines={1} style={styles.vehicle}>{item.vehicleName}</Text>
+                  ) : null}
+                {item.vehicleDetails?.licensePlate ? <Text style={styles.muted}>{item.vehicleDetails.licensePlate}</Text> : null}
                 <Text style={styles.muted}>
                   {formatDateTime(item.startDate)} → {formatDateTime(item.endDate)}
                 </Text>

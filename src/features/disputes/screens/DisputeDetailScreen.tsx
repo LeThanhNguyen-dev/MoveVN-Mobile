@@ -1,5 +1,7 @@
+import { MAX_EVIDENCE_IMAGES, isValidDisputeEvidence, toDisputeEvidence, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
+import { compensationAllocation } from "../compensationAllocation";
 import PhotoPreview, { PhotoViewer, PreviewImage } from "@/components/PhotoPreview";
-import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type ComponentRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -39,6 +41,7 @@ import OwnerPaymentCard from "@/features/disputes/components/OwnerPaymentCard";
 import DisputeWorkflowSummary from "@/features/disputes/components/DisputeWorkflowSummary";
 import DisputeConfirmationStatus from "@/features/disputes/components/DisputeConfirmationStatus";
 import DisputePdfButton from "@/features/disputes/components/DisputePdfButton";
+import DisputeBookingDocuments from "@/features/disputes/components/DisputeBookingDocuments";
 import { canParticipantEscalate, getDisputeEvidenceProgress, hasStaffDisputeReview, isAdminDispute } from "@/features/disputes/disputeWorkflow";
 import {
   acceptDisputeResolution,
@@ -50,22 +53,27 @@ import {
 } from "@/features/disputes/disputeService";
 import type { DisputeDetailResponse } from "@/features/disputes/types";
 
-const MAX_EVIDENCE_IMAGES = 6;
-const MAX_EVIDENCE_IMAGE_SIZE = 5 * 1024 * 1024;
 
 // Port RN của drawer chi tiết trong FrontEnd DisputePage (chỉ luồng Customer/Owner).
+type PendingSection = "decision" | "settlement" | "evidenceRequest" | "trafficFine";
+
 export default function DisputeDetailScreen({
   disputeId,
   onBack,
+  role = "Customer",
 }: {
   disputeId: number;
   onBack: () => void;
+  role?: "Customer" | "Owner";
 }) {
   const { theme, mode } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const userId = useAuthStore((state) => state.user?.userId);
 
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const actionOffsets = useRef<Partial<Record<PendingSection, number>>>({});
+  const fineActionOffset = useRef(0);
   const requestId = useRef(0);
   const pendingLoads = useRef(0);
   const loadedDisputeId = useRef<number | null>(null);
@@ -75,11 +83,11 @@ export default function DisputeDetailScreen({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [openSections, setOpenSections] = useState<Set<string>>(
-    () => new Set(["info", "actions", "settlement", "evidenceRequest", "resolution"]),
+    () => new Set(["info", "settlement", "evidenceRequest", "resolution"]),
   );
   const [evidenceMessage, setEvidenceMessage] = useState("");
   const [referenceReportId, setReferenceReportId] = useState<number | null>(null);
-  const [evidenceFiles, setEvidenceFiles] = useState<{ uri: string; name: string; mime: string; size?: number | null }[]>([]);
+  const [evidenceFiles, setEvidenceFiles] = useState<DisputeEvidence[]>([]);
   const [escalationReason, setEscalationReason] = useState("");
   const [viewingImage, setViewingImage] = useState<string | null>(null);
 
@@ -106,6 +114,8 @@ export default function DisputeDetailScreen({
   }, [disputeId, t]);
 
   useEffect(() => {
+    actionOffsets.current = {};
+    fineActionOffset.current = 0;
     loadedDisputeId.current = null;
     setDetail(null);
     setEscalationReason("");
@@ -199,29 +209,25 @@ export default function DisputeDetailScreen({
 
   async function pickEvidence() {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
       quality: 0.8,
       selectionLimit: MAX_EVIDENCE_IMAGES,
     });
     if (result.canceled) return;
-    const picked = result.assets
-      .filter((a) => a.uri)
-      .slice(0, MAX_EVIDENCE_IMAGES)
-      .map((a) => ({ uri: a.uri ?? "", name: a.fileName ?? "bang-chung.jpg", mime: a.mimeType ?? "image/jpeg", size: a.fileSize ?? null }));
-    const invalid = picked.find(
-      (f) => !["image/jpeg", "image/png", "image/webp"].includes(f.mime) || (f.size != null && f.size > MAX_EVIDENCE_IMAGE_SIZE),
-    );
-    if (invalid) {
-      setError(t("disputes:toast.invalidImageMessage"));
+    const picked = result.assets.map(toDisputeEvidence);
+    if (evidenceFiles.length + picked.length > MAX_EVIDENCE_IMAGES || picked.some(file => !isValidDisputeEvidence(file))) {
+      setError(t("disputes:toast.invalidImagesLimitMessage"));
       return;
     }
-    setEvidenceFiles((prev) => [...prev, ...picked].slice(0, MAX_EVIDENCE_IMAGES));
+    setEvidenceFiles(previous => [...previous, ...picked]);
     setError("");
   }
 
   async function submitEvidence() {
-    if (!detail || detail.status !== "NeedMoreEvidence" || (!evidenceMessage.trim() && evidenceFiles.length === 0 && referenceReportId == null)) return;
+    if (!detail || detail.status !== "NeedMoreEvidence") return;
+    const reference = detail.inspectionReports.find(report => report.id === referenceReportId);
+    if (!evidenceMessage.trim() && evidenceFiles.length === 0 && !reference) return;
     const actor = detail.customerId === userId ? "Customer" : detail.ownerId === userId ? "Owner" : null;
     if (!actor || ![actor, "Both"].includes(detail.evidenceRequestedFrom ?? "")) return;
     if (actionLock.current) return;
@@ -231,11 +237,11 @@ export default function DisputeDetailScreen({
     try {
       const uploaded =
         evidenceFiles.length > 0
-          ? await uploadDisputeEvidenceImages(evidenceFiles.map(({ uri, name, mime }) => ({ uri, name, type: mime })))
+          ? await uploadDisputeEvidenceImages(evidenceFiles.map(toDisputeUpload))
           : { urls: [], tokens: [] };
       setDetail(
         await addDisputeEvidence(detail.id, {
-          message: [evidenceMessage.trim(), ...detail.inspectionReports.filter(report => report.id === referenceReportId).map(report => t("disputes:evidenceSubmit.referenceMessage", { type: report.type === "CheckIn" ? "check-in" : "check-out", date: formatDisputeDateTime(report.createdAt) }))].filter(Boolean).join("\n"),
+          message: [evidenceMessage.trim(), reference && t("disputes:evidenceSubmit.referenceMessage", { type: reference.type === "CheckIn" ? "check-in" : "check-out", date: formatDisputeDateTime(reference.createdAt) })].filter(Boolean).join("\n"),
           evidenceUrls: uploaded.urls.join("\n") || null,
           evidenceUploadTokens: uploaded.tokens,
           updatedAt: detail.updatedAt,
@@ -278,12 +284,55 @@ export default function DisputeDetailScreen({
   if (!detail) return null;
 
   const partyRole = detail.customerId === userId ? "Customer" : detail.ownerId === userId ? "Owner" : null;
+  const allocation = detail.compensationTotalAmount != null && detail.customerResponsibilityPercent != null
+    ? compensationAllocation(detail.compensationTotalAmount, detail.customerResponsibilityPercent) : null;
+  const referenceReport = detail.inspectionReports.find(report => report.id === referenceReportId);
   const requestedParty =
     partyRole && (detail.evidenceRequestedFrom === "Both" || detail.evidenceRequestedFrom === partyRole);
   const myAccepted = partyRole === "Customer" ? detail.customerAccepted : detail.ownerAccepted;
   const myExternalConfirmed =
     partyRole === "Customer" ? detail.customerExternalConfirmed : detail.ownerExternalConfirmed;
   const evidenceProgress = getDisputeEvidenceProgress(detail);
+  const pendingActions: { section: PendingSection; label: string }[] = [];
+  if (partyRole) {
+    if (detail.status === "NeedMoreEvidence" && requestedParty && !evidenceProgress.responded.has(partyRole)) {
+      pendingActions.push({ section: "evidenceRequest", label: t("mobile:dispute.pending.evidence") });
+    }
+    if (detail.reportType !== "TrafficFine") {
+      if (detail.status === "DecisionIssued" && !myAccepted) {
+        pendingActions.push({ section: "decision", label: t("mobile:dispute.pending.decision") });
+      }
+      if (detail.status === "AwaitingExternalSettlement" && !myExternalConfirmed) {
+        pendingActions.push({ section: "settlement", label: t("mobile:dispute.pending.settlement") });
+      }
+    } else if (detail.status !== "Resolved" && detail.trafficFine) {
+      const fine = detail.trafficFine;
+      const pendingProof = fine.paymentProofs.find(proof => proof.status === "Pending");
+      if (partyRole === "Customer" && fine.status === "AwaitingCustomerResponse") {
+        pendingActions.push({ section: "trafficFine", label: t("mobile:dispute.pending.fineResponse") });
+      } else if (partyRole === "Customer" && fine.status === "AwaitingPayment") {
+        pendingActions.push({ section: "trafficFine", label: t("mobile:dispute.pending.fineProof") });
+      } else if (partyRole === "Owner" && !["Resolved", "Rejected"].includes(fine.status) && fine.paymentMode === "ReimburseOwner"
+        && pendingProof && !pendingProof.ownerReceiptConfirmedAt) {
+        pendingActions.push({ section: "trafficFine", label: t("mobile:dispute.pending.fineReceipt") });
+      }
+    }
+  }
+
+  function showPendingAction(section: PendingSection) {
+    if (section !== "trafficFine") {
+      const expandedSection = section === "decision" ? "resolution" : section;
+      setOpenSections(previous => new Set([...previous, expandedSection]));
+    }
+    const y = actionOffsets.current[section];
+    if (y != null) {
+      const offset = section === "trafficFine" ? fineActionOffset.current : 0;
+      scrollRef.current?.scrollTo({ y: Math.max(0, y + offset - 12), animated: true });
+    }
+  }
+
+  const awaitingDecision = detail.reportType !== "TrafficFine" && detail.status === "DecisionIssued";
+  const isPending = (section: PendingSection) => pendingActions.some(action => action.section === section);
 
   return (
     <View style={styles.screen}>
@@ -300,7 +349,7 @@ export default function DisputeDetailScreen({
         <Text style={styles.headerTitle}>{t("disputes:detail.title")}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t("disputes:detail.refresh")} disabled={busy} onPress={() => void load(true)} style={styles.refreshButton}><Text style={styles.link}>{t("mobile:dispute.detail.refresh")}</Text></Pressable>
       </View>
-       <ScrollView contentContainerStyle={styles.scrollBody} keyboardShouldPersistTaps="handled">
+       <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollBody} keyboardShouldPersistTaps="handled">
       <View style={styles.headerCard}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>
@@ -334,100 +383,167 @@ export default function DisputeDetailScreen({
           ) : null}
         </View>
        </View>
-      <DisputeWorkflowSummary dispute={detail} userId={userId} />
-      <BookingAssistance key={detail.bookingId} bookingId={detail.bookingId} bookingCode={detail.bookingCode} />
+       {pendingActions.length > 0 ? (
+         <View style={styles.pendingBox} accessibilityLiveRegion="polite">
+           <Text style={styles.pendingTitle}>{t("mobile:dispute.pending.title")}</Text>
+           {pendingActions.map(action => (
+             <Pressable
+               key={action.section}
+               accessibilityRole="button"
+               onPress={() => showPendingAction(action.section)}
+               style={({ pressed }) => [styles.pendingLink, pressed && styles.pressed]}
+             >
+               <Text style={styles.pendingLabel}>{action.label}</Text>
+               <Text style={styles.pendingTitle} importantForAccessibility="no">{"\u2193"}</Text>
+             </Pressable>
+           ))}
+         </View>
+       ) : null}
+       <DisputeWorkflowSummary dispute={detail} role={role} userId={userId} />
       {error ? <View accessibilityRole="alert" style={styles.errorBox}><Text style={styles.error}>{error}</Text><Text style={styles.muted}>{t("disputes:handoff.draftPreserved")}</Text></View> : null}
 
-      <Collapsible
-        title={t("mobile:dispute.detail.infoTitle")}
-        icon="◉"
-        accent={theme.brand}
-        open={openSections.has("info")}
-        onToggle={() => toggleSection("info")}
-      >
-        <View style={styles.partyRow}>
-          <View style={styles.partyBox}>
-            <Text style={styles.partyLabel}>{t("mobile:dispute.detail.customerUpper")}</Text>
-            <Text style={styles.value}>{detail.customerName}</Text>
-          </View>
-          <View style={styles.partyBox}>
-            <Text style={styles.partyLabel}>{t("mobile:dispute.detail.ownerUpper")}</Text>
-            <Text style={styles.value}>{detail.ownerName}</Text>
-          </View>
+      {detail.resolution || awaitingDecision ? (
+        <View onLayout={event => { actionOffsets.current.decision = event.nativeEvent.layout.y; }}
+          style={isPending("decision") ? styles.pendingOutline : undefined}>
+          <Collapsible
+            title={t(detail.resolution ? "disputes:detail.resolutionTitle" : "disputes:decision.title")}
+            icon="✓"
+            accent={theme.brand}
+            open={openSections.has("resolution")}
+            onToggle={() => toggleSection("resolution")}
+          >
+            {detail.resolution ? <>
+              <View style={styles.resultBox}>
+                <Text style={styles.body}>{detail.resolution}</Text>
+              </View>
+              {detail.reportType === "Payment" && detail.paymentAdjustmentNote ? (
+                <Text style={styles.body}>{t("disputes:detail.paymentAdjustmentNote")} {detail.paymentAdjustmentNote}</Text>
+              ) : null}
+              {detail.reportType !== "TrafficFine" ? (
+                <>
+                  <Text style={styles.body}>{compensationDirectionLabels[detail.compensationDirection]}</Text>
+                  {detail.compensationDirection !== "NoCompensation" && <Text style={styles.value}>{t("disputes:detail.referenceCompensation")} {formatDisputeMoney(detail.finalCompensationAmount)}</Text>}
+                   {allocation && detail.compensationTotalAmount != null && detail.customerResponsibilityPercent != null && detail.ownerResponsibilityPercent != null ? <View style={styles.allocation}>
+                     {detail.customerResponsibilityPercent > 0 && detail.ownerResponsibilityPercent > 0 ? <Text style={styles.value}>{t("disputes:allocation.bothParties")}</Text> : null}
+                    <Text style={styles.muted}>{t("disputes:allocation.total")}</Text><Text style={styles.amount}>{formatDisputeMoney(detail.compensationTotalAmount)}</Text>
+                    <View style={styles.partyRow}><View style={styles.partyBox}><Text style={styles.body}>{t("disputes:allocation.customerShare", { percent: detail.customerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.customerAmount)}</Text></View>
+                      <View style={styles.partyBox}><Text style={styles.body}>{t("disputes:allocation.ownerShare", { percent: detail.ownerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.ownerAmount)}</Text></View></View>
+                  </View> : null}
+                  {detail.contactAuthoritiesIfUnresolved ? <View style={styles.notice}><Text style={styles.value}>{t("disputes:authorities.label")}</Text><Text style={styles.body}>{t("disputes:authorities.savedHint")}</Text></View> : null}
+                  <Text style={styles.body}>{t("disputes:detail.proposalOnly")}</Text>
+                </>
+              ) : null}
+            </> : null}
+            {awaitingDecision ? (
+              <View style={styles.decisionBlock}>
+                {detail.resolution ? <Text style={styles.sectionTitle}>{t("disputes:decision.title")}</Text> : null}
+                <Text style={styles.body}>{t("disputes:decision.reviewHint")}</Text>
+                <DisputeConfirmationStatus dispute={detail} />
+                {partyRole ? (
+                  <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || myAccepted, busy }} disabled={busy || myAccepted} onPress={() => void acceptResult()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, (busy || myAccepted) && styles.disabled]}>
+                    {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:decision.accept")}</Text>}
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+          </Collapsible>
         </View>
-        <View style={styles.descBox}>
-          <Text style={styles.body}>{detail.description}</Text>
-        </View>
-        <Text style={styles.muted}>{t("mobile:dispute.detail.openedAt", { date: formatDisputeDateTime(detail.createdAt) })}</Text>
-      </Collapsible>
-
-      {evidenceList(detail.evidenceUrls).length > 0 ? (
-        <Collapsible
-          title={`${t("disputes:detail.initialEvidence")} · ${evidenceList(detail.evidenceUrls).length}`}
-          icon="▣"
-          accent={theme.brand}
-          open={openSections.has("evidence")}
-          onToggle={() => toggleSection("evidence")}
-        >
-          <View style={styles.grid}>
-            {evidenceList(detail.evidenceUrls).map((url) => (
-              <Pressable key={url} style={{ width: 140 }} onPress={() => setViewingImage(url)}>
-                <PreviewImage uri={url} label={t("bookingGuide:view", { index: 1 })} />
-              </Pressable>
-            ))}
-          </View>
-        </Collapsible>
       ) : null}
 
-      {detail.inspectionReports.length > 0 ? (
-        <Collapsible
-          title={`${t("disputes:detail.reportsTitle")} · ${detail.inspectionReports.length}`}
-          icon="▤"
-          accent={theme.brand}
-          open={openSections.has("reports")}
-          onToggle={() => toggleSection("reports")}
-        >
-          <View style={styles.stack}>
-            {detail.inspectionReports.map((report) => (
-              <InspectionReportCard key={report.id} report={report} checkInReport={detail.inspectionReports.find(item => item.type === "CheckIn")} />
-            ))}
-          </View>
-        </Collapsible>
+      {detail.reportType !== "TrafficFine" && detail.status === "AwaitingExternalSettlement" ? (
+        <View onLayout={event => { actionOffsets.current.settlement = event.nativeEvent.layout.y; }}
+          style={isPending("settlement") ? styles.pendingOutline : undefined}>
+          <Collapsible
+            title={t("disputes:settlementConfirm.title")}
+            icon="₫"
+            accent={theme.brand}
+            open={openSections.has("settlement")}
+            onToggle={() => toggleSection("settlement")}
+          >
+            {detail.compensationDirection === "CustomerPaysOwner" && partyRole === "Customer" && !detail.customerExternalConfirmed ? (
+              <OwnerPaymentCard payment={detail.ownerPayment} />
+            ) : null}
+            {detail.compensationDirection === "CustomerPaysOwner" && partyRole === "Customer" && !detail.customerExternalConfirmed ? (
+              <Text style={styles.body}>
+                {t("disputes:settlementConfirm.externalFullAmount", { amount: formatDisputeMoney(detail.externalSettlementAmount) })}
+              </Text>
+            ) : null}
+            <DisputeConfirmationStatus dispute={detail} settlement />
+            {partyRole && !myExternalConfirmed ? (
+              <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={() => void confirmExternal()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, busy && styles.disabled]}>
+                {busy ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.primaryText}>
+                    {(partyRole === "Customer") === (detail.compensationDirection === "CustomerPaysOwner")
+                      ? t("disputes:settlementConfirm.confirmPaid")
+                      : t("disputes:settlementConfirm.confirmReceived")}
+                  </Text>
+                )}
+              </Pressable>
+            ) : null}
+          </Collapsible>
+        </View>
       ) : null}
 
       {detail.reportType === "TrafficFine" ? (
-        <TrafficFinePanel dispute={detail} disabled={busy} onBusyChange={pending => { actionLock.current = pending; if (pending) requestId.current++; setBusy(pending); }} onChange={updated => { requestId.current++; setDetail(updated); }} />
+        <View onLayout={event => { actionOffsets.current.trafficFine = event.nativeEvent.layout.y; }}
+          style={isPending("trafficFine") ? styles.pendingOutline : undefined}>
+        <TrafficFinePanel dispute={detail} disabled={busy} onActionLayout={y => { fineActionOffset.current = y; }} onBusyChange={pending => { actionLock.current = pending; if (pending) requestId.current++; setBusy(pending); }} onChange={updated => { requestId.current++; setDetail(updated); }} />
+        </View>
       ) : null}
 
-      {detail.resolution ? (
-        <Collapsible
-          title={t("disputes:detail.resolutionTitle")}
-          icon="✓"
-          accent={theme.brand}
-          open={openSections.has("resolution")}
-          onToggle={() => toggleSection("resolution")}
-        >
-          <View style={styles.resultBox}>
-            <Text style={styles.body}>{detail.resolution}</Text>
-          </View>
-          {detail.reportType === "Payment" && detail.paymentAdjustmentNote ? (
-            <Text style={styles.body}>{t("disputes:detail.paymentAdjustmentNote")} {detail.paymentAdjustmentNote}</Text>
-          ) : null}
-          {detail.reportType !== "TrafficFine" ? (
-            <>
-              <Text style={styles.body}>{compensationDirectionLabels[detail.compensationDirection]}</Text>
-              {detail.compensationDirection !== "NoCompensation" && <Text style={styles.value}>{t("disputes:detail.referenceCompensation")} {formatDisputeMoney(detail.finalCompensationAmount)}</Text>}
-               {detail.compensationTotalAmount != null && detail.customerResponsibilityPercent != null && detail.ownerResponsibilityPercent != null ? <View style={styles.allocation}>
-                 {detail.customerResponsibilityPercent > 0 && detail.ownerResponsibilityPercent > 0 ? <Text style={styles.value}>{t("disputes:allocation.bothParties")}</Text> : null}
-                <Text style={styles.muted}>{t("disputes:allocation.total")}</Text><Text style={styles.amount}>{formatDisputeMoney(detail.compensationTotalAmount)}</Text>
-                <View style={styles.partyRow}><View style={styles.partyBox}><Text style={styles.body}>{t("disputes:allocation.customerShare", { percent: detail.customerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(Math.round(detail.compensationTotalAmount * detail.customerResponsibilityPercent / 100))}</Text></View>
-                  <View style={styles.partyBox}><Text style={styles.body}>{t("disputes:allocation.ownerShare", { percent: detail.ownerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(detail.compensationTotalAmount - Math.round(detail.compensationTotalAmount * detail.customerResponsibilityPercent / 100))}</Text></View></View>
-              </View> : null}
-              {detail.contactAuthoritiesIfUnresolved ? <View style={styles.notice}><Text style={styles.value}>{t("disputes:authorities.label")}</Text><Text style={styles.body}>{t("disputes:authorities.savedHint")}</Text></View> : null}
-              <Text style={styles.body}>{t("disputes:detail.proposalOnly")}</Text>
-            </>
-          ) : null}
-        </Collapsible>
+      {canParticipantEscalate(detail, userId) ? (
+        <View style={styles.actionBox}>
+          <Text style={styles.sectionTitle}>{t("disputes:decision.reviewTitle")}</Text>
+          <Text style={styles.body}>{t("disputes:decision.escalateHint")}</Text>
+          <Text style={styles.label}>{t("disputes:decision.escalateReasonLabel")}</Text>
+          <TextInput accessibilityLabel={t("disputes:decision.escalateReasonLabel")} editable={!busy} value={escalationReason} onChangeText={setEscalationReason} multiline placeholder={t("disputes:decision.reasonPlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.multiline]} />
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !escalationReason.trim(), busy }} disabled={busy || !escalationReason.trim()} onPress={() => void submitEscalate()} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed, (busy || !escalationReason.trim()) && styles.disabled]}>
+            {busy ? <ActivityIndicator color={theme.brand} size="small" /> : <Text style={styles.secondaryText}>{t("disputes:decision.escalateDisagree")}</Text>}
+          </Pressable>
+        </View>
+      ) : null}
+      {partyRole && !isAdminDispute(detail) && !hasStaffDisputeReview(detail) && ["Open", "Investigating", "NeedMoreEvidence", "DecisionIssued"].includes(detail.status) ? <View style={styles.notice}>
+        <Text style={styles.value}>{t("disputes:decision.reviewTitle")}</Text><Text style={styles.body}>{t(detail.reportType === "TrafficFine" ? "disputes:trafficFine.handoffLockedHint" : "disputes:decision.waitForProposal")}</Text>
+      </View> : null}
+
+      {requestedParty && detail.status === "NeedMoreEvidence" ? (
+        <View onLayout={event => { actionOffsets.current.evidenceRequest = event.nativeEvent.layout.y; }}
+          style={isPending("evidenceRequest") ? styles.pendingOutline : undefined}>
+          <Collapsible
+            title={t("disputes:evidenceSubmit.title")}
+            icon="↑"
+            accent={theme.brand}
+            open={openSections.has("evidenceRequest")}
+            onToggle={() => toggleSection("evidenceRequest")}
+          >
+            {detail.evidenceRequestMessage ? <Text style={styles.warn}>{detail.evidenceRequestMessage}</Text> : null}
+            {partyRole && evidenceProgress.responded.has(partyRole) ? <Text style={styles.muted}>{t("disputes:workflow.evidenceAlreadySent")}</Text> : null}
+            {detail.inspectionReports.length > 0 ? <View style={styles.stack}>
+              <Text style={styles.label}>{t("disputes:evidenceSubmit.referenceReport")}</Text>
+              {detail.inspectionReports.map(report => <Pressable key={report.id} accessibilityRole="button" accessibilityState={{ selected: referenceReportId === report.id, disabled: busy }} disabled={busy} onPress={() => setReferenceReportId(current => current === report.id ? null : report.id)} style={[styles.secondaryButton, referenceReportId === report.id && { borderColor: theme.brand, backgroundColor: theme.brandSoft }]}>
+                <Text style={styles.secondaryText}>{referenceReportId === report.id ? "✓ " : ""}{report.type === "CheckIn" ? "Check-in" : "Check-out"} · {formatDisputeDateTime(report.createdAt)}</Text>
+              </Pressable>)}
+              <Text style={styles.muted}>{t("disputes:evidenceSubmit.referenceHint")}</Text>
+            </View> : null}
+            <Text style={styles.label}>{t("mobile:dispute.detail.responseLabel")}</Text>
+            <TextInput accessibilityLabel={t("mobile:dispute.detail.responseLabel")} editable={!busy} value={evidenceMessage} onChangeText={setEvidenceMessage} multiline placeholder={t("disputes:evidenceSubmit.messagePlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.multiline]} />
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void pickEvidence()} style={styles.secondaryButton}>
+              <Text style={styles.secondaryText}>{t("mobile:dispute.detail.pickEvidence", { count: evidenceFiles.length, max: MAX_EVIDENCE_IMAGES })}</Text>
+            </Pressable>
+            <PhotoPreview photos={evidenceFiles} disabled={busy} onRemove={index => setEvidenceFiles(prev => prev.filter((_, i) => i !== index))} />
+             <Pressable
+              accessibilityRole="button"
+               accessibilityState={{ disabled: busy || (!evidenceMessage.trim() && evidenceFiles.length === 0 && !referenceReport), busy }}
+               disabled={busy || (!evidenceMessage.trim() && evidenceFiles.length === 0 && !referenceReport)}
+              onPress={() => void submitEvidence()}
+               style={[styles.primaryButton, (busy || (!evidenceMessage.trim() && evidenceFiles.length === 0 && !referenceReport)) && styles.disabled]}
+            >
+              {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:evidenceSubmit.submit")}</Text>}
+            </Pressable>
+          </Collapsible>
+        </View>
       ) : null}
 
       {detail.evidenceSubmissions.length > 0 ? (
@@ -460,101 +576,49 @@ export default function DisputeDetailScreen({
         </Collapsible>
       ) : null}
 
-      {detail.reportType !== "TrafficFine" && detail.status === "DecisionIssued" ? (
-        <View style={styles.actionBox}>
-          <Text style={styles.title}>{t("disputes:decision.title")}</Text>
-          <Text style={styles.body}>{t("disputes:decision.reviewHint")}</Text>
-          <DisputeConfirmationStatus dispute={detail} />
-          {partyRole ? (
-            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || myAccepted, busy }} disabled={busy || myAccepted} onPress={() => void acceptResult()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, (busy || myAccepted) && styles.disabled]}>
-              {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:decision.accept")}</Text>}
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      {detail.reportType !== "TrafficFine" && detail.status === "AwaitingExternalSettlement" ? (
+      {evidenceList(detail.evidenceUrls).length > 0 ? (
         <Collapsible
-          title={t("disputes:settlementConfirm.title")}
-          icon="₫"
+          title={`${t("disputes:detail.initialEvidence")} · ${evidenceList(detail.evidenceUrls).length}`}
+          icon="▣"
           accent={theme.brand}
-          open={openSections.has("settlement")}
-          onToggle={() => toggleSection("settlement")}
+          open={openSections.has("evidence")}
+          onToggle={() => toggleSection("evidence")}
         >
-          {detail.compensationDirection === "CustomerPaysOwner" && partyRole === "Customer" && !detail.customerExternalConfirmed ? (
-            <OwnerPaymentCard payment={detail.ownerPayment} />
-          ) : null}
-          {detail.compensationDirection === "CustomerPaysOwner" && partyRole === "Customer" && !detail.customerExternalConfirmed ? (
-            <Text style={styles.body}>
-              {t("disputes:settlementConfirm.externalFullAmount", { amount: formatDisputeMoney(detail.externalSettlementAmount) })}
-            </Text>
-          ) : null}
-          <DisputeConfirmationStatus dispute={detail} settlement />
-          {partyRole && !myExternalConfirmed ? (
-            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={() => void confirmExternal()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, busy && styles.disabled]}>
-              {busy ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <Text style={styles.primaryText}>
-                  {(partyRole === "Customer") === (detail.compensationDirection === "CustomerPaysOwner")
-                    ? t("disputes:settlementConfirm.confirmPaid")
-                    : t("disputes:settlementConfirm.confirmReceived")}
-                </Text>
-              )}
-            </Pressable>
-          ) : null}
+          <View style={styles.grid}>
+            {evidenceList(detail.evidenceUrls).map((url) => (
+              <Pressable key={url} style={{ width: 140 }} onPress={() => setViewingImage(url)}>
+                <PreviewImage uri={url} label={t("bookingGuide:view", { index: 1 })} />
+              </Pressable>
+            ))}
+          </View>
         </Collapsible>
       ) : null}
 
-      {requestedParty && detail.status === "NeedMoreEvidence" ? (
-        <Collapsible
-          title={t("disputes:evidenceSubmit.title")}
-          icon="↑"
-          accent={theme.brand}
-          open={openSections.has("evidenceRequest")}
-          onToggle={() => toggleSection("evidenceRequest")}
-        >
-          {detail.evidenceRequestMessage ? <Text style={styles.warn}>{detail.evidenceRequestMessage}</Text> : null}
-          {partyRole && evidenceProgress.responded.has(partyRole) ? <Text style={styles.muted}>{t("disputes:workflow.evidenceAlreadySent")}</Text> : null}
-          {detail.inspectionReports.length > 0 ? <View style={styles.stack}>
-            <Text style={styles.label}>{t("disputes:evidenceSubmit.referenceReport")}</Text>
-            {detail.inspectionReports.map(report => <Pressable key={report.id} accessibilityRole="button" accessibilityState={{ selected: referenceReportId === report.id, disabled: busy }} disabled={busy} onPress={() => setReferenceReportId(current => current === report.id ? null : report.id)} style={[styles.secondaryButton, referenceReportId === report.id && { borderColor: theme.brand, backgroundColor: theme.brandSoft }]}>
-              <Text style={styles.secondaryText}>{referenceReportId === report.id ? "✓ " : ""}{report.type === "CheckIn" ? "Check-in" : "Check-out"} · {formatDisputeDateTime(report.createdAt)}</Text>
-            </Pressable>)}
-            <Text style={styles.muted}>{t("disputes:evidenceSubmit.referenceHint")}</Text>
-          </View> : null}
-          <Text style={styles.label}>{t("mobile:dispute.detail.responseLabel")}</Text>
-          <TextInput accessibilityLabel={t("mobile:dispute.detail.responseLabel")} editable={!busy} value={evidenceMessage} onChangeText={setEvidenceMessage} multiline placeholder={t("disputes:evidenceSubmit.messagePlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.multiline]} />
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void pickEvidence()} style={styles.secondaryButton}>
-            <Text style={styles.secondaryText}>{t("mobile:dispute.detail.pickEvidence", { count: evidenceFiles.length, max: MAX_EVIDENCE_IMAGES })}</Text>
-          </Pressable>
-          <PhotoPreview photos={evidenceFiles} disabled={busy} onRemove={index => setEvidenceFiles(prev => prev.filter((_, i) => i !== index))} />
-           <Pressable
-            accessibilityRole="button"
-             accessibilityState={{ disabled: busy || (!evidenceMessage.trim() && evidenceFiles.length === 0 && referenceReportId == null), busy }}
-             disabled={busy || (!evidenceMessage.trim() && evidenceFiles.length === 0 && referenceReportId == null)}
-            onPress={() => void submitEvidence()}
-             style={[styles.primaryButton, (busy || (!evidenceMessage.trim() && evidenceFiles.length === 0 && referenceReportId == null)) && styles.disabled]}
-          >
-            {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:evidenceSubmit.submit")}</Text>}
-          </Pressable>
-        </Collapsible>
-      ) : null}
-
-      {canParticipantEscalate(detail, userId) ? (
-        <View style={styles.actionBox}>
-          <Text style={styles.sectionTitle}>{t("disputes:decision.reviewTitle")}</Text>
-          <Text style={styles.body}>{t("disputes:decision.escalateHint")}</Text>
-          <Text style={styles.label}>{t("disputes:decision.escalateReasonLabel")}</Text>
-          <TextInput accessibilityLabel={t("disputes:decision.escalateReasonLabel")} editable={!busy} value={escalationReason} onChangeText={setEscalationReason} multiline placeholder={t("disputes:decision.reasonPlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.multiline]} />
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !escalationReason.trim(), busy }} disabled={busy || !escalationReason.trim()} onPress={() => void submitEscalate()} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed, (busy || !escalationReason.trim()) && styles.disabled]}>
-            {busy ? <ActivityIndicator color={theme.brand} size="small" /> : <Text style={styles.secondaryText}>{t("disputes:decision.escalateDisagree")}</Text>}
-          </Pressable>
+      <Collapsible
+        title={t("mobile:dispute.detail.infoTitle")}
+        icon="◉"
+        accent={theme.brand}
+        open={openSections.has("info")}
+        onToggle={() => toggleSection("info")}
+      >
+        <View style={styles.partyRow}>
+          <View style={styles.partyBox}>
+            <Text style={styles.partyLabel}>{t("mobile:dispute.detail.customerUpper")}</Text>
+            <Text style={styles.value}>{detail.customerName}</Text>
+          </View>
+          <View style={styles.partyBox}>
+            <Text style={styles.partyLabel}>{t("mobile:dispute.detail.ownerUpper")}</Text>
+            <Text style={styles.value}>{detail.ownerName}</Text>
+          </View>
         </View>
-      ) : null}
-      {partyRole && !isAdminDispute(detail) && !hasStaffDisputeReview(detail) && ["Open", "Investigating", "NeedMoreEvidence", "DecisionIssued"].includes(detail.status) ? <View style={styles.notice}>
-        <Text style={styles.value}>{t("disputes:decision.reviewTitle")}</Text><Text style={styles.body}>{t(detail.reportType === "TrafficFine" ? "disputes:trafficFine.handoffLockedHint" : "disputes:decision.waitForProposal")}</Text>
-      </View> : null}
+        <View style={styles.descBox}>
+          <Text style={styles.body}>{detail.description}</Text>
+        </View>
+        <Text style={styles.muted}>{t("mobile:dispute.detail.openedAt", { date: formatDisputeDateTime(detail.createdAt) })}</Text>
+      </Collapsible>
+
+       <DisputeBookingDocuments bookingId={detail.bookingId} userId={userId} reports={detail.inspectionReports} />
+       {partyRole ? <BookingAssistance key={detail.bookingId} bookingId={detail.bookingId} bookingCode={detail.bookingCode} /> : null}
 
       {detail.auditLogs.length > 0 ? (
         <Collapsible
@@ -644,6 +708,15 @@ function Collapsible({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: theme.background },
+    pendingBox: {
+      paddingHorizontal: 14, paddingTop: 12, borderRadius: 12, borderWidth: 1,
+      borderColor: theme.mode === "dark" ? "#AE842C" : "#DCA62F",
+      backgroundColor: theme.mode === "dark" ? "#3B2D13" : "#FFF4CC",
+    },
+    pendingTitle: { color: theme.mode === "dark" ? "#FFD87D" : "#694303", fontSize: 14, fontWeight: "800" },
+    pendingLabel: { color: theme.mode === "dark" ? "#FFE6A7" : "#694303", fontSize: 14, fontWeight: "600", flex: 1 },
+    pendingLink: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+    pendingOutline: { borderColor: theme.mode === "dark" ? "#AE842C" : "#DCA62F", borderWidth: 2, borderRadius: 16 },
     footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, backgroundColor: theme.surface },
     topBar: {
       flexDirection: "row",
@@ -700,6 +773,7 @@ const createStyles = (theme: Theme) =>
     partyBox: { flex: 1, gap: 4, borderRadius: 12, backgroundColor: theme.surfaceAlt, padding: 12 },
     partyLabel: { color: theme.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.5 },
     descBox: { borderLeftWidth: 3, borderLeftColor: theme.brandBorder, backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 12 },
+    decisionBlock: { gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
     resultBox: { borderRadius: 12, backgroundColor: theme.surfaceAlt, padding: 14 },
     allocation: { gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
     amount: { color: theme.text, fontSize: 22, fontWeight: "600", fontVariant: ["tabular-nums"] },

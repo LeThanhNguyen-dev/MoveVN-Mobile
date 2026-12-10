@@ -2,25 +2,11 @@ import PhotoPreview from "@/components/PhotoPreview";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
-import { getApiErrorMessage } from "@/services/apiClient";
-import type { UploadFileInput } from "@/types/upload";
-import {
-  evidenceList,
-  formatDisputeDateTime,
-  formatDisputeMoney,
-  trafficFineStatusLabels,
-} from "@/features/disputes/components/disputeLabels";
-import {
-  getDisputeById,
-  updateTrafficFine,
-  uploadDisputeEvidenceImages,
-} from "@/features/disputes/disputeService";
-import type { DisputeDetailResponse } from "@/features/disputes/types";
+import { MAX_EVIDENCE_IMAGES, isValidDisputeEvidence, toDisputeEvidence, type DisputeEvidence } from "../disputeEvidence";
 
 export type TrafficFineForm = {
   noticeNumber: string;
@@ -49,21 +35,13 @@ export function parseVietnamDateTime(value: string): string | null {
   const normalized = value.trim().replace(" ", "T");
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized)) return null;
   const date = new Date(`${normalized}:00+07:00`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  if (Number.isNaN(date.getTime())) return null;
+  const local = new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString();
+  return local.slice(0, 16) === normalized ? date.toISOString() : null;
 }
 
-type ProofAsset = { uri: string; name: string; mime: string; size?: number | null };
-
-export function validProofAssets(files: ProofAsset[]): boolean {
-  return (
-    files.length >= 1 &&
-    files.length <= 6 &&
-    files.every(
-      (f) =>
-        ["image/jpeg", "image/png", "image/webp"].includes(f.mime) &&
-        (f.size == null || f.size <= 5 * 1024 * 1024),
-    )
-  );
+export function validProofAssets(files: DisputeEvidence[]): boolean {
+  return files.length >= 1 && files.length <= MAX_EVIDENCE_IMAGES && files.every(isValidDisputeEvidence);
 }
 
 export default function TrafficFineCreateFields({
@@ -72,16 +50,20 @@ export default function TrafficFineCreateFields({
   owner,
   receipts,
   onReceipts,
+  disabled = false,
 }: {
   value: TrafficFineForm;
   onChange: (v: TrafficFineForm) => void;
   owner: boolean;
-  receipts: ProofAsset[];
-  onReceipts: (files: ProofAsset[]) => void;
+  receipts: DisputeEvidence[];
+  onReceipts: (files: DisputeEvidence[]) => void;
+  disabled?: boolean;
 }) {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const [error, setError] = useState("");
 
   function set<K extends keyof TrafficFineForm>(key: K, text: string) {
     onChange({ ...value, [key]: text });
@@ -89,40 +71,37 @@ export default function TrafficFineCreateFields({
 
   async function pickReceipts() {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
       quality: 0.8,
-      selectionLimit: 6,
+      selectionLimit: MAX_EVIDENCE_IMAGES,
     });
     if (result.canceled) return;
-    onReceipts(
-      result.assets
-        .filter((a) => a.uri)
-        .slice(0, 6)
-        .map((a) => ({
-          uri: a.uri ?? "",
-          name: a.fileName ?? "receipt.jpg",
-          mime: a.mimeType ?? "image/jpeg",
-          size: a.fileSize ?? null,
-        })),
-    );
+    const picked = result.assets.map(toDisputeEvidence);
+    if (!validProofAssets(picked)) {
+      setError(t("disputes:toast.invalidImagesLimitMessage"));
+      return;
+    }
+    setError("");
+    onReceipts(picked);
   }
 
   return (
     <View style={styles.box}>
       <Text style={styles.boxTitle}>{t("disputes:createTrafficFine.legend")}</Text>
       <Text style={styles.label}>{t("disputes:trafficFine.noticeNumber")}</Text>
-      <TextInput value={value.noticeNumber} onChangeText={(t) => set("noticeNumber", t)} maxLength={100} style={styles.input} />
+      <TextInput editable={!disabled} value={value.noticeNumber} onChangeText={(t) => set("noticeNumber", t)} maxLength={100} style={styles.input} />
       <Text style={styles.label}>{t("disputes:trafficFine.issuingAuthority")}</Text>
-      <TextInput value={value.issuingAuthority} onChangeText={(t) => set("issuingAuthority", t)} maxLength={200} style={styles.input} />
+      <TextInput editable={!disabled} value={value.issuingAuthority} onChangeText={(t) => set("issuingAuthority", t)} maxLength={200} style={styles.input} />
       <Text style={styles.label}>{t("disputes:trafficFine.licensePlate")}</Text>
-      <TextInput value={value.licensePlate} onChangeText={(t) => set("licensePlate", t.toUpperCase())} maxLength={32} autoCapitalize="characters" style={styles.input} />
+      <TextInput editable={!disabled} value={value.licensePlate} onChangeText={(t) => set("licensePlate", t.toUpperCase())} maxLength={32} autoCapitalize="characters" style={styles.input} />
       <Text style={styles.label}>{t("disputes:createTrafficFine.amountLabel")}</Text>
-      <TextInput value={value.amount} onChangeText={(t) => set("amount", t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" style={styles.input} />
+      <TextInput editable={!disabled} value={value.amount} onChangeText={(t) => set("amount", t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" style={styles.input} />
       <Text style={styles.label}>{t("mobile:dispute.fineForm.violationAtLabel")}</Text>
-      <TextInput value={value.violationAt} onChangeText={(t) => set("violationAt", t)} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
+      <TextInput editable={!disabled} value={value.violationAt} onChangeText={(t) => set("violationAt", t)} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
       <Text style={styles.label}>{t("mobile:dispute.fineForm.dueAtLabel")}</Text>
       <TextInput
+        editable={!disabled}
         value={value.dueAt}
         onChangeText={(t) => set("dueAt", t)}
         placeholder="YYYY-MM-DD"
@@ -134,6 +113,7 @@ export default function TrafficFineCreateFields({
         {(["CustomerPaysAuthority", "ReimburseOwner"] as const).map((mode) => (
           <Pressable
             key={mode}
+            disabled={disabled || (mode === "ReimburseOwner" && !owner)}
             onPress={() => (mode === "ReimburseOwner" && !owner ? undefined : onChange({ ...value, paymentMode: mode }))}
             style={[styles.modeChip, value.paymentMode === mode && styles.modeChipActive]}
           >
@@ -148,13 +128,14 @@ export default function TrafficFineCreateFields({
       {value.paymentMode === "ReimburseOwner" && (
         <>
           <Text style={styles.label}>{t("mobile:dispute.fineForm.ownerPaidAtLabel")}</Text>
-          <TextInput value={value.ownerPaidAt} onChangeText={(t) => set("ownerPaidAt", t)} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
-          <Pressable onPress={() => void pickReceipts()} style={styles.pickButton}>
+          <TextInput editable={!disabled} value={value.ownerPaidAt} onChangeText={(t) => set("ownerPaidAt", t)} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
+          <Pressable disabled={disabled} onPress={() => void pickReceipts()} style={styles.pickButton}>
             <Text style={styles.pickText}>{t("mobile:dispute.fineForm.pickReceipts", { count: receipts.length })}</Text>
           </Pressable>
-          <PhotoPreview photos={receipts} onRemove={index => onReceipts(receipts.filter((_, i) => i !== index))} />
+          <PhotoPreview photos={receipts} disabled={disabled} onRemove={index => onReceipts(receipts.filter((_, i) => i !== index))} />
         </>
       )}
+      {error ? <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error}</Text> : null}
       <Text style={styles.muted}>{t("mobile:dispute.fineForm.noticeHint")}</Text>
     </View>
   );
@@ -162,7 +143,7 @@ export default function TrafficFineCreateFields({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    box: { gap: 8, borderWidth: 1, borderColor: "#BAE6FD", backgroundColor: "#F0F9FF", borderRadius: 12, padding: 12 },
+    box: { gap: 8, borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.brandSoft, borderRadius: 12, padding: 12 },
     boxTitle: { color: theme.text, fontSize: 14, fontWeight: "800" },
     label: { color: theme.text, fontSize: 13, fontWeight: "700", marginTop: 4 },
     input: {
@@ -190,7 +171,7 @@ export function validateTrafficFineForm(value: TrafficFineForm, receiptCount: nu
     return i18n.t("mobile:dispute.fineForm.errors.required");
   }
   if (!parseVietnamDateTime(value.violationAt)) return i18n.t("mobile:dispute.fineForm.errors.violationAt");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value.dueAt.trim()) || Number.isNaN(new Date(`${value.dueAt}T00:00:00+07:00`).getTime())) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value.dueAt.trim()) || !parseVietnamDateTime(`${value.dueAt.trim()}T00:00`)) {
     return i18n.t("mobile:dispute.fineForm.errors.dueAt");
   }
   const amount = Number(value.amount);
@@ -225,7 +206,7 @@ export function toCreateTrafficFineRequest(
   ownerReceipt?: { urls: string[]; tokens: string[] },
 ) {
   const violationAt = parseVietnamDateTime(value.violationAt) as string;
-  const dueAt = new Date(`${value.dueAt}T23:59:59+07:00`).toISOString();
+  const dueAt = new Date(`${value.dueAt.trim()}T23:59:59+07:00`).toISOString();
   const ownerPaidAt = value.paymentMode === "ReimburseOwner" ? (parseVietnamDateTime(value.ownerPaidAt) as string) : undefined;
   return {
     noticeNumber: value.noticeNumber.trim(),

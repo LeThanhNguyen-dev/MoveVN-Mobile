@@ -15,8 +15,7 @@ export const useDisputeNavigation = create<State>(() => ({
 export function canOpenDisputes() {
   const user = getAuthUser();
   const role = useAuthStore.getState().activeRole;
-  if (!getToken() || !user || !["Customer", "Owner"].includes(role ?? "")) return false;
-  return !user.roles.some((r) => r === "Staff" || r === "Admin");
+  return !!getToken() && !!user && (role === "Customer" || role === "Owner") && user.roles.includes(role);
 }
 
 export function openDisputes(entry: { disputeId?: number | null } = {}) {

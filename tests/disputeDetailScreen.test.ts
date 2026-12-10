@@ -19,6 +19,7 @@ vi.mock("@/features/auth/hooks/useAuth", () => ({ useAuthStore: (select: (state:
 vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (err: Error) => err.message }));
 vi.mock("@/features/booking/components/InspectionReportCard", () => ({ default: () => null }));
 vi.mock("@/features/booking/components/BookingAssistance", () => ({ default: () => null }));
+vi.mock("@/features/disputes/components/DisputeBookingDocuments", () => ({ default: () => null }));
 vi.mock("@/features/disputes/components/TrafficFinePanel", () => ({ default: () => null }));
 vi.mock("@/features/disputes/downloadDisputePdf", () => ({ downloadDisputePdf: mocks.pdf }));
 vi.mock("@/features/disputes/disputeService", () => ({
@@ -44,7 +45,58 @@ beforeEach(() => {
   mocks.get.mockReset(); mocks.get.mockResolvedValue(initial);
 });
 afterEach(async () => { if (tree) await act(async () => tree.unmount()); vi.useRealTimers(); });
-async function mount() { await act(async () => { tree = create(React.createElement(DisputeDetailScreen, { disputeId: 7, onBack: vi.fn() })); }); }
+async function mount(scrollTo = vi.fn()) {
+  await act(async () => {
+    tree = create(React.createElement(DisputeDetailScreen, { disputeId: 7, onBack: vi.fn() }), {
+      createNodeMock: element => (element.type as unknown) === "ScrollView" ? { scrollTo } : null,
+    });
+  });
+}
+
+it("keeps decision confirmation inside the proposal and evidence responses further down", async () => {
+  mocks.get.mockResolvedValue({
+    ...initial,
+    evidenceSubmissions: [{ id: 42, submittedRole: "Customer", createdAt: initial.createdAt }],
+  });
+  await mount();
+
+  const rendered = JSON.stringify(tree.toJSON());
+  const proposal = rendered.indexOf(initial.resolution!);
+  const confirmation = rendered.indexOf("Chấp nhận kết quả xử lý");
+  expect(proposal).toBeGreaterThan(-1);
+  expect(confirmation).toBeGreaterThan(proposal);
+  expect(rendered.indexOf("Phản hồi bằng chứng")).toBeGreaterThan(confirmation);
+
+  await act(async () => button("Phương án đề xuất").props.onPress());
+  expect(button("Chấp nhận kết quả xử lý")).toBeUndefined();
+  await act(async () => button("Xem và xác nhận phương án").props.onPress());
+  expect(button("Chấp nhận kết quả xử lý")).toBeDefined();
+});
+
+it("highlights current evidence work for the requested party and reopens the form from the yellow box", async () => {
+  const requestedAt = "2026-10-20T01:00:00Z";
+  const detail = { ...initial, status: "NeedMoreEvidence", evidenceRequestedFrom: "Both", evidenceRequestedAt: requestedAt } as DisputeDetailResponse;
+  mocks.get.mockResolvedValue(detail);
+  const scrollTo = vi.fn();
+  await mount(scrollTo);
+  expect(JSON.stringify(tree.toJSON())).toContain("Việc bạn cần làm");
+
+  const evidenceToggle = button("Cần bổ sung bằng chứng");
+  const section = tree.root.findAll(node => node.props.onLayout && node.findAll(child => child === evidenceToggle).length > 0)[0]!;
+  await act(async () => section.props.onLayout({ nativeEvent: { layout: { y: 300 } } }));
+  await act(async () => evidenceToggle.props.onPress());
+  expect(button("Cần bổ sung bằng chứng").props.accessibilityState.expanded).toBe(false);
+  await act(async () => button("Bổ sung bằng chứng").props.onPress());
+  expect(scrollTo).toHaveBeenCalledWith({ y: 288, animated: true });
+  expect(button("Cần bổ sung bằng chứng").props.accessibilityState.expanded).toBe(true);
+
+  mocks.get.mockResolvedValue({ ...detail, evidenceSubmissions: [{ submittedRole: "Customer", createdAt: requestedAt }] });
+  const refresh = tree.root.findAll(node => (node.type as unknown) === "Pressable" && node.props.accessibilityLabel)
+    .find(node => node.props.accessibilityLabel === "Làm mới trạng thái hồ sơ");
+  expect(refresh).toBeDefined();
+  await act(async () => refresh!.props.onPress());
+  expect(JSON.stringify(tree.toJSON())).not.toContain("Việc bạn cần làm");
+});
 
 it("selects evidence references without duplicating the draft and retains them after a failed send", async () => {
   const detail = { ...initial, status: "NeedMoreEvidence", evidenceRequestedFrom: "Customer", inspectionReports: [{ id: 61, type: "CheckIn", createdAt: initial.createdAt }] } as DisputeDetailResponse;

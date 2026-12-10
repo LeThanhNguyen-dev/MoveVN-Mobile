@@ -12,12 +12,24 @@ export function isDamageDisputeWindowOpen(completedAt: string | null | undefined
   return now >= anchor && now <= anchor + DAMAGE_DISPUTE_WINDOW_HOURS * 60 * 60 * 1000;
 }
 
+export function isDisputeBookingEligible(
+  booking: { status: string; completedAt?: string | null; returnedAt?: string | null },
+  reportType: string,
+  now = Date.now(),
+) {
+  if (booking.status === "InProgress") return reportType === "TrafficFine";
+  if (booking.status === "Returning") return true;
+  if (booking.status !== "Completed" && booking.status !== "Returned") return false;
+  return reportType !== "Damage" || isDamageDisputeWindowOpen(booking.completedAt ?? booking.returnedAt, now);
+}
+
 // Thông báo Dispute của backend có cả disputeId và targetPath; push cũ có thể chỉ có một.
-// Chỉ nhận deep link của Customer/Owner — Staff/Admin mở trên web.
 export function disputeFromNotification(dataJson?: string | null): number | null {
   try {
     const data = JSON.parse(dataJson || "{}");
-    const direct = Number(data?.disputeId);
+    if (typeof data?.targetPath === "string" && /^\/(staff|admin)\/disputes(?:[/?#]|$)/i.test(data.targetPath)) return null;
+    const rawId = data?.disputeId;
+    const direct = typeof rawId === "number" || (typeof rawId === "string" && /^\d+$/.test(rawId)) ? Number(rawId) : null;
     if (validDisputeId(direct)) return direct;
     const match =
       typeof data?.targetPath === "string" &&

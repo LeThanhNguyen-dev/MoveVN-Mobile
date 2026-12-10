@@ -107,6 +107,7 @@ export default function DisputesScreen({
     return (
       <DisputeDetailScreen
         disputeId={view.id}
+        role={role}
         onBack={() => {
           // Vừa tạo từ chi tiết booking xong mà back thì về lại booking đó.
           if (isDeepLink && onExit) exitToOrigin();

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -50,6 +50,7 @@ export default function DisputeListScreen({
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const requestId = useRef(0);
   const [items, setItems] = useState<DisputeListItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -67,6 +68,7 @@ export default function DisputeListScreen({
 
   const load = useCallback(
     async (nextPage: number) => {
+      const current = ++requestId.current;
       setLoading(true);
       setError("");
       try {
@@ -86,15 +88,17 @@ export default function DisputeListScreen({
         if (typeFilter === "TrafficFine" && fineStatusFilter) params.trafficFineStatus = fineStatusFilter;
         if (keyword) params.keyword = keyword;
         const result = await getMyDisputes(params);
+        if (current !== requestId.current) return;
         setItems(result.items);
         setTotalCount(result.totalCount);
         setTotalPages(result.totalPages ?? Math.ceil(result.totalCount / PAGE_SIZE));
         setPage(result.page);
       } catch (err) {
+        if (current !== requestId.current) return;
         setItems([]);
         setError(getApiErrorMessage(err, t("disputes:errors.loadListFailed")));
       } finally {
-        setLoading(false);
+        if (current === requestId.current) setLoading(false);
       }
     },
     [statusFilter, typeFilter, fineStatusFilter, keyword, t],
@@ -102,6 +106,7 @@ export default function DisputeListScreen({
 
   useEffect(() => {
     void load(1);
+    return () => { requestId.current++; };
   }, [load]);
 
   function resetFilters() {

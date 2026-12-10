@@ -23,6 +23,15 @@
       "fineResolved": "Completed",
       "fineRejected": "Rejected"
     },
+    "pending": {
+      "title": "Action needed",
+      "evidence": "Submit additional evidence",
+      "decision": "Review and confirm the proposed resolution",
+      "settlement": "Confirm payment sent or received",
+      "fineResponse": "Respond to the traffic fine",
+      "fineProof": "Submit proof of fine payment",
+      "fineReceipt": "Confirm you received the reimbursement"
+    },
     "detail": {
       "infoTitle": "Information",
       "customerUpper": "CUSTOMER",
