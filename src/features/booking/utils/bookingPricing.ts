@@ -1,4 +1,5 @@
 import type { BusyPeriod, PricingQuoteResponse } from "@/features/vehicles/types";
+import { isPeriodUnavailable } from "@/features/vehicles/utils/rentalAvailability";
 
 // Port từ web: discountTiers trong CustomerCreateBookingPage + delivery.ts + rentalAvailability.
 
@@ -58,19 +59,9 @@ export function effectiveDeliveryConfig(
   };
 }
 
-const TURNAROUND_MS = 60 * 60 * 1000;
-
 /** True khi khoảng thuê giao với lịch bận (đệm 60 phút vệ sinh giữa 2 chuyến như web). */
-export function isPeriodOverlapping(startDate: string, endDate: string, busyPeriods: BusyPeriod[]): boolean {
-  const from = new Date(startDate).getTime();
-  const until = new Date(endDate).getTime();
-  if (!startDate || !endDate || !Number.isFinite(from) || !Number.isFinite(until) || until <= from) return false;
-  return busyPeriods.some((period) => {
-    const busyStart = new Date(period.startDate).getTime();
-    const busyEnd = new Date(period.endDate).getTime() + TURNAROUND_MS;
-    if (!Number.isFinite(busyStart) || !Number.isFinite(busyEnd)) return false;
-    return from < busyEnd && until > busyStart;
-  });
+export function isPeriodOverlapping(startDate: string, endDate: string, busyPeriods: readonly BusyPeriod[]): boolean {
+  return isPeriodUnavailable(startDate, endDate, busyPeriods);
 }
 
 export type PricePreview = {
@@ -108,9 +99,9 @@ export function calcPricePreview(
   const discAmt = Math.round((base * discPct) / 100);
   const afterDisc = base - discAmt;
   const total = Math.max(afterDisc - promoDiscount, 0) + deliveryFee;
-  // Phí nền tảng tính trên giá thuê sau giảm giá dài hạn, TRƯỚC voucher và
-  // phí giao xe — khớp BookingService.CalculatePlatformFee + bản web.
-  const feeBase = afterDisc;
+  // Phí nền tảng tính trên tiền thuê sau voucher, không gồm phí giao xe,
+  // khớp với backend và Web.
+  const feeBase = Math.max(afterDisc - promoDiscount, 0);
   const feeValue = vehicle.platformFeeValue ?? 10;
   const fee =
     vehicle.platformFeeType === "Fixed"

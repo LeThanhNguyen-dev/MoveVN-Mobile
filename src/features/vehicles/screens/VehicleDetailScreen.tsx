@@ -35,11 +35,8 @@ import {
   getVehicleAvailability,
 } from "@/features/vehicles/services/publicVehicleService";
 import RentalPeriodSheet from "@/features/vehicles/components/RentalPeriodSheet";
-import {
-  calculateRentalDays,
-  firstBusyDateInRange,
-  getBusyDateKeys,
-} from "@/features/vehicles/utils/rentalPeriod";
+import { calculateRentalDays } from "@/features/vehicles/utils/rentalPeriod";
+import { isPeriodUnavailable } from "@/features/vehicles/utils/rentalAvailability";
 import { getMinPrice } from "@/features/vehicles/ownerDisplay";
 import type {
   BusyPeriod,
@@ -165,8 +162,7 @@ export default function VehicleDetailScreen({
   const dailyPrice =
     days > 0 && quoteState === "ready" && pricing ? pricing.averagePerDay : basePrice;
   const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : null;
-  const busyDates = useMemo(() => getBusyDateKeys(busyPeriods), [busyPeriods]);
-  const overlapping = days > 0 && firstBusyDateInRange(start, end, busyDates) !== null;
+  const overlapping = days > 0 && isPeriodUnavailable(start, end, busyPeriods);
   const canBook =
     days > 0 &&
     !overlapping &&
