@@ -416,9 +416,13 @@ export type VehicleVerificationLogResponse = {
 };
 
 export type BusyPeriod = {
+  startAt?: string | null;
+  endAt?: string | null;
+  unavailableFrom?: string | null;
+  unavailableUntil?: string | null;
   startDate: string;
   endDate: string;
-  type: "booking" | "blocked";
+  type: "booking" | "blocked" | "preparation";
 };
 
 export type VehicleAvailabilityResponse = {
