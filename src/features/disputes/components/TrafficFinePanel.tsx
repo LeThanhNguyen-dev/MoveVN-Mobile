@@ -1,10 +1,10 @@
-import { MAX_EVIDENCE_IMAGES, toDisputeEvidence, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
+import { MAX_EVIDENCE_IMAGES, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
+import { useDisputePhotoPicker } from "../useDisputePhotoPicker";
 import PhotoPreview from "@/components/PhotoPreview";
+import VietnamDateTimeField from "@/features/booking/components/VietnamDateTimeField";
 import { useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import i18n from "@/i18n";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import * as ImagePicker from "expo-image-picker";
 
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
@@ -49,10 +49,15 @@ export default function TrafficFinePanel({
   const [paidAt, setPaidAt] = useState("");
   const [reference, setReference] = useState("");
   const [files, setFiles] = useState<DisputeEvidence[]>([]);
+  const [proofAttempted, setProofAttempted] = useState(false);
   const actionLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const pendingAction = busy || disabled;
   const [error, setError] = useState("");
+  const photoPicker = useDisputePhotoPicker(files.length, pendingAction, photos => setFiles(current => [...current, ...photos]), setError);
+  const paymentDate = parseVietnamDateTime(paidAt);
+  const transactionReference = reference.trim();
+  const proofInvalid = !paymentDate || !transactionReference || !validProofAssets(files);
 
   const fine = dispute.trafficFine;
   if (!fine) {
@@ -69,24 +74,6 @@ export default function TrafficFinePanel({
   const owner = userId === dispute.ownerId && !terminal;
   const pending = fine.paymentProofs.find((p) => p.status === "Pending");
 
-  async function pickFiles() {
-    if (pendingAction) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
-      quality: 0.8,
-      selectionLimit: MAX_EVIDENCE_IMAGES,
-    });
-    if (result.canceled) return;
-    const picked = result.assets.map(toDisputeEvidence);
-    if (!validProofAssets(picked)) {
-      setError(t("disputes:toast.invalidImagesLimitMessage"));
-      return;
-    }
-    setFiles(picked);
-    setError("");
-  }
-
   async function act(
     action: "respond" | "payment-proof" | "confirm-owner-receipt",
     extra: { acceptResponsibility?: boolean } = {},
@@ -94,6 +81,11 @@ export default function TrafficFinePanel({
     if (actionLock.current || disabled) return;
     const current = fine;
     if (!current) return;
+    if (action === "payment-proof" && proofInvalid) {
+      setError("");
+      setProofAttempted(true);
+      return;
+    }
     actionLock.current = true;
     setBusy(true);
     onBusyChange?.(true);
@@ -101,9 +93,6 @@ export default function TrafficFinePanel({
     try {
       let evidence: { urls: string[]; tokens: string[] } | undefined;
       if (action === "payment-proof") {
-        if (!validProofAssets(files) || !parseVietnamDateTime(paidAt) || !reference.trim()) {
-          throw new Error(i18n.t("mobile:dispute.fine.proofRequired"));
-        }
         evidence = await uploadDisputeEvidenceImages(
           files.map(toDisputeUpload),
         );
@@ -112,11 +101,11 @@ export default function TrafficFinePanel({
         expectedVersion: current.version,
         note,
         ...extra,
-        ...(evidence
+        ...(evidence && paymentDate
           ? {
               amount: current.amount,
-              paidAt: parseVietnamDateTime(paidAt) as string,
-              transactionReference: reference.trim(),
+              paidAt: paymentDate,
+              transactionReference,
               evidenceUrls: evidence.urls.join("\n"),
               evidenceUploadTokens: evidence.tokens,
             }
@@ -127,6 +116,7 @@ export default function TrafficFinePanel({
       setFiles([]);
       setPaidAt("");
       setReference("");
+      setProofAttempted(false);
     } catch (err) {
       setError(getApiErrorMessage(err, err instanceof Error ? err.message : t("disputes:trafficFine.toastTryAgain")));
       try {
@@ -304,19 +294,19 @@ export default function TrafficFinePanel({
             multiline
             style={[styles.input, styles.multiline]}
           />
-          <Text style={styles.label}>{t("mobile:dispute.fine.paidAtLabel")}</Text>
-          <TextInput editable={!pendingAction} value={paidAt} onChangeText={setPaidAt} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
+          <VietnamDateTimeField label={t("mobile:dispute.fine.paidAtLabel")} value={paidAt} onChange={setPaidAt} disabled={pendingAction} />
           <Text style={styles.label}>{t("disputes:trafficFine.referenceLabel")}</Text>
           <TextInput editable={!pendingAction} value={reference} onChangeText={setReference} maxLength={150} style={styles.input} />
-          <Pressable accessibilityRole="button" disabled={pendingAction} onPress={() => void pickFiles()} style={styles.secondaryButton}>
+          <Pressable accessibilityRole="button" disabled={!photoPicker.canPick} onPress={() => void photoPicker.pick()} style={styles.secondaryButton}>
             <Text style={styles.secondaryText}>{t("mobile:dispute.fine.pickProof", { count: files.length, max: MAX_EVIDENCE_IMAGES })}</Text>
           </Pressable>
           <PhotoPreview photos={files} disabled={pendingAction} onRemove={index => setFiles(prev => prev.filter((_, i) => i !== index))} />
+          {proofAttempted && proofInvalid && !error ? <Text accessibilityRole="alert" style={styles.error}>{t("mobile:dispute.fine.proofRequired")}</Text> : null}
           <Pressable
             accessibilityRole="button"
-            disabled={pendingAction || !validProofAssets(files) || !parseVietnamDateTime(paidAt) || !reference.trim()}
+            disabled={pendingAction}
             onPress={() => void act("payment-proof")}
-            style={[styles.primaryButton, (pendingAction || !validProofAssets(files) || !parseVietnamDateTime(paidAt) || !reference.trim()) && styles.disabled]}
+            style={[styles.primaryButton, pendingAction && styles.disabled]}
           >
             {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:trafficFine.submitProof")}</Text>}
           </Pressable>
@@ -333,7 +323,7 @@ export default function TrafficFinePanel({
         </Pressable>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     </View>
   );
 }

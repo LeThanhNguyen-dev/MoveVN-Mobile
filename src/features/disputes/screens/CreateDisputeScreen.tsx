@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
-import * as ImagePicker from "expo-image-picker";
 
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 import { getApiErrorMessage } from "@/services/apiClient";
-import { MAX_EVIDENCE_IMAGES, isValidDisputeEvidence, toDisputeEvidence, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
+import { MAX_EVIDENCE_IMAGES, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
+import { useDisputePhotoPicker } from "../useDisputePhotoPicker";
 import { getMyBookings, getOwnerBookings, getBookingById } from "@/features/booking/bookingService";
 import type { BookingResponse } from "@/features/booking/types";
 import { problemLabels } from "@/features/disputes/components/disputeLabels";
@@ -27,8 +27,6 @@ import TrafficFineCreateFields, {
 } from "@/features/disputes/components/TrafficFineCreateFields";
 
 const REPORT_TYPES = ["Damage", "Payment", "LateReturn", "Accident", "TrafficFine", "Other"];
-
-type EvidenceAsset = DisputeEvidence & { id: string };
 
 export type DisputeCreatePrefill = {
   bookingId?: number;
@@ -57,8 +55,8 @@ export default function CreateDisputeScreen({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [paymentScope, setPaymentScope] = useState("BookingDeposit");
   const [fineForm, setFineForm] = useState<TrafficFineForm>({ ...emptyTrafficFineForm });
-  const [ownerReceipts, setOwnerReceipts] = useState<EvidenceAsset[]>([]);
-  const [evidence, setEvidence] = useState<EvidenceAsset[]>([]);
+  const [ownerReceipts, setOwnerReceipts] = useState<DisputeEvidence[]>([]);
+  const [evidence, setEvidence] = useState<DisputeEvidence[]>([]);
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
   const [bookingsError, setBookingsError] = useState("");
   const [bookingAttempt, setBookingAttempt] = useState(0);
@@ -66,6 +64,7 @@ export default function CreateDisputeScreen({
   const submitLock = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const photoPicker = useDisputePhotoPicker(evidence.length, submitting, photos => setEvidence(current => [...current, ...photos]), setError);
   // Booking được ghim khi mở form từ chi tiết booking (deep-link).
   const lockedBookingId = initial?.bookingId;
   const [lockedBooking, setLockedBooking] = useState<BookingResponse | null>(null);
@@ -131,23 +130,6 @@ export default function CreateDisputeScreen({
     if (lockedBooking && String(lockedBooking.id) === bookingId) return lockedBooking;
     return null;
   }, [bookings, lockedBooking, bookingId]);
-
-  async function pickImages() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
-      quality: 0.8,
-      selectionLimit: MAX_EVIDENCE_IMAGES,
-    });
-    if (result.canceled) return;
-    const picked = result.assets.map((asset, index) => ({ ...toDisputeEvidence(asset), id: String(Date.now()) + "-" + index }));
-    if (evidence.length + picked.length > MAX_EVIDENCE_IMAGES || picked.some(file => !isValidDisputeEvidence(file))) {
-      setError(t("disputes:toast.invalidImagesLimitMessage"));
-      return;
-    }
-    setEvidence(previous => [...previous, ...picked]);
-    setError("");
-  }
 
   const bookingEligible = !!selectedBooking && isDisputeBookingEligible(selectedBooking, reportType);
 
@@ -314,7 +296,7 @@ export default function CreateDisputeScreen({
           owner={role === "Owner"}
           disabled={submitting}
           receipts={ownerReceipts}
-          onReceipts={(files) => setOwnerReceipts(files.map((f, i) => ({ id: `${Date.now()}-r-${i}`, ...f })))}
+          onReceipts={setOwnerReceipts}
         />
       ) : null}
       {reportType === "Payment" ? (
@@ -355,7 +337,7 @@ export default function CreateDisputeScreen({
         {t("disputes:create.evidenceLabel", { count: evidence.length, max: MAX_EVIDENCE_IMAGES })}
       </Text>
       <Text style={styles.muted}>{t("disputes:create.evidenceHint")}</Text>
-      <Pressable disabled={submitting} onPress={() => void pickImages()} style={styles.pickButton}>
+      <Pressable disabled={!photoPicker.canPick} onPress={() => void photoPicker.pick()} style={styles.pickButton}>
         <Text style={styles.pickText}>{t("mobile:dispute.create.chooseImages")}</Text>
       </Pressable>
       <PhotoPreview photos={evidence} disabled={submitting} onRemove={index => setEvidence(prev => prev.filter((_, i) => i !== index))} />
