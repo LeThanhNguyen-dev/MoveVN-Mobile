@@ -51,7 +51,7 @@ const createStyles = (theme: Theme) => StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: theme.brandSoft },
   iconText: { color: theme.brand, fontSize: 20, fontWeight: "600" },
   intro: { flex: 1, gap: 6 },
-  title: { color: theme.text, fontSize: 14, fontWeight: "600" },
+  title: { color: theme.text, fontSize: 14, fontWeight: "700" },
   body: { color: theme.text, fontSize: 13, lineHeight: 21 },
   facts: { flexDirection: "row", flexWrap: "wrap", gap: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingTop: 12 },
   fact: { flex: 1, minWidth: 120, gap: 5 },
