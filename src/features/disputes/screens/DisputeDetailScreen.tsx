@@ -1,3 +1,4 @@
+import { getEvidenceRounds } from "@/features/disputes/evidenceRounds";
 import { MAX_EVIDENCE_IMAGES, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
 import { useDisputePhotoPicker } from "../useDisputePhotoPicker";
 import { compensationAllocation } from "../compensationAllocation";
@@ -82,6 +83,7 @@ export default function DisputeDetailScreen({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [expandedRounds, setExpandedRounds] = useState<Record<string, boolean>>({});
   const [openSections, setOpenSections] = useState<Set<string>>(
     () => new Set(["info", "settlement", "evidenceRequest", "resolution"]),
   );
@@ -276,6 +278,7 @@ export default function DisputeDetailScreen({
   const myAccepted = partyRole === "Customer" ? detail.customerAccepted : detail.ownerAccepted;
   const myExternalConfirmed =
     partyRole === "Customer" ? detail.customerExternalConfirmed : detail.ownerExternalConfirmed;
+  const evidenceRounds = getEvidenceRounds(detail);
   const evidenceProgress = getDisputeEvidenceProgress(detail);
   const pendingActions: { section: PendingSection; label: string }[] = [];
   if (partyRole) {
@@ -401,17 +404,17 @@ export default function DisputeDetailScreen({
                 <Text style={styles.body}>{detail.resolution}</Text>
               </View>
               {detail.reportType === "Payment" && detail.paymentAdjustmentNote ? (
-                <Text style={styles.body}>{t("disputes:detail.paymentAdjustmentNote")} {detail.paymentAdjustmentNote}</Text>
+                <Text style={styles.body}><Text style={styles.resultLabel}>{t("disputes:detail.paymentAdjustmentNote")}</Text> {detail.paymentAdjustmentNote}</Text>
               ) : null}
               {detail.reportType !== "TrafficFine" ? (
                 <>
-                  <Text style={styles.body}>{compensationDirectionLabels[detail.compensationDirection]}</Text>
-                  {detail.compensationDirection !== "NoCompensation" && <Text style={styles.value}>{t("disputes:detail.referenceCompensation")} {formatDisputeMoney(detail.finalCompensationAmount)}</Text>}
+                  <Text style={styles.resultLabel}>{compensationDirectionLabels[detail.compensationDirection]}</Text>
+                  {detail.compensationDirection !== "NoCompensation" && <Text style={styles.resultLabel}>{t("disputes:detail.referenceCompensation")} {formatDisputeMoney(detail.finalCompensationAmount)}</Text>}
                    {allocation && detail.compensationTotalAmount != null && detail.customerResponsibilityPercent != null && detail.ownerResponsibilityPercent != null ? <View style={styles.allocation}>
-                     {detail.customerResponsibilityPercent > 0 && detail.ownerResponsibilityPercent > 0 ? <Text style={styles.value}>{t("disputes:allocation.bothParties")}</Text> : null}
-                    <Text style={styles.muted}>{t("disputes:allocation.total")}</Text><Text style={styles.amount}>{formatDisputeMoney(detail.compensationTotalAmount)}</Text>
-                    <View style={styles.partyRow}><View style={styles.partyBox}><Text style={styles.body}>{t("disputes:allocation.customerShare", { percent: detail.customerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.customerAmount)}</Text></View>
-                      <View style={styles.partyBox}><Text style={styles.body}>{t("disputes:allocation.ownerShare", { percent: detail.ownerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.ownerAmount)}</Text></View></View>
+                     {detail.customerResponsibilityPercent > 0 && detail.ownerResponsibilityPercent > 0 ? <Text style={styles.resultLabel}>{t("disputes:allocation.bothParties")}</Text> : null}
+                    <Text style={styles.resultLabel}>{t("disputes:allocation.total")}</Text><Text style={styles.amount}>{formatDisputeMoney(detail.compensationTotalAmount)}</Text>
+                    <View style={styles.partyRow}><View style={styles.partyBox}><Text style={styles.resultLabel}>{t("disputes:allocation.customerShare", { percent: detail.customerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.customerAmount)}</Text></View>
+                      <View style={styles.partyBox}><Text style={styles.resultLabel}>{t("disputes:allocation.ownerShare", { percent: detail.ownerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.ownerAmount)}</Text></View></View>
                   </View> : null}
                   {detail.contactAuthoritiesIfUnresolved ? <View style={styles.notice}><Text style={styles.value}>{t("disputes:authorities.label")}</Text><Text style={styles.body}>{t("disputes:authorities.savedHint")}</Text></View> : null}
                   <Text style={styles.body}>{t("disputes:detail.proposalOnly")}</Text>
@@ -530,34 +533,46 @@ export default function DisputeDetailScreen({
         </View>
       ) : null}
 
-      {detail.evidenceSubmissions.length > 0 ? (
-        <Collapsible
-          title={`${t("disputes:detail.submissionsTitle")} · ${detail.evidenceSubmissions.length}`}
-          icon="✉"
-          accent={theme.brand}
-          open={openSections.has("submissions")}
-          onToggle={() => toggleSection("submissions")}
-        >
-          <View style={styles.stack}>
-            {detail.evidenceSubmissions.map((submission) => (
-              <View key={submission.id} style={styles.submission}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.value}>{submission.submittedByName}</Text>
-                  <Text style={styles.muted}>{formatAuditRole(submission.submittedRole)}</Text>
-                </View>
-                <Text style={styles.body}>{submission.message}</Text>
-                <View style={styles.grid}>
-                  {evidenceList(submission.evidenceUrls).map((url) => (
-                    <Pressable key={url} style={{ width: 140 }} onPress={() => setViewingImage(url)}>
-                      <PreviewImage uri={url} label={t("bookingGuide:view", { index: 1 })} />
-                    </Pressable>
-                  ))}
-                </View>
-                <Text style={styles.muted}>{formatDisputeDateTime(submission.createdAt)}</Text>
-              </View>
-            ))}
-          </View>
-        </Collapsible>
+      {evidenceRounds.length > 0 ? (
+        <View style={styles.stack}>
+          <Text accessibilityRole="header" style={styles.resultLabel}>{t("disputes:detail.submissionsTitle")}</Text>
+          {evidenceRounds.map((round, index) => {
+            const key = `${detail.id}-${round.requestedAt ?? "earlier"}`;
+            const open = expandedRounds[key] ?? (index === 0);
+            const title = round.number ? t("disputes:detail.evidenceRound", { number: round.number }) : t("disputes:detail.unmatchedEvidence");
+            return (
+              <Collapsible
+                key={key}
+                title={`${title} · ${t("disputes:detail.responseCount", { count: round.submissions.length })}`}
+                icon="✉"
+                accent={theme.brand}
+                open={open}
+                onToggle={() => setExpandedRounds(current => ({ ...current, [key]: !open }))}
+              >
+                {round.requestedAt && <Text style={styles.muted}>{formatDisputeDateTime(round.requestedAt)}</Text>}
+                {round.message ? <Text style={styles.body}>{round.message}</Text> : null}
+                {!round.submissions.length && <Text style={styles.muted}>{t("disputes:detail.noEvidenceResponses")}</Text>}
+                {round.submissions.map((submission) => (
+                  <View key={submission.id} style={styles.submission}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.value}>{submission.submittedByName}</Text>
+                      <Text style={styles.muted}>{formatAuditRole(submission.submittedRole)}</Text>
+                    </View>
+                    <Text style={styles.body}>{submission.message}</Text>
+                    <View style={styles.grid}>
+                      {evidenceList(submission.evidenceUrls).map((url) => (
+                        <Pressable key={url} style={{ width: 140 }} onPress={() => setViewingImage(url)}>
+                          <PreviewImage uri={url} label={t("bookingGuide:view", { index: 1 })} />
+                        </Pressable>
+                      ))}
+                    </View>
+                    <Text style={styles.muted}>{formatDisputeDateTime(submission.createdAt)}</Text>
+                  </View>
+                ))}
+              </Collapsible>
+            );
+          })}
+        </View>
       ) : null}
 
       {evidenceList(detail.evidenceUrls).length > 0 ? (
@@ -725,6 +740,7 @@ const createStyles = (theme: Theme) =>
     backText: { color: theme.text, fontSize: 22, fontWeight: "700", marginTop: -2 },
     headerTitle: { color: theme.text, fontSize: 16, fontWeight: "800" },
     scrollBody: { padding: 16, gap: 12, paddingBottom: 40, backgroundColor: theme.background },
+    resultLabel: { color: theme.text, fontSize: 14, lineHeight: 22, fontWeight: "700" },
     body: { color: theme.text, fontSize: 14, lineHeight: 22 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 20 },
     link: { color: theme.brand, fontSize: 13, fontWeight: "700" },

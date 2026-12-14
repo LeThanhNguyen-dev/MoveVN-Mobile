@@ -150,31 +150,31 @@ export default function TrafficFinePanel({
       </View>
 
       <View style={styles.kv}>
-        <Text style={styles.muted}>{t("disputes:trafficFine.noticeNumber")}</Text>
+        <Text style={styles.label}>{t("disputes:trafficFine.noticeNumber")}</Text>
         <Text style={styles.value}>{fine.noticeNumber}</Text>
       </View>
       <View style={styles.kv}>
-        <Text style={styles.muted}>{t("disputes:trafficFine.issuingAuthority")}</Text>
+        <Text style={styles.label}>{t("disputes:trafficFine.issuingAuthority")}</Text>
         <Text style={styles.value}>{fine.issuingAuthority}</Text>
       </View>
       <View style={styles.kv}>
-        <Text style={styles.muted}>{t("disputes:trafficFine.licensePlate")}</Text>
+        <Text style={styles.label}>{t("disputes:trafficFine.licensePlate")}</Text>
         <Text style={styles.value}>{fine.licensePlate}</Text>
       </View>
       <View style={styles.kv}>
-        <Text style={styles.muted}>{t("disputes:trafficFine.amount")}</Text>
+        <Text style={styles.label}>{t("disputes:trafficFine.amount")}</Text>
         <Text style={styles.value}>{formatDisputeMoney(fine.amount)}</Text>
       </View>
       <View style={styles.kv}>
-        <Text style={styles.muted}>{t("disputes:trafficFine.violationAt")}</Text>
+        <Text style={styles.label}>{t("disputes:trafficFine.violationAt")}</Text>
         <Text style={styles.value}>{formatDisputeDateTime(fine.violationAt)}</Text>
       </View>
       <View style={styles.kv}>
-        <Text style={styles.muted}>{t("disputes:trafficFine.dueAt")}</Text>
+        <Text style={styles.label}>{t("disputes:trafficFine.dueAt")}</Text>
         <Text style={styles.value}>{formatDisputeDateTime(fine.dueAt)}</Text>
       </View>
       <Text style={styles.muted}>
-        {t("disputes:trafficFine.rentalPeriod")}: {formatDisputeDateTime(fine.rentalStartAt)} → {formatDisputeDateTime(fine.rentalEndAt)}
+        <Text style={styles.label}>{t("disputes:trafficFine.rentalPeriod")}:</Text> {formatDisputeDateTime(fine.rentalStartAt)} → {formatDisputeDateTime(fine.rentalEndAt)}
       </Text>
       <Text style={styles.muted}>
         {fine.hasConfirmedRentalTimes
@@ -201,22 +201,16 @@ export default function TrafficFinePanel({
       <PhotoPreview photos={evidenceList(fine.ownerPaymentEvidenceUrls).map(uri => ({ uri }))} />
       {fine.verificationNote ? (
         <Text style={styles.body}>
-          {t("disputes:trafficFine.verificationResult", {
-            note: fine.verificationNote,
-            date: formatDisputeDateTime(fine.verifiedAt),
-          })}
+          <Text style={styles.label}>{t("disputes:trafficFine.verificationResultLabel")}</Text>{" "}{fine.verificationNote} ({formatDisputeDateTime(fine.verifiedAt)})
         </Text>
       ) : null}
       {fine.customerRespondedAt ? (
         <Text style={styles.body}>
-          {t("disputes:trafficFine.customerResponse", {
-            response: fine.customerResponse || t("disputes:trafficFine.responseAccepted"),
-            date: formatDisputeDateTime(fine.customerRespondedAt),
-          })}
+          <Text style={styles.label}>{t("disputes:trafficFine.customerResponseLabel")}</Text>{" "}{fine.customerResponse || t("disputes:trafficFine.responseAccepted")} ({formatDisputeDateTime(fine.customerRespondedAt)})
         </Text>
       ) : null}
       {fine.rejectionReason ? (
-        <Text style={styles.warn}>{t("disputes:trafficFine.rejectionReason", { reason: fine.rejectionReason })}</Text>
+        <Text style={styles.warn}><Text style={styles.label}>{t("disputes:trafficFine.rejectionReasonLabel")}</Text>{" "}{t("disputes:trafficFine.rejectionReason", { reason: fine.rejectionReason })}</Text>
       ) : null}
 
       {fine.paymentProofs.length > 0 ? (
@@ -232,17 +226,17 @@ export default function TrafficFinePanel({
                     ? t("disputes:trafficFine.proofRejected")
                     : t("disputes:trafficFine.proofPending")}
               </Text>
-              <Text style={styles.muted}>{t("disputes:trafficFine.proofPaidAt", { date: formatDisputeDateTime(p.paidAt) })}</Text>
+              <Text style={styles.muted}><Text style={styles.label}>{t("disputes:trafficFine.proofPaidAtLabel")}</Text>{" "}{formatDisputeDateTime(p.paidAt)}</Text>
               <PhotoPreview photos={evidenceList(p.evidenceUrls).map(uri => ({ uri }))} />
               {p.note ? <Text style={styles.body}>{p.note}</Text> : null}
               {p.ownerReceiptConfirmedAt ? (
                 <Text style={styles.body}>
-                  {t("disputes:trafficFine.ownerReceiptConfirmedAt", { date: formatDisputeDateTime(p.ownerReceiptConfirmedAt) })}
+                  <Text style={styles.label}>{t("disputes:trafficFine.ownerReceiptConfirmedAtLabel")}</Text>{" "}{formatDisputeDateTime(p.ownerReceiptConfirmedAt)}
                 </Text>
               ) : null}
               {p.reviewNote ? (
                 <Text style={styles.body}>
-                  {t("disputes:trafficFine.reviewResult", { note: p.reviewNote, date: formatDisputeDateTime(p.reviewedAt) })}
+                  <Text style={styles.label}>{t("disputes:trafficFine.reviewResultLabel")}</Text>{" "}{p.reviewNote} ({formatDisputeDateTime(p.reviewedAt)})
                 </Text>
               ) : null}
             </View>

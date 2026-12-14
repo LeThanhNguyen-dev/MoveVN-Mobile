@@ -53,6 +53,29 @@ async function mount(scrollTo = vi.fn()) {
   });
 }
 
+it("shows each evidence round separately and expands the latest one first", async () => {
+  const dates = [initial.createdAt, initial.updatedAt];
+  mocks.get.mockResolvedValue({
+    ...initial, evidenceRequestedAt: initial.updatedAt,
+    auditLogs: dates.map((createdAt, id) => ({ id, action: "DisputeNeedMoreEvidence", createdAt })),
+    evidenceSubmissions: dates.map((createdAt, id) => ({
+      id, createdAt, submittedRole: "Customer", submittedByName: "Customer", message: `Evidence #${id + 1}`,
+    })),
+  });
+  await mount();
+  const first = button("Lần 1 · 1 phản hồi");
+  const latest = button("Lần 2 · 1 phản hồi");
+  expect(first.props.accessibilityState.expanded).toBe(false);
+  expect(latest.props.accessibilityState.expanded).toBe(true);
+  expect(JSON.stringify(tree.toJSON())).not.toContain("Evidence #1");
+  await act(async () => first.props.onPress());
+  expect(JSON.stringify(tree.toJSON())).toContain("Evidence #1");
+  expect(JSON.stringify(tree.toJSON())).toContain("Evidence #2");
+  await act(async () => latest.props.onPress());
+  expect(JSON.stringify(tree.toJSON())).not.toContain("Evidence #2");
+  expect(JSON.stringify(tree.toJSON())).toContain("Evidence #1");
+});
+
 it("keeps decision confirmation inside the proposal and evidence responses further down", async () => {
   mocks.get.mockResolvedValue({
     ...initial,
