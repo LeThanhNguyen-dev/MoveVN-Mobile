@@ -1,5 +1,6 @@
 {
   "dispute": {
+    "photoPickerFailed": "Could not open the photo library. Please try again.",
     "a11y": {
       "back": "Back to list",
       "backToAccount": "Back to Account",
@@ -86,22 +87,22 @@
       "receiptPhotos": " · {{count}} receipt photos",
       "rejectionReason": "Case rejection reason: {{reason}}.",
       "dissentReasonLabel": "Reason (required when disputing)",
-      "paidAtLabel": "Payment time (e.g. 2026-10-05 14:30)",
+      "paidAtLabel": "Payment time",
       "pickProof": "Choose document photos ({{count}}/{{max}})",
-      "proofRequired": "Payment date (YYYY-MM-DD HH:mm), receipt code and 1–6 JPG/PNG/WebP photos (max 5 MB each) are required."
+      "proofRequired": "Choose the payment date and time, and add a receipt code and 1–6 JPG/PNG/WebP photos (max 5 MB each)."
     },
     "fineForm": {
-      "violationAtLabel": "Violation time (e.g. 2026-10-01 14:30)",
-      "dueAtLabel": "Notice deadline (e.g. 2026-10-31)",
+      "violationAtLabel": "Violation time",
+      "dueAtLabel": "Notice deadline",
       "customerPays": "Customer pays",
       "reimburseOwner": "Reimburse owner",
-      "ownerPaidAtLabel": "Time the owner paid the fine (e.g. 2026-10-05 09:00)",
+      "ownerPaidAtLabel": "Time the owner paid the fine",
       "pickReceipts": "Choose receipts ({{count}} photos)",
       "noticeHint": "You must attach photos of the fine notice in the evidence section below.",
       "errors": {
         "required": "Enter the notice number, issuing authority and license plate.",
-        "violationAt": "Invalid violation time (YYYY-MM-DD HH:mm).",
-        "dueAt": "Invalid deadline (YYYY-MM-DD).",
+        "violationAt": "Choose the date and time of the violation.",
+        "dueAt": "Choose the notice deadline.",
         "amount": "The fine amount must be a positive whole VND amount.",
         "ownerPaidAt": "Enter when the owner paid the fine.",
         "receipts": "1–6 receipt photos of the owner's payment are required."

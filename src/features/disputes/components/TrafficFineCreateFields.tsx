@@ -1,12 +1,13 @@
 import PhotoPreview from "@/components/PhotoPreview";
+import VietnamDateTimeField from "@/features/booking/components/VietnamDateTimeField";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import * as ImagePicker from "expo-image-picker";
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
-import { MAX_EVIDENCE_IMAGES, isValidDisputeEvidence, toDisputeEvidence, type DisputeEvidence } from "../disputeEvidence";
+import { MAX_EVIDENCE_IMAGES, isValidDisputeEvidence, type DisputeEvidence } from "../disputeEvidence";
+import { useDisputePhotoPicker } from "../useDisputePhotoPicker";
 
 export type TrafficFineForm = {
   noticeNumber: string;
@@ -64,26 +65,10 @@ export default function TrafficFineCreateFields({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [error, setError] = useState("");
+  const photoPicker = useDisputePhotoPicker(receipts.length, disabled, photos => onReceipts([...receipts, ...photos]), setError);
 
   function set<K extends keyof TrafficFineForm>(key: K, text: string) {
     onChange({ ...value, [key]: text });
-  }
-
-  async function pickReceipts() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
-      quality: 0.8,
-      selectionLimit: MAX_EVIDENCE_IMAGES,
-    });
-    if (result.canceled) return;
-    const picked = result.assets.map(toDisputeEvidence);
-    if (!validProofAssets(picked)) {
-      setError(t("disputes:toast.invalidImagesLimitMessage"));
-      return;
-    }
-    setError("");
-    onReceipts(picked);
   }
 
   return (
@@ -97,17 +82,8 @@ export default function TrafficFineCreateFields({
       <TextInput editable={!disabled} value={value.licensePlate} onChangeText={(t) => set("licensePlate", t.toUpperCase())} maxLength={32} autoCapitalize="characters" style={styles.input} />
       <Text style={styles.label}>{t("disputes:createTrafficFine.amountLabel")}</Text>
       <TextInput editable={!disabled} value={value.amount} onChangeText={(t) => set("amount", t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" style={styles.input} />
-      <Text style={styles.label}>{t("mobile:dispute.fineForm.violationAtLabel")}</Text>
-      <TextInput editable={!disabled} value={value.violationAt} onChangeText={(t) => set("violationAt", t)} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
-      <Text style={styles.label}>{t("mobile:dispute.fineForm.dueAtLabel")}</Text>
-      <TextInput
-        editable={!disabled}
-        value={value.dueAt}
-        onChangeText={(t) => set("dueAt", t)}
-        placeholder="YYYY-MM-DD"
-        placeholderTextColor={theme.placeholder}
-        style={styles.input}
-      />
+      <VietnamDateTimeField label={t("mobile:dispute.fineForm.violationAtLabel")} value={value.violationAt} onChange={date => set("violationAt", date)} disabled={disabled} />
+      <VietnamDateTimeField label={t("mobile:dispute.fineForm.dueAtLabel")} value={value.dueAt} onChange={date => set("dueAt", date)} disabled={disabled} dateOnly allowFuture />
       <Text style={styles.label}>{t("disputes:createTrafficFine.paymentModeLabel")}</Text>
       <View style={styles.modeRow}>
         {(["CustomerPaysAuthority", "ReimburseOwner"] as const).map((mode) => (
@@ -127,9 +103,8 @@ export default function TrafficFineCreateFields({
       </View>
       {value.paymentMode === "ReimburseOwner" && (
         <>
-          <Text style={styles.label}>{t("mobile:dispute.fineForm.ownerPaidAtLabel")}</Text>
-          <TextInput editable={!disabled} value={value.ownerPaidAt} onChangeText={(t) => set("ownerPaidAt", t)} placeholder="YYYY-MM-DD HH:mm" placeholderTextColor={theme.placeholder} style={styles.input} />
-          <Pressable disabled={disabled} onPress={() => void pickReceipts()} style={styles.pickButton}>
+          <VietnamDateTimeField label={t("mobile:dispute.fineForm.ownerPaidAtLabel")} value={value.ownerPaidAt} onChange={date => set("ownerPaidAt", date)} disabled={disabled} />
+          <Pressable disabled={!photoPicker.canPick} onPress={() => void photoPicker.pick()} style={styles.pickButton}>
             <Text style={styles.pickText}>{t("mobile:dispute.fineForm.pickReceipts", { count: receipts.length })}</Text>
           </Pressable>
           <PhotoPreview photos={receipts} disabled={disabled} onRemove={index => onReceipts(receipts.filter((_, i) => i !== index))} />

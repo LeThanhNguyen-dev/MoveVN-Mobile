@@ -10,6 +10,7 @@ vi.mock("react-native", () => ({ Modal: "Modal", Pressable: "Pressable", ScrollV
 vi.mock("lucide-react-native", () => Object.fromEntries(["CalendarDays", "ChevronLeft", "ChevronRight", "Clock", "X"].map(name => [name, name])));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }));
 import ReturnTimeField from "@/features/booking/components/ReturnTimeField";
+import VietnamDateTimeField from "@/features/booking/components/VietnamDateTimeField";
 
 let tree: ReactTestRenderer | undefined;
 const change = vi.fn();
@@ -84,4 +85,20 @@ it("accepts snapped wheel scrolling and disables edits while saving", async () =
   await act(async () => button("Chọn ngày trả xe").props.onPress());
   expect(modal().props.visible).toBe(false);
   expect(change).not.toHaveBeenCalled();
+});
+
+it("selects a future notice deadline without asking for a time", async () => {
+  await act(async () => {
+    tree = create(React.createElement(VietnamDateTimeField, {
+      label: "Hạn xử lý theo thông báo", value: "", onChange: change, dateOnly: true, allowFuture: true,
+    }));
+  });
+  await press("Hạn xử lý theo thông báo, Chọn ngày");
+  await press("Tháng sau");
+  await press("10/01/2027");
+  expect(button("Hạn xử lý theo thông báo, Chọn giờ")).toBeUndefined();
+  expect(change).not.toHaveBeenCalled();
+  await press("Áp dụng ngày");
+  expect(change).toHaveBeenCalledWith("2027-01-10");
+  expect(modal().props.visible).toBe(false);
 });
