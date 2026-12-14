@@ -1,5 +1,6 @@
 import { getEvidenceRounds } from "@/features/disputes/evidenceRounds";
-import { MAX_EVIDENCE_IMAGES, isValidDisputeEvidence, toDisputeEvidence, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
+import { MAX_EVIDENCE_IMAGES, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
+import { useDisputePhotoPicker } from "../useDisputePhotoPicker";
 import { compensationAllocation } from "../compensationAllocation";
 import PhotoPreview, { PhotoViewer, PreviewImage } from "@/components/PhotoPreview";
 import { useCallback, useEffect, useMemo, useState, useRef, type ComponentRef, type ReactNode } from "react";
@@ -15,7 +16,6 @@ import {
   View,
 } from "react-native";
 import { useNotificationStore } from "@/features/notifications/useNotifications";
-import * as ImagePicker from "expo-image-picker";
 
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
@@ -90,6 +90,7 @@ export default function DisputeDetailScreen({
   const [evidenceMessage, setEvidenceMessage] = useState("");
   const [referenceReportId, setReferenceReportId] = useState<number | null>(null);
   const [evidenceFiles, setEvidenceFiles] = useState<DisputeEvidence[]>([]);
+  const photoPicker = useDisputePhotoPicker(evidenceFiles.length, busy, photos => setEvidenceFiles(current => [...current, ...photos]), setError);
   const [escalationReason, setEscalationReason] = useState("");
   const [viewingImage, setViewingImage] = useState<string | null>(null);
 
@@ -207,23 +208,6 @@ export default function DisputeDetailScreen({
       actionLock.current = false;
       setBusy(false);
     }
-  }
-
-  async function pickEvidence() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
-      quality: 0.8,
-      selectionLimit: MAX_EVIDENCE_IMAGES,
-    });
-    if (result.canceled) return;
-    const picked = result.assets.map(toDisputeEvidence);
-    if (evidenceFiles.length + picked.length > MAX_EVIDENCE_IMAGES || picked.some(file => !isValidDisputeEvidence(file))) {
-      setError(t("disputes:toast.invalidImagesLimitMessage"));
-      return;
-    }
-    setEvidenceFiles(previous => [...previous, ...picked]);
-    setError("");
   }
 
   async function submitEvidence() {
@@ -532,7 +516,7 @@ export default function DisputeDetailScreen({
             </View> : null}
             <Text style={styles.label}>{t("mobile:dispute.detail.responseLabel")}</Text>
             <TextInput accessibilityLabel={t("mobile:dispute.detail.responseLabel")} editable={!busy} value={evidenceMessage} onChangeText={setEvidenceMessage} multiline placeholder={t("disputes:evidenceSubmit.messagePlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.multiline]} />
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void pickEvidence()} style={styles.secondaryButton}>
+            <Pressable accessibilityRole="button" disabled={!photoPicker.canPick} onPress={() => void photoPicker.pick()} style={styles.secondaryButton}>
               <Text style={styles.secondaryText}>{t("mobile:dispute.detail.pickEvidence", { count: evidenceFiles.length, max: MAX_EVIDENCE_IMAGES })}</Text>
             </Pressable>
             <PhotoPreview photos={evidenceFiles} disabled={busy} onRemove={index => setEvidenceFiles(prev => prev.filter((_, i) => i !== index))} />

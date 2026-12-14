@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePushNavigation } from "@/features/notifications/pushNavigation";
+import { useLicenseRenewalNavigation } from "@/features/driverLicenses/licenseRenewalNavigation";
+import { getSessionGeneration } from "@/features/auth/hooks/useAuth";
+import DriverLicenseScreen from "@/features/driverLicenses/screens/DriverLicenseScreen";
 import { CalendarCheck, CarFront, LayoutDashboard, MessageSquare, UserRound } from "lucide-react-native";
 import { BackHandler, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AccountTabScreen from "@/features/app/screens/AccountTabScreen";
+import AccountReviewsScreen from "@/features/review/screens/AccountReviewsScreen";
 import WalletScreen from "@/features/wallets/screens/WalletScreen";
 import OwnerOverviewScreen from "@/features/app/screens/OwnerOverviewScreen";
 import OwnerAnalyticsScreen from "@/features/ownerAnalytics/OwnerAnalyticsScreen";
@@ -39,6 +43,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
   );
   const [activeTab, setActiveTab] = useState<OwnerTabKey>("overview");
   const [showProfile, setShowProfile] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
@@ -61,9 +66,10 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
   const [trackingEntry, setTrackingEntry] = useState<{ bookingId: number; vehicleName?: string; requestId: string } | null>(null);
   const [pushBooking, setPushBooking] = useState<{ bookingId: number; requestId: string } | null>(null);
   const pendingPush = usePushNavigation(state => state.pending);
+  const licenseRenewal = useLicenseRenewalNavigation(state => state.pending);
   useEffect(() => {
     if (!pendingPush || pendingPush.userId !== user.userId || pendingPush.roleTarget !== "Owner") return;
-    setShowProfile(false); setShowWallet(false); setShowAnalytics(false); setShowCalendar(false); setShowFleet(false); setProfileUserId(null);
+    setShowProfile(false); setShowReviews(false); setShowWallet(false); setShowAnalytics(false); setShowCalendar(false); setShowFleet(false); setProfileUserId(null);
     setTrackingEntry(null);
     if (pendingPush.kind === "chat" && pendingPush.roomId) {
       setChatEntry({ requestId: pendingPush.requestId, roomId: pendingPush.roomId }); setActiveTab("messages");
@@ -105,7 +111,9 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: theme.background }]}>
-      {showCalendar ? (
+      {licenseRenewal?.userId === user.userId && licenseRenewal.generation === getSessionGeneration() ? (
+        <DriverLicenseScreen key={licenseRenewal.vehicleType ?? "Car"} initialVehicleType={licenseRenewal.vehicleType} onBack={() => useLicenseRenewalNavigation.getState().clear()} />
+      ) : showCalendar ? (
         <OwnerCalendarScreen user={user} onBack={() => setShowCalendar(false)}
           onOpenBooking={bookingId => { setShowCalendar(false); setTrackingEntry(null); setPushBooking({ bookingId, requestId: `calendar-${bookingId}-${Date.now()}` }); setActiveTab("bookings"); }}
           onOpenVehicle={vehicleId => { setShowCalendar(false); setVehicleEntry(value => ({ key: value.key + 1, route: { name: "detail", vehicleId } })); setActiveTab("vehicles"); }} />
@@ -139,6 +147,13 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
         />
       ) : showProfile ? (
         <UserProfileScreen onBack={() => setShowProfile(false)} user={user} />
+      ) : showReviews ? (
+        <AccountReviewsScreen onBack={() => setShowReviews(false)} onOpenBooking={(bookingId, bookingRole) => {
+          setShowReviews(false);
+          if (bookingRole !== "Owner") return;
+          setPushBooking({ bookingId, requestId: `review-${bookingId}-${Date.now()}` });
+          setActiveTab("bookings");
+        }} />
       ) : showWallet ? (
         <View style={[styles.screen, styles.overlayPad]}>
           <WalletScreen onBack={() => setShowWallet(false)} />
@@ -175,6 +190,7 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
             ) : (
               <AccountTabScreen
                 onProfilePress={() => setShowProfile(true)}
+                onReviewsPress={() => setShowReviews(true)}
                 onWalletPress={() => setShowWallet(true)}
                 onAnalyticsPress={() => setShowAnalytics(true)}
                 onCalendarPress={() => setShowCalendar(true)}

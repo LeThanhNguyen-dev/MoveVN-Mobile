@@ -4,14 +4,14 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { themes } from "@/theme/tokens";
 import type { DisputeDetailResponse } from "@/features/disputes/types";
 vi.stubGlobal("React", React); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-const mocks = vi.hoisted(() => ({ userId: 1, get: vi.fn(), accept: vi.fn(), external: vi.fn(), evidence: vi.fn(), escalate: vi.fn(), pdf: vi.fn() }));
+const mocks = vi.hoisted(() => ({ userId: 1, get: vi.fn(), accept: vi.fn(), external: vi.fn(), evidence: vi.fn(), escalate: vi.fn(), pdf: vi.fn(), pick: vi.fn(), upload: vi.fn() }));
 vi.mock("react-native", () => ({
   ActivityIndicator: "ActivityIndicator", Image: "Image", Modal: "Modal", Pressable: "Pressable",
   ScrollView: "ScrollView", Text: "Text", TextInput: "TextInput", View: "View",
   StyleSheet: { create: (styles: unknown) => styles },
   AppState: { currentState: "active", addEventListener: () => ({ remove: vi.fn() }) },
 }));
-vi.mock("expo-image-picker", () => ({}));
+vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: mocks.pick }));
 vi.mock("lucide-react-native", () => ({ X: "X" }));
 vi.mock("react-native-qrcode-svg", () => ({ default: "QRCode" }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light, mode: "light" }) }));
@@ -24,7 +24,7 @@ vi.mock("@/features/disputes/components/TrafficFinePanel", () => ({ default: () 
 vi.mock("@/features/disputes/downloadDisputePdf", () => ({ downloadDisputePdf: mocks.pdf }));
 vi.mock("@/features/disputes/disputeService", () => ({
   getDisputeById: mocks.get, acceptDisputeResolution: mocks.accept, confirmExternalSettlement: mocks.external,
-  addDisputeEvidence: mocks.evidence, escalateDispute: mocks.escalate, uploadDisputeEvidenceImages: vi.fn(),
+  addDisputeEvidence: mocks.evidence, escalateDispute: mocks.escalate, uploadDisputeEvidenceImages: mocks.upload,
 }));
 import DisputeDetailScreen from "@/features/disputes/screens/DisputeDetailScreen";
 import { useNotificationStore } from "@/features/notifications/useNotifications";
@@ -132,15 +132,26 @@ it("selects evidence references without duplicating the draft and retains them a
   await act(async () => reference().props.onPress());
   await act(async () => reference().props.onPress());
   expect(field.props.value).toBe("Ảnh bàn giao gốc.");
+  mocks.pick.mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///evidence-1.png", mimeType: "image/png" }] })
+    .mockRejectedValueOnce(new Error("Cannot open library"))
+    .mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///evidence-2.png", mimeType: "image/png" }] });
+  mocks.upload.mockResolvedValue({ urls: ["https://example.test/1.png", "https://example.test/2.png"], tokens: ["photo-1", "photo-2"] });
+  await act(async () => button("Chọn ảnh (0/6)").props.onPress());
+  await act(async () => button("Chọn ảnh (1/6)").props.onPress());
+  expect(JSON.stringify(tree.toJSON())).toContain("Không mở được thư viện ảnh");
+  await act(async () => button("Chọn ảnh (1/6)").props.onPress());
+  expect(button("Chọn ảnh (2/6)")).toBeDefined();
   mocks.evidence.mockRejectedValueOnce(new Error("Mất kết nối"));
   await act(async () => button("Gửi bổ sung").props.onPress());
   expect(reference().props.accessibilityState.selected).toBe(true);
   expect(field.props.value).toBe("Ảnh bàn giao gốc.");
+  expect(button("Chọn ảnh (2/6)")).toBeDefined();
   mocks.evidence.mockResolvedValueOnce(detail);
   await act(async () => button("Gửi bổ sung").props.onPress());
   const message = mocks.evidence.mock.calls[1]![1].message;
   expect(message.match(/Tham chiếu biên bản/g)).toHaveLength(1);
   expect(message).toContain("Ảnh bàn giao gốc.");
+  expect(mocks.evidence.mock.calls[1]![1].evidenceUploadTokens).toEqual(["photo-1", "photo-2"]);
 });
 
 it("shows the shared-responsibility label and the same rounded amounts as the web", async () => {

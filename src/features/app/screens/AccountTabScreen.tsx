@@ -23,6 +23,7 @@ import {
   Moon,
   Scale,
   ShieldCheck,
+  Star,
   Sun,
   UserPlus,
   UserRound,
@@ -40,8 +41,9 @@ import LoginSessionsScreen from "@/features/auth/screens/LoginSessionsScreen";
 import PolicyListScreen from "@/features/cms/screens/PolicyListScreen";
 import DisputesScreen, { type DisputeCreatePrefill } from "@/features/disputes/screens/DisputesScreen";
 import DriverLicenseScreen from "@/features/driverLicenses/screens/DriverLicenseScreen";
+import LicenseExpiryNotice from "@/features/driverLicenses/components/LicenseExpiryNotice";
 import { getMyDriverLicense } from "@/features/driverLicenses/services/driverLicenseService";
-import type { DriverLicenseStatusResponse } from "@/features/driverLicenses/types";
+import type { DriverLicenseStatusResponse, DriverLicenseVehicleType } from "@/features/driverLicenses/types";
 import OwnerVerificationScreen from "@/features/owner/screens/OwnerVerificationScreen";
 import { getMyApplication } from "@/features/owner/services/ownerService";
 import type { OwnerApplicationDto } from "@/features/owner/types";
@@ -85,6 +87,7 @@ const verificationTotal = 4;
 
 export default function AccountTabScreen({
   onProfilePress,
+  onReviewsPress,
   onWalletPress,
   ownerVerificationOnOpen = false,
   onOwnerVerificationOpened,
@@ -97,6 +100,7 @@ export default function AccountTabScreen({
   onExitDisputes,
 }: {
   onProfilePress: () => void;
+  onReviewsPress?: () => void;
   onWalletPress?: (initialTab?: WalletTabKey, returnToOwnerVerification?: boolean) => void;
   ownerVerificationOnOpen?: boolean;
   onOwnerVerificationOpened?: () => void;
@@ -116,6 +120,7 @@ export default function AccountTabScreen({
   const [ownerApp, setOwnerApp] = useState<OwnerApplicationDto | null>(null);
   const [driverLicense, setDriverLicense] = useState<DriverLicenseStatusResponse | null>(null);
   const [showLicense, setShowLicense] = useState(false);
+  const [licenseVehicleType, setLicenseVehicleType] = useState<DriverLicenseVehicleType>("Car");
   const [licenseReturn, setLicenseReturn] = useState<"hub" | "account" | null>(null);
   const [showOwner, setShowOwner] = useState(ownerVerificationOnOpen);
   const [showHub, setShowHub] = useState(false);
@@ -276,6 +281,7 @@ export default function AccountTabScreen({
       title: t("mobile:account.sections.manage"),
       items: [
         { key: "notifications", label: t("common:notifications.title"), icon: Bell, accent: theme.brand, value: unreadCount > 0 ? t("mobile:account.status.unreadCount", { total: unreadCount }) : undefined, onPress: () => useNotificationStore.setState({ centerOpen: true }) },
+        ...(onReviewsPress ? [{ key: "reviews", label: t("mobile:account.menu.reviews"), icon: Star, accent: "#D99017", onPress: onReviewsPress }] : []),
         ...(canViewOwnerAnalytics && onCalendarPress ? [{ key: "fleet-calendar", label: t("mobile:memberParity.calendar.open"), icon: CalendarDays, accent: theme.brand, onPress: onCalendarPress }] : []),
         { key: "wallet", label: t("account:quickLinks.wallet.title"), icon: Wallet, accent: "#059669", onPress: onWalletPress },
         ...(activeRole === "Customer" && user.roles.includes("Customer") ? [{ key: "favorites", label: t("mobile:account.menu.favorites"), icon: Heart, accent: "#E11D48", onPress: openFavoriteVehicles }] : []),
@@ -359,13 +365,15 @@ export default function AccountTabScreen({
         email={user.email}
         emailVerified={user.isEmailVerified}
         gplxLicenseClass={driverLicense?.licenseClass}
+        licenses={driverLicense?.licenses}
         gplxVerified={gplxVerified}
         onBack={() => {
           setShowHub(false);
           setRefreshKey((key) => key + 1);
         }}
         onVerifyCccd={() => openOwnerVerify("hub")}
-        onVerifyGplx={() => {
+        onVerifyGplx={(type) => {
+          setLicenseVehicleType(type ?? "Car");
           setShowHub(false);
           setLicenseReturn("hub");
           setShowLicense(true);
@@ -390,6 +398,7 @@ export default function AccountTabScreen({
   if (showLicense) {
     return (
       <DriverLicenseScreen
+        initialVehicleType={licenseVehicleType}
         onBack={() => {
           const returnTo = licenseReturn;
           setShowLicense(false);
@@ -533,6 +542,12 @@ export default function AccountTabScreen({
           </View>
         </View>
       </View>
+
+      {driverLicense?.licenses.map(license => <LicenseExpiryNotice key={license.vehicleType} license={license} vehicleType={license.vehicleType} onRenew={() => {
+        setLicenseVehicleType(license.vehicleType === "Motorbike" ? "Motorbike" : "Car");
+        setLicenseReturn("account");
+        setShowLicense(true);
+      }} />)}
 
       <VerificationSection
         cccdValue={cccdVerified ? t("account:verified") : t("account:unverified")}

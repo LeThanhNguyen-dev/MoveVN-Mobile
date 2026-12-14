@@ -63,10 +63,10 @@
     },
     "rentalPeriod": {
       "dayBusy": "Ngày {{date}} đã có người đặt hoặc bị khóa.",
-      "legend": "● Ngày đã chọn  ░ Trong khoảng  × Đã đặt / khóa",
+      "legend": "● Ngày đã chọn  ░ Trong khoảng  × Không còn giờ phù hợp",
       "availabilityLoading": "Đang tải lịch trống của xe…",
       "availabilityError": "Không tải được lịch trống của xe.",
-      "rangeBusy": "Khoảng thuê có ngày đã đặt hoặc bị khóa."
+      "rangeBusy": "Khoảng thuê trùng lịch bận hoặc không đủ 60 phút chuẩn bị xe."
     },
     "map": {
       "recenterAria": "Về điểm nhận xe",

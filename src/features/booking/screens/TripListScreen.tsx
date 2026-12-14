@@ -7,7 +7,7 @@ import { getMyBookings } from "@/features/booking/bookingService";
 import type { BookingResponse } from "@/features/booking/types";
 import { BOOKING_PAGE_SIZE } from "@/features/booking/constants";
 import BookingListShell from "@/features/booking/components/BookingListShell";
-import { EMPTY_SEARCH, type SearchFilters } from "@/features/booking/components/BookingSearchFilters";
+import { EMPTY_SEARCH, toBookingSearchRequest, type SearchFilters } from "@/features/booking/components/BookingSearchFilters";
 import { getApiErrorMessage } from "@/services/apiClient";
 
 type ListNav = NativeStackNavigationProp<TripsStackParamList, "TripList">;
@@ -43,8 +43,8 @@ export default function TripListScreen({ navigation }: { navigation: ListNav }) 
       }
       try {
         const res = await getMyBookings({
-          ...search,
-          status: targetStatus || undefined,
+          ...toBookingSearchRequest(search),
+          status: search.dateBasis === "RecordedRental" ? undefined : targetStatus || undefined,
           page: targetPage,
           pageSize: BOOKING_PAGE_SIZE,
         });

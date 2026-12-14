@@ -2,13 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
 import { AlertTriangle, ArrowLeft, Camera, CheckCircle2, Clock, ImagePlus, RefreshCw } from "lucide-react-native";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native"
+import { ActivityIndicator, BackHandler, Image, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import AppText from "@/components/AppText";
 import {
   driverLicenseStatusLabel,
   formatDriverLicenseFlags,
 } from "@/features/driverLicenses/driverLicenseDisplay";
 import MaskedDocumentValue from "@/features/pin/components/MaskedDocumentValue";
+import { formatLicenseDate, getLicenseExpiryState } from "../driverLicenseExpiry";
+import LicenseExpiryNotice from "../components/LicenseExpiryNotice";
 import {
   getMyDriverLicense,
   submitDriverLicenseVerification,
@@ -82,14 +84,14 @@ function formatCooldown(entry?: CustomerDriverLicense | null) {
   return i18n.t("driverMessages.updateCooldown", { ns: "accountVerification" });
 }
 
-export default function DriverLicenseScreen({ onBack }: { onBack: () => void }) {
+export default function DriverLicenseScreen({ onBack, initialVehicleType = "Car" }: { onBack: () => void; initialVehicleType?: DriverLicenseVehicleType }) {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [status, setStatus] = useState<DriverLicenseStatusResponse | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [statusError, setStatusError] = useState("");
-  const [vehicleType, setVehicleType] = useState<DriverLicenseVehicleType>("Car");
+  const [vehicleType, setVehicleType] = useState<DriverLicenseVehicleType>(initialVehicleType);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<UploadFileInput | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -118,6 +120,11 @@ export default function DriverLicenseScreen({ onBack }: { onBack: () => void }) 
     void loadStatus();
   }, [loadStatus]);
 
+  useEffect(() => {
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => { onBack(); return true; });
+    return () => listener.remove();
+  }, [onBack]);
+
   // Isolation theo tab: mỗi tab Car/Motorbike suy ra state riêng từ response
   // (backend GET me không có query vehicleType nên lọc ở client, không rò rỉ).
   const tabLicense = useMemo(
@@ -129,6 +136,7 @@ export default function DriverLicenseScreen({ onBack }: { onBack: () => void }) 
     return latest && latest.requestedVehicleType === vehicleType ? latest : null;
   }, [status, vehicleType]);
   const tabVerified = tabLicense != null;
+  const expiryState = getLicenseExpiryState(tabLicense);
 
   const cooldownMessage = useMemo(() => formatCooldown(tabLicense), [tabLicense]);
 
@@ -196,8 +204,8 @@ export default function DriverLicenseScreen({ onBack }: { onBack: () => void }) 
       setError(t("mobile:driverLicense.photoRequired"));
       return;
     }
-    if (cooldownMessage) {
-      setError(cooldownMessage);
+    if (showPendingNotice || cooldownMessage) {
+      setError(cooldownMessage || t("mobile:driverLicense.pendingNotice"));
       return;
     }
     setBusy(true);
@@ -223,7 +231,7 @@ export default function DriverLicenseScreen({ onBack }: { onBack: () => void }) 
     }
   }
 
-  const submitDisabled = busy || processing || !imageFile || Boolean(cooldownMessage);
+  const submitDisabled = busy || processing || !imageFile || showPendingNotice || Boolean(cooldownMessage);
 
   return (
     <View style={styles.content}>
@@ -279,6 +287,11 @@ export default function DriverLicenseScreen({ onBack }: { onBack: () => void }) 
                 label={t("accountVerification:driverLicense.verifiedAt")}
                 value={formatDateTime(tabLicense?.verifiedAt)}
               />
+              {tabLicense ? <>
+                <DetailLine label={t("accountVerification:licenseExpiry.state")} value={t(`accountVerification:licenseExpiry.${expiryState}`)} />
+                <DetailLine label={t("accountVerification:licenseExpiry.issueDate")} value={formatLicenseDate(tabLicense.licenseIssueDate)} />
+                <DetailLine label={t("accountVerification:licenseExpiry.expiryDate")} value={expiryState === "Unlimited" ? t("accountVerification:licenseExpiry.Unlimited") : formatLicenseDate(tabLicense.licenseExpiryDate)} />
+              </> : null}
             </View>
           ) : null}
 
@@ -296,6 +309,8 @@ export default function DriverLicenseScreen({ onBack }: { onBack: () => void }) 
             </View>
           ) : null}
         </View>
+
+        <LicenseExpiryNotice license={tabLicense} vehicleType={vehicleType} />
 
         <View style={styles.card}>
           <AppText display style={styles.cardTitle}>{t("mobile:driverLicense.uploadTitle")}</AppText>

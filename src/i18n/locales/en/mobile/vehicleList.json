@@ -63,10 +63,10 @@
     },
     "rentalPeriod": {
       "dayBusy": "{{date}} is already booked or blocked.",
-      "legend": "● Selected  ░ In range  × Booked / blocked",
+      "legend": "● Selected  ░ In range  × No suitable hours",
       "availabilityLoading": "Loading vehicle availability…",
       "availabilityError": "Couldn't load vehicle availability.",
-      "rangeBusy": "Your rental range includes a booked or blocked date."
+      "rangeBusy": "Your rental overlaps an unavailable period or leaves less than 60 minutes for preparation."
     },
     "map": {
       "recenterAria": "Back to pick-up point",

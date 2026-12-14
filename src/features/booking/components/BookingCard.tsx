@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import {
   CalendarDays,
   Car,
+  Check,
   ChevronRight,
   Clock,
   MapPin,
@@ -173,6 +174,12 @@ function BookingCard({ booking, variant, onPress, onOpenUserProfile }: BookingCa
           <AppText numberOfLines={1} style={styles.vehicle}>
             {booking.vehicleName ?? t("booking:list.vehicleFallback", { id: booking.vehicleId })}
           </AppText>
+          {(booking.vehicleLicensePlate || booking.vehicleDetails?.licensePlate) ? (
+            <View style={styles.plateRow}>
+              <Car color={theme.faint} size={10} strokeWidth={2.1} />
+              <AppText numberOfLines={1} style={styles.plate}>{booking.vehicleLicensePlate || booking.vehicleDetails?.licensePlate}</AppText>
+            </View>
+          ) : null}
 
           {variant === "owner" ? (
             <View style={styles.partyRow}>
@@ -206,20 +213,34 @@ function BookingCard({ booking, variant, onPress, onOpenUserProfile }: BookingCa
             </View>
           )}
 
-          <View style={styles.timeRow}>
-            <CalendarDays color={theme.faint} size={12} strokeWidth={2.2} />
-            <AppText numberOfLines={1} style={styles.timeText}>
-              <AppText style={styles.timeStrong}>{shortDateTime(booking.startDate)}</AppText>
-              <AppText style={styles.timeArrow}>  →  </AppText>
-              <AppText style={styles.timeStrong}>{shortDateTime(booking.endDate)}</AppText>
-            </AppText>
-          </View>
-
           {/* Địa điểm nhận xe dài → xuống dưới dòng thời gian, chữ nhỏ hơn. */}
           <View style={styles.addressRow}>
             <MapPin color={theme.faint} size={11} strokeWidth={2.2} style={styles.addressIcon} />
             <AppText numberOfLines={2} style={styles.address}>
               {booking.pickupAddress}
+            </AppText>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.handoverGrid}>
+        <View style={styles.handoverCell}>
+          <View style={styles.handoverLabelRow}><CalendarDays color={theme.faint} size={11} strokeWidth={2.1} /><AppText style={styles.handoverLabel}>{t("mobile:bookingList.card.pickup")}</AppText></View>
+          <AppText style={styles.handoverExpected}>{shortDateTime(booking.startDate)}</AppText>
+          <View style={styles.handoverActualRow}>
+            {booking.pickupConfirmedAt ? <Check color={booking.pickupAutomaticallyConfirmed ? "#D97706" : theme.success} size={10} strokeWidth={2.6} /> : <Clock color={theme.faint} size={10} strokeWidth={2} />}
+            <AppText style={[styles.handoverActual, booking.pickupConfirmedAt ? { color: booking.pickupAutomaticallyConfirmed ? "#D97706" : theme.success } : null]} numberOfLines={1}>
+              {booking.pickupConfirmedAt ? `${shortDateTime(booking.pickupConfirmedAt)} · ${booking.pickupAutomaticallyConfirmed ? t("mobile:bookingList.card.autoRecorded") : t("mobile:bookingList.card.recorded")}` : t("mobile:bookingList.card.notRecorded")}
+            </AppText>
+          </View>
+        </View>
+        <View style={styles.handoverCell}>
+          <View style={styles.handoverLabelRow}><CalendarDays color={theme.faint} size={11} strokeWidth={2.1} /><AppText style={styles.handoverLabel}>{t("mobile:bookingList.card.return")}</AppText></View>
+          <AppText style={styles.handoverExpected}>{shortDateTime(booking.endDate)}</AppText>
+          <View style={styles.handoverActualRow}>
+            {booking.actualReturnAt ? <Check color={theme.success} size={10} strokeWidth={2.6} /> : <Clock color={theme.faint} size={10} strokeWidth={2} />}
+            <AppText style={[styles.handoverActual, booking.actualReturnAt ? { color: theme.success } : null]} numberOfLines={1}>
+              {booking.actualReturnAt ? `${shortDateTime(booking.actualReturnAt)} · ${t("mobile:bookingList.card.recorded")}` : t("mobile:bookingList.card.notRecorded")}
             </AppText>
           </View>
         </View>
@@ -356,6 +377,8 @@ const createStyles = (theme: Theme) =>
       lineHeight: 20,
       letterSpacing: -0.3,
     },
+    plateRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+    plate: { color: theme.muted, fontFamily: font.semibold, fontSize: 9.5, letterSpacing: 0.35 },
     partyRow: { flexDirection: "row", alignItems: "center", gap: 5, minWidth: 0 },
     avatar: {
       width: 20,
@@ -376,10 +399,13 @@ const createStyles = (theme: Theme) =>
     },
     profileLink: { flexDirection: "row", alignItems: "center", gap: 1, marginLeft: "auto", flexShrink: 0 },
     profileLinkText: { color: theme.brand, fontFamily: font.semibold, fontSize: 9.5 },
-    timeRow: { flexDirection: "row", alignItems: "center", gap: 5, minWidth: 0 },
-    timeText: { color: theme.muted, fontFamily: font.medium, fontSize: 10.5, flexShrink: 1 },
-    timeStrong: { color: theme.text, fontFamily: font.semibold, fontSize: 10.5 },
-    timeArrow: { color: theme.faint, fontSize: 10 },
+    handoverGrid: { flexDirection: "row", gap: 8 },
+    handoverCell: { minWidth: 0, flex: 1, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 13, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.background, gap: 4 },
+    handoverLabelRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+    handoverLabel: { color: theme.muted, fontFamily: font.semibold, fontSize: 9 },
+    handoverExpected: { color: theme.text, fontFamily: font.semibold, fontSize: 10.5, fontVariant: ["tabular-nums"] },
+    handoverActualRow: { minWidth: 0, flexDirection: "row", alignItems: "center", gap: 3 },
+    handoverActual: { flex: 1, color: theme.faint, fontFamily: font.medium, fontSize: 8.5 },
     addressRow: { flexDirection: "row", alignItems: "flex-start", gap: 4, minWidth: 0 },
     addressIcon: { marginTop: 1 },
     address: {
