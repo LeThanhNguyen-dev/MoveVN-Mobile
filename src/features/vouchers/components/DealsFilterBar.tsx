@@ -60,7 +60,7 @@ function DealsFilterBar({
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [sortOpen, setSortOpen] = useState(false);
-  const resolvedSortLabel = sortLabel ?? t("promo:promotions.sortLabel");
+  const resolvedSortLabel = sortLabel ?? t("promo:hunt.sortLabel");
 
   const selectedSort = sortOptions.find((option) => option.value === sortValue);
 
@@ -144,6 +144,7 @@ function DealsFilterBar({
 
       <Modal visible={sortOpen} transparent animationType="slide" onRequestClose={() => setSortOpen(false)}>
         <SortSheet
+          title={resolvedSortLabel}
           options={sortOptions}
           value={sortValue}
           onSelect={(value) => {
@@ -158,13 +159,14 @@ function DealsFilterBar({
 }
 
 type SortSheetProps = {
+  title: string;
   options: DealsSortOption[];
   value: string;
   onSelect: (value: string) => void;
   onClose: () => void;
 };
 
-function SortSheet({ options, value, onSelect, onClose }: SortSheetProps) {
+function SortSheet({ title, options, value, onSelect, onClose }: SortSheetProps) {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -180,7 +182,7 @@ function SortSheet({ options, value, onSelect, onClose }: SortSheetProps) {
       <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <View style={styles.sheetHead}>
           <AppText display style={styles.sheetTitle}>
-            {t("promo:promotions.sortLabel")}
+            {title}
           </AppText>
           <Pressable
             onPress={onClose}

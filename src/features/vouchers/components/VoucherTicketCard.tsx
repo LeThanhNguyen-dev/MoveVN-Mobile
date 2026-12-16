@@ -183,7 +183,7 @@ function VoucherTicketCard({
         {/* 4 dòng thông tin sát giữa (mã / giảm / đơn tối thiểu / thời gian) */}
         <View style={styles.infoBlock}>
           <AppText style={styles.infoCode} numberOfLines={1}>
-            {t("promo:voucherCard.codeLabel", { code: data.code })}
+            {t("mobile:voucher.detail.codeLabel")} {data.code}
           </AppText>
           <AppText style={[styles.infoHeadline, muted && styles.infoHeadlineMuted]} numberOfLines={1}>
             {headline}

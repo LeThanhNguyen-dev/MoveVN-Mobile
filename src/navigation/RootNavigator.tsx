@@ -30,6 +30,8 @@ import type { Theme } from "@/theme/tokens";
 import { initializeLanguage, useLanguageStore } from "@/theme/useLanguageStore";
 import { initializeTheme } from "@/theme/useThemeStore";
 import { useTheme } from "@/theme/useTheme";
+import type { ExploreStackParamList } from "./types";
+import { useBookingTour } from "@/features/onboarding/bookingTour";
 
 function getLandingRole(roles: UserRole[]): UserRole | null {
   return ["Admin", "Staff", "Owner", "Customer"].find((role) => roles.includes(role as UserRole)) as UserRole | null;
@@ -56,6 +58,20 @@ export default function RootNavigator() {
     }
   }, [pendingPush, user, activeRole]);
   const [startupFailed, setStartupFailed] = useState(false);
+  const [guestBooking, setGuestBooking] = useState<ExploreStackParamList["CreateBooking"] | null>(null);
+  useEffect(() => {
+    if (!token || !user) {
+      useBookingTour.setState({ userId: null, step: null });
+      return;
+    }
+    if (!guestBooking) return;
+    // Tiếp tục đặt xe với vai trò khách thuê, kể cả tài khoản có cả hai vai trò.
+    let active = true;
+    const ready = user.roles.includes("Customer") && activeRole !== "Customer"
+      ? useAuthStore.getState().setActiveRole("Customer") : Promise.resolve();
+    void ready.catch(() => undefined).then(() => { if (active) setGuestBooking(null); });
+    return () => { active = false; };
+  }, [token, user?.userId, activeRole, guestBooking]);
   const { t } = useTranslation("app");
   const languageHydrated = useLanguageStore((state) => state.isHydrated);
   const { mode, theme } = useTheme();
@@ -89,11 +105,15 @@ export default function RootNavigator() {
   if (startupFailed) return <Startup label={t("startup.sessionError")} onRetry={retryStartup} />;
   if (!hydrated || !languageHydrated) return <Startup label={t("startup.opening")} />;
 
-  const role = user ? getActiveLandingRole(user.roles, activeRole) : null;
+  const role = user ? guestBooking && user.roles.includes("Customer") ? "Customer" : getActiveLandingRole(user.roles, activeRole) : null;
   return <NavigationContainer theme={navTheme}>
     <StatusBar style={mode === "dark" ? "light" : "dark"} />
-    {!token || !user ? <AuthNavigator />
-      : role === "Customer" ? <CustomerNavigator key={`customer-${user.userId}`} user={user} />
+    {!token || !user ? <AuthNavigator onBookingRequested={setGuestBooking} />
+      : role === "Customer" ? <CustomerNavigator key={`customer-${user.userId}`} user={user} initialQuickBook={guestBooking ? {
+        vehicleId: guestBooking.vehicleId,
+        startAt: guestBooking.startDate,
+        endAt: guestBooking.endDate,
+      } : null} />
         : role === "Owner" ? <OwnerNavigator key={`owner-${user.userId}`} user={user} />
           : <RoleNotSupportedScreen role={role ?? "Staff"} />}
     {token && user ? <NotificationCenter key={user.userId} userId={user.userId} /> : null}

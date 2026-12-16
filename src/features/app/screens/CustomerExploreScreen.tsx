@@ -398,6 +398,7 @@ export default function CustomerExploreScreen({
   onVehiclePress,
   onPromoSeeAll,
   user,
+  autoStartTour = true,
 }: {
   onAvatarPress?: () => void;
   onBellPress?: () => void;
@@ -405,7 +406,8 @@ export default function CustomerExploreScreen({
   onVehiclePress?: (params: ExploreStackParamList["VehicleDetail"]) => void;
   /** Chuyển sang tab Ưu đãi (màn Khuyến mãi). Không truyền thì fallback danh sách xe. */
   onPromoSeeAll?: () => void;
-  user: AuthUser;
+  user: AuthUser | null;
+  autoStartTour?: boolean;
 }) {
   const { theme } = useTheme();
   const { t } = useTranslation();
@@ -441,8 +443,8 @@ export default function CustomerExploreScreen({
 
   // Tour đặt xe tự chạy một lần cho mỗi tài khoản ở lần đầu vào Trang chủ.
   useEffect(() => {
-    void useBookingTour.getState().autoStart(user.userId);
-  }, [user.userId]);
+    if (user && autoStartTour) void useBookingTour.getState().autoStart(user.userId);
+  }, [user?.userId, autoStartTour]);
 
   // Hết bước 2 (chọn ngày) thì bước 3 nằm ở danh sách xe — nhắc khách bấm
   // TÌM XE thay vì để overlay biến mất im lặng.
@@ -703,7 +705,7 @@ export default function CustomerExploreScreen({
             </Pressable>
         </View>
 
-        <View style={styles.tourReplayWrap}>
+        {user ? <View style={styles.tourReplayWrap}>
           <Pressable
             onPress={() => useBookingTour.getState().start(user.userId)}
             style={styles.tourReplay}
@@ -713,7 +715,7 @@ export default function CustomerExploreScreen({
             <CircleHelp color={theme.brand} size={14} />
             <AppText style={styles.tourReplayText}>{t("mobile:tour.replay")}</AppText>
           </Pressable>
-        </View>
+        </View> : null}
 
         {/* SECTION 2: KHUYẾN MÃI — ảnh 16:9 từ bảng Banners, bấm mở popup chi tiết */}
         {bannersLoading || banners.length > 0 ? (
@@ -981,8 +983,8 @@ export default function CustomerExploreScreen({
         onClose={() => setAreaVisible(false)}
       />
 
-      {tourStep === "search" ? <TourOverlay step="search" anchorRef={searchCardRef} /> : null}
-      {tourStep === "dates" ? <TourOverlay step="dates" anchorRef={datesFieldRef} /> : null}
+      {user && tourStep === "search" ? <TourOverlay step="search" anchorRef={searchCardRef} /> : null}
+      {user && tourStep === "dates" ? <TourOverlay step="dates" anchorRef={datesFieldRef} /> : null}
     </View>
   );
 }

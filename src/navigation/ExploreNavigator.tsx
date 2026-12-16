@@ -28,8 +28,9 @@ export default function ExploreNavigator({
   openVehicleListRequest,
   onConsumedVehicleListRequest,
   onOpenUserProfile,
+  onRequireLogin,
 }: {
-  user: AuthUser;
+  user: AuthUser | null;
   onAvatarPress: () => void;
   onRouteChange?: (routeName: string) => void;
   onBookingCreated?: (bookingId: number) => void;
@@ -42,18 +43,20 @@ export default function ExploreNavigator({
   openVehicleListRequest?: number;
   onConsumedVehicleListRequest?: () => void;
   onOpenUserProfile?: (userId: number) => void;
+  onRequireLogin?: (params: ExploreStackParamList["CreateBooking"]) => void;
 }) {
   const { theme } = useTheme();
   // Giữ navigation của stack để điều hướng đặt xe nhanh từ chatbot
   // (handler phải ở ngoài Navigator — Navigator chỉ render Screen).
   const exploreNavRef = useRef<NativeStackNavigationProp<ExploreStackParamList> | null>(null);
   const consumedQuickBookRef = useRef<QuickBookParams | null>(null);
+  const autoStartTour = useRef(!quickBook).current;
   useEffect(() => {
     onRouteChange?.("ExploreMain");
   }, [onRouteChange]);
   useEffect(() => () => useAssistantUi.getState().setVehicleDetailId(null), []);
   useEffect(() => {
-    if (!quickBook || consumedQuickBookRef.current === quickBook || !exploreNavRef.current) return;
+    if (!user || !quickBook || consumedQuickBookRef.current === quickBook || !exploreNavRef.current) return;
     consumedQuickBookRef.current = quickBook;
     if (quickBook.vehicleId) {
       exploreNavRef.current.navigate("CreateBooking", {
@@ -67,7 +70,7 @@ export default function ExploreNavigator({
       });
     }
     onConsumedQuickBook?.();
-  }, [quickBook, onConsumedQuickBook]);
+  }, [user, quickBook, onConsumedQuickBook]);
 
   useEffect(() => {
     if (!pendingVehicleId || !exploreNavRef.current) return;
@@ -111,6 +114,7 @@ export default function ExploreNavigator({
           return (
             <CustomerExploreScreen
               user={user}
+              autoStartTour={autoStartTour}
               onAvatarPress={onAvatarPress}
               onSearch={(params) => navigation.navigate("VehicleList", params)}
               onVehiclePress={(params) => navigation.navigate("VehicleDetail", params)}
@@ -124,14 +128,14 @@ export default function ExploreNavigator({
         {(props) => (
           <VehicleDetailScreen
             {...props}
-            onBookPress={(p) => props.navigation.navigate("CreateBooking", p)}
+            onBookPress={(p) => user ? props.navigation.navigate("CreateBooking", p) : onRequireLogin?.(p)}
             onOpenUserProfile={onOpenUserProfile}
           />
         )}
       </Stack.Screen>
-      <Stack.Screen name="CreateBooking">
+      {user ? <Stack.Screen name="CreateBooking">
         {(props) => <CreateBookingScreen {...props} onCreated={(bookingId) => onBookingCreated?.(bookingId)} />}
-      </Stack.Screen>
+      </Stack.Screen> : null}
     </Stack.Navigator>
   );
 }

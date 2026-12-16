@@ -1,4 +1,53 @@
 {
+  "guest": {
+    "login": "Log in",
+    "register": "Create an account",
+    "continueBrowsing": "Continue exploring vehicles",
+    "bookingLogin": "Log in to continue booking this vehicle. Your selected vehicle and rental dates will be kept.",
+    "promotionLogin": "Log in to claim and save offers to your voucher wallet.",
+    "supportLogin": "Log in to submit and track your support requests.",
+    "promotionsIntro": "Explore offers and their terms. Log in when you want to claim a code for your voucher wallet.",
+    "support": "Rental guide & frequently asked questions",
+    "policies": "Policies & terms",
+    "darkMode": "Dark appearance",
+    "benefitsTitle": "Start your journey with MoveVN",
+    "promotions": {
+      "sortLatest": "Newest",
+      "sortEnding": "Ending soon",
+      "ctaClaim": "Claim offer",
+      "loadError": "Could not load offers. Please try again.",
+      "filterAll": "All",
+      "filterCar": "Cars",
+      "filterMotorbike": "Motorbikes",
+      "expiring": "Ending soon",
+      "filteringExpiring": "Offers ending soon",
+      "activeTitle": "Available offers",
+      "searchPlaceholder": "Search by offer name or code",
+      "emptyTitle": "No offers available yet",
+      "emptyDescription": "Come back later to discover new promotions.",
+      "exploreVouchers": "Log in to explore your voucher wallet",
+      "selectHint": "Select an offer to view its details and terms.",
+      "noMatchTitle": "No matching offers",
+      "noMatchDescription": "Try a different search or filter."
+    },
+    "benefits": {
+      "browse": "Find vehicles, view prices and read reviews before logging in.",
+      "book": "Create an account to book vehicles and claim offers.",
+      "manage": "Manage trips and message vehicle owners after logging in."
+    },
+    "account": {
+      "title": "Welcome to MoveVN",
+      "description": "Explore self-drive vehicles for your next journey. Log in or create an account when you are ready to book."
+    },
+    "trips": {
+      "title": "Your next trip starts here",
+      "description": "Log in to view bookings, track trips and manage pickup and return times. You can still find and explore vehicles first."
+    },
+    "messages": {
+      "title": "Stay connected on your journey",
+      "description": "Log in to view messages and talk with vehicle owners about your rental."
+    }
+  },
   "navigation": {
     "trips": "Trips",
     "deals": "Deals",

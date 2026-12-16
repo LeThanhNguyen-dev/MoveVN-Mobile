@@ -76,9 +76,11 @@ function normalizeText(value: string) {
 export default function SupportCenterScreen({
   onBack,
   onBecomeOwner,
+  onRequireLogin,
 }: {
   onBack: () => void;
   onBecomeOwner?: () => void;
+  onRequireLogin?: () => void;
 }) {
   const { theme } = useTheme();
   const { t } = useTranslation();
@@ -155,7 +157,7 @@ export default function SupportCenterScreen({
           </AppText>
         </View>
 
-        <View style={{ gap: 10 }}><TicketButton title={t("mobile:cms.support.createRequest")} onPress={() => openSupportTickets({ create: true })} /><TicketButton secondary title={t("mobile:cms.support.viewRequests")} onPress={() => openSupportTickets()} /></View>
+        <View style={{ gap: 10 }}><TicketButton title={t("mobile:cms.support.createRequest")} onPress={() => onRequireLogin ? onRequireLogin() : openSupportTickets({ create: true })} /><TicketButton secondary title={t("mobile:cms.support.viewRequests")} onPress={() => onRequireLogin ? onRequireLogin() : openSupportTickets()} /></View>
 
         <View style={[styles.searchBox, searchFocused && styles.searchBoxFocused]}>
           <Search color={theme.faint} size={19} strokeWidth={2.3} />

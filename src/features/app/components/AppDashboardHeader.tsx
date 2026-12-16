@@ -10,15 +10,15 @@ import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 import { openFavoriteVehicles } from "@/features/favorites/favoriteActions";
 
-export default function AppDashboardHeader({ onAvatarPress, user }: { onAvatarPress?: () => void; user: AuthUser }) {
+export default function AppDashboardHeader({ onAvatarPress, user }: { onAvatarPress?: () => void; user: AuthUser | null }) {
   const { t } = useTranslation();
   const activeRole = useAuthStore((state) => state.activeRole);
   const setActiveRole = useAuthStore((state) => state.setActiveRole);
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const switchableRole = activeRole === "Customer" && user.roles.includes("Owner")
+  const switchableRole = activeRole === "Customer" && user?.roles.includes("Owner")
     ? "Owner"
-    : activeRole === "Owner" && user.roles.includes("Customer")
+    : activeRole === "Owner" && user?.roles.includes("Customer")
       ? "Customer"
       : null;
 
@@ -31,12 +31,12 @@ export default function AppDashboardHeader({ onAvatarPress, user }: { onAvatarPr
     <View style={styles.header}>
       <View style={styles.identity}>
         <Pressable
-          accessibilityLabel={t("mobile:navigation.viewAccountAria")}
+          accessibilityLabel={user ? t("mobile:navigation.viewAccountAria") : t("mobile:guest.login")}
           accessibilityRole="button"
           onPress={onAvatarPress}
           style={styles.avatar}
         >
-          {user.avatarUrl ? (
+          {user?.avatarUrl ? (
             <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} />
           ) : (
             <UserRound color={theme.brand} size={24} />
@@ -45,12 +45,12 @@ export default function AppDashboardHeader({ onAvatarPress, user }: { onAvatarPr
         <View style={styles.nameBlock}>
           <AppText style={styles.greeting}>{t("mobile:navigation.greeting")}</AppText>
           <AppText numberOfLines={1} style={styles.name}>
-            {user.fullName}
+            {user?.fullName ?? "MoveVN"}
           </AppText>
         </View>
       </View>
 
-      <View style={styles.actions}>
+      {user ? <View style={styles.actions}>
         {switchableRole ? (
           <>
             <Pressable
@@ -75,12 +75,16 @@ export default function AppDashboardHeader({ onAvatarPress, user }: { onAvatarPr
           </>
         ) : null}
         <NotificationBell />
-      </View>
+      </View> : <Pressable accessibilityRole="button" onPress={onAvatarPress} style={styles.guestLogin}>
+        <AppText style={styles.guestLoginText}>{t("mobile:guest.login")}</AppText>
+      </Pressable>}
     </View>
   );
 }
 
 const createStyles = (theme: Theme) => StyleSheet.create({
+  guestLogin: { minHeight: 44, paddingHorizontal: 16, borderRadius: 14, backgroundColor: theme.brand, justifyContent: "center" },
+  guestLoginText: { color: theme.onBrand, fontSize: 13, fontWeight: "700" },
   header: {
     minHeight: 56,
     flexDirection: "row",

@@ -34,7 +34,7 @@ import { useTheme } from "@/theme/useTheme";
 
 type CustomerTabKey = "trips" | "deals" | "explore" | "messages" | "account";
 
-export default function CustomerNavigator({ user }: { user: AuthUser }) {
+export default function CustomerNavigator({ user, initialQuickBook }: { user: AuthUser; initialQuickBook?: QuickBookParams | null }) {
   const { t, i18n } = useTranslation();
   // Nhãn tab phải dựng trong component để đổi theo ngôn ngữ đang chọn.
   const customerTabs = useMemo<MobileTabItem<CustomerTabKey>[]>(
@@ -68,7 +68,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
   const [chatRoute, setChatRoute] = useState("ChatList");
   const [chatEntry, setChatEntry] = useState<{ requestId: string; roomId?: string }>({ requestId: "messages" });
   const [pendingVehicleId, setPendingVehicleId] = useState<number | null>(null);
-  const [quickBook, setQuickBook] = useState<QuickBookParams | null>(null);
+  const [quickBook, setQuickBook] = useState<QuickBookParams | null>(initialQuickBook ?? null);
   const [pendingDispute, setPendingDispute] = useState<DisputeCreatePrefill | null>(null);
   const [disputeOrigin, setDisputeOrigin] = useState<{ tab: "trips" } | null>(null);
   const [disputesVisible, setDisputesVisible] = useState(false);

@@ -73,7 +73,7 @@ export const useBookingTour = create<BookingTourState>((set, get) => ({
     set({ userId });
     try {
       const seen = await getItemAsync(bookingTourSeenKey(userId));
-      if (seen === "1" || get().step !== null) return;
+      if (seen === "1" || get().step !== null || get().userId !== userId) return;
       set({ step: BOOKING_TOUR_STEPS[0] });
     } catch {
       // Không đọc được storage: bỏ qua tour để không chặn màn hình.
