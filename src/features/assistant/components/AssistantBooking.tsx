@@ -173,17 +173,24 @@ export function ConfirmationCard({
   const [error, setError] = useState("");
   const [, tick] = useState(0);
   const actionLock = useRef(false);
+  const proposalKey = useRef(proposal.confirmToken);
 
   useEffect(() => { const delay = Date.parse(current.expiresAt) - Date.now(); if (!Number.isFinite(delay) || delay <= 0) return; const timer = setTimeout(() => tick(value => value + 1), Math.min(delay + 1, 2147483647)); return () => clearTimeout(timer); }, [current.expiresAt]);
 
   useEffect(() => {
+    if (proposalKey.current === proposal.confirmToken) return;
+    proposalKey.current = proposal.confirmToken;
     setCurrent(proposal);
     setAck(false);
     setResult(null);
-  }, [proposal.confirmToken]); // eslint-disable-line react-hooks/exhaustive-deps
+    setError("");
+  }, [proposal]); // A new token invalidates consent. Same-token history reads preserve the current quote.
 
   const cancel = "kind" in current;
   const bookingDraft = cancel ? null : (current as BookingDraft);
+  const activeQuote = useRef(bookingDraft);
+  activeQuote.current = disabled ? null : bookingDraft;
+  useEffect(() => () => { activeQuote.current = null; }, []);
   const rose = !!bookingDraft?.quote && bookingDraft.previousTotal != null && bookingDraft.quote.total > bookingDraft.previousTotal;
 
   async function confirm() {
@@ -215,19 +222,24 @@ export function ConfirmationCard({
   }
 
   async function requote() {
-    if (actionLock.current) return;
+    if (disabled || !bookingDraft || actionLock.current) return;
     actionLock.current = true;
     setBusy(true);
     setError("");
     try {
       const latest = await getDraft(conversationId);
-      if (latest) {
-        setCurrent(await prepareDraft(conversationId, latest.version));
-        setAck(false);
-        onChanged?.();
+      if (activeQuote.current !== bookingDraft) return;
+      if (!latest || latest.draftId !== bookingDraft.draftId || latest.version !== bookingDraft.version || latest.bookingId != null) {
+        setError("Thông tin đã thay đổi. Bạn tiếp tục trong tin nhắn mới nhất nhé.");
+        return;
       }
+      const updated = await prepareDraft(conversationId, bookingDraft.version);
+      if (activeQuote.current !== bookingDraft) return;
+      setCurrent(updated);
+      setAck(false);
+      onChanged?.();
     } catch (err) {
-      setError(assistantFailure(err, "Chưa thể báo giá lại.", locale));
+      if (activeQuote.current === bookingDraft) setError(assistantFailure(err, "Chưa thể báo giá lại.", locale));
     } finally {
       actionLock.current = false;
       setBusy(false);
@@ -274,7 +286,7 @@ export function ConfirmationCard({
             )}
           </Pressable>
           {!cancel ? (
-            <Pressable disabled={busy} onPress={() => void requote()}>
+            <Pressable disabled={disabled || busy} onPress={() => void requote()}>
               <Text style={styles.link}>Báo giá lại</Text>
             </Pressable>
           ) : null}
