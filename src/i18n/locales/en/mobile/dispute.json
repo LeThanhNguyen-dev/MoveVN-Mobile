@@ -74,7 +74,7 @@
       "searchPlaceholder": "Search by booking code...",
       "hintTrafficFine": "Ongoing and past rentals are both accepted for traffic fines.",
       "hintCompleted": "Completed / returned bookings only.",
-      "hintDamageWindow": "Only bookings completed within the last 48 hours (damage dispute rule).",
+      "hintWindow": "Choose a booking being returned or one returned within the last 48 hours.",
       "count": "{{count}} bookings",
       "empty": "No matching bookings.",
       "picked": "✓ Selected"

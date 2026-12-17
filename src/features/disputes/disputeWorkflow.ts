@@ -4,6 +4,16 @@ export function isAdminDispute(dispute: DisputeListItem) {
   return dispute.adminManaged || !!dispute.escalatedAt || dispute.status === "Escalated";
 }
 
+export function canStaffHandle(dispute: DisputeListItem, userId?: number) {
+  return dispute.status !== "Resolved" && !isAdminDispute(dispute)
+    && (dispute.assignedStaffId == null || dispute.assignedStaffId === userId);
+}
+
+export function canStaffEscalate(dispute: DisputeDetailResponse, userId?: number) {
+  return canStaffHandle(dispute, userId)
+    && dispute.assignedStaffId === userId && hasStaffDisputeReview(dispute);
+}
+
 export function hasDisputeDecision(dispute: DisputeListItem) {
   return dispute.status === "DecisionIssued" && !!dispute.decisionIssuedAt && !!dispute.resolution?.trim();
 }
@@ -17,6 +27,12 @@ export function hasStaffDisputeReview(dispute: DisputeDetailResponse) {
 export function canParticipantEscalate(dispute: DisputeDetailResponse, userId?: number) {
   return userId != null && (dispute.customerId === userId || dispute.ownerId === userId)
     && !isAdminDispute(dispute) && hasStaffDisputeReview(dispute);
+}
+
+export function canRequestAdminReview(dispute: DisputeDetailResponse, userId?: number) {
+  if (!isAdminDispute(dispute) || !hasDisputeDecision(dispute) || dispute.reportType === "TrafficFine") return false;
+  return userId != null && ((userId === dispute.customerId && !dispute.customerAccepted)
+    || (userId === dispute.ownerId && !dispute.ownerAccepted));
 }
 
 export function hasDisputeReception(dispute: DisputeDetailResponse, role: string, userId?: number) {
@@ -42,7 +58,7 @@ export function getDisputeNextStep(dispute: DisputeDetailResponse, role: string,
   if (role === "Staff" && adminManaged) return "staffHandoff";
   if ((role === "Staff" || role === "Admin") && !hasDisputeReception(dispute, role, userId))
     return role === "Admin" ? "adminReception" : "staffReception";
-  if (dispute.reportType === "TrafficFine") return "trafficFine";
+  if (dispute.reportType === "TrafficFine" && dispute.status !== "NeedMoreEvidence") return "trafficFine";
   if (role === "Staff" || role === "Admin") return dispute.status;
   const party = userId === dispute.customerId ? "Customer" : userId === dispute.ownerId ? "Owner" : null;
   if (!party) return dispute.status;
@@ -55,4 +71,58 @@ export function getDisputeNextStep(dispute: DisputeDetailResponse, role: string,
   if (dispute.status === "AwaitingExternalSettlement" && (party === "Customer" ? dispute.customerExternalConfirmed : dispute.ownerExternalConfirmed)) return "user.settlementConfirmed";
   if (dispute.status === "Investigating" && adminManaged) return "user.adminInvestigating";
   return `user.${dispute.status}`;
+}
+
+export function getFineGuidance(dispute: DisputeDetailResponse, role: string) {
+  const fine = dispute.trafficFine;
+  if (!fine) return "trafficFine.legacyDescription";
+  const handler = role === "Staff" || role === "Admin";
+  switch (fine.status) {
+    case "Submitted":
+      if (handler) return "trafficFine.next.verify";
+      break;
+    case "AwaitingCustomerResponse":
+      if (role === "Customer") return "trafficFine.next.respond";
+      break;
+    case "ResponsibilityDisputed":
+      return handler && !isAdminDispute(dispute) ? "trafficFine.next.disputed"
+        : handler ? "trafficFine.next.verify" : "trafficFine.next.waitReview";
+    case "AwaitingPayment":
+      if (role !== "Customer") return "trafficFine.next.waitCustomer";
+      if (fine.paymentProofs.some(proof => proof.status === "Rejected")) return "trafficFine.next.retry";
+      return fine.paymentMode === "ReimburseOwner" ? "trafficFine.next.reimburse" : "trafficFine.next.direct";
+    case "PaymentProofSubmitted":
+      if (fine.paymentMode === "ReimburseOwner" && fine.paymentProofs.some(proof => proof.status === "Pending" && !proof.ownerReceiptConfirmedAt))
+        return role === "Owner" ? "trafficFine.next.confirm" : "trafficFine.next.waitOwner";
+      return handler ? "trafficFine.next.review" : "trafficFine.next.waitProof";
+  }
+  return `trafficFine.status.${fine.status}`;
+}
+
+export function getDisputeStages(dispute: DisputeDetailResponse) {
+  const fine = dispute.reportType === "TrafficFine";
+  const fineStatus = dispute.trafficFine?.status ?? dispute.trafficFineStatus;
+  const closed = dispute.status === "Resolved";
+  const payment = fine
+    ? fineStatus === "AwaitingPayment" || fineStatus === "PaymentProofSubmitted"
+    : dispute.status === "AwaitingExternalSettlement";
+  const confirmation = fine
+    ? fineStatus === "AwaitingCustomerResponse"
+    : dispute.status === "DecisionIssued";
+  const confirmationStage = fine ? "responsibility" : "agree";
+  const agreed = fine ? fineStatus === "Resolved" : dispute.customerAccepted && dispute.ownerAccepted;
+  const paid = fine ? fineStatus === "Resolved" : dispute.customerExternalConfirmed && dispute.ownerExternalConfirmed;
+  const requiresPayment = payment || (confirmation && (fine || dispute.externalSettlementAmount > 0));
+  const awaitingIntake = dispute.status === "Open" ||
+    (dispute.status === "Investigating" && dispute.assignedStaffId == null && !isAdminDispute(dispute));
+
+  // Closed cases may have skipped agreement or payment.
+  const stages = ["receive", "review"];
+  if (!closed || agreed) stages.push(confirmationStage);
+  if (closed ? paid : requiresPayment) stages.push("pay");
+  stages.push("finish");
+
+  const current = closed ? "finish" : dispute.status === "NeedMoreEvidence" ? "review" : payment ? "pay" : confirmation ? confirmationStage
+    : awaitingIntake ? "receive" : "review";
+  return { stages, current };
 }

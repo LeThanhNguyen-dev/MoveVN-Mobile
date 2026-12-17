@@ -25,6 +25,7 @@ export type CreateDisputeRequest = {
 
 export type ResolveDisputeRequest = {
   contactAuthoritiesIfUnresolved?: boolean;
+  requestAdminReview?: boolean;
   agreementFailed?: boolean;
   compensationTotalAmount?: number | null;
   customerResponsibilityPercent?: number | null;

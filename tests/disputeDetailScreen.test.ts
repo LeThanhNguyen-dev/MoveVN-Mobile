@@ -53,6 +53,26 @@ async function mount(scrollTo = vi.fn()) {
   });
 }
 
+it("keeps decision confirmation inside the proposal and evidence responses further down", async () => {
+  mocks.get.mockResolvedValue({
+    ...initial,
+    evidenceSubmissions: [{ id: 42, submittedRole: "Customer", createdAt: initial.createdAt }],
+  });
+  await mount();
+
+  const rendered = JSON.stringify(tree.toJSON());
+  const proposal = rendered.indexOf(initial.resolution!);
+  const confirmation = rendered.indexOf("Chấp nhận kết quả xử lý");
+  expect(proposal).toBeGreaterThan(-1);
+  expect(confirmation).toBeGreaterThan(proposal);
+  expect(rendered.indexOf("Phản hồi bằng chứng")).toBeGreaterThan(confirmation);
+
+  await act(async () => button("Phương án đề xuất").props.onPress());
+  expect(button("Chấp nhận kết quả xử lý")).toBeUndefined();
+  await act(async () => button("Xem và xác nhận phương án").props.onPress());
+  expect(button("Chấp nhận kết quả xử lý")).toBeDefined();
+});
+
 it("shows each evidence round separately and expands the latest one first", async () => {
   const dates = [initial.createdAt, initial.updatedAt];
   mocks.get.mockResolvedValue({
@@ -76,27 +96,7 @@ it("shows each evidence round separately and expands the latest one first", asyn
   expect(JSON.stringify(tree.toJSON())).toContain("Evidence #1");
 });
 
-it("keeps decision confirmation inside the proposal and evidence responses further down", async () => {
-  mocks.get.mockResolvedValue({
-    ...initial,
-    evidenceSubmissions: [{ id: 42, submittedRole: "Customer", createdAt: initial.createdAt }],
-  });
-  await mount();
-
-  const rendered = JSON.stringify(tree.toJSON());
-  const proposal = rendered.indexOf(initial.resolution!);
-  const confirmation = rendered.indexOf("Chấp nhận kết quả xử lý");
-  expect(proposal).toBeGreaterThan(-1);
-  expect(confirmation).toBeGreaterThan(proposal);
-  expect(rendered.indexOf("Phản hồi bằng chứng")).toBeGreaterThan(confirmation);
-
-  await act(async () => button("Phương án đề xuất").props.onPress());
-  expect(button("Chấp nhận kết quả xử lý")).toBeUndefined();
-  await act(async () => button("Xem và xác nhận phương án").props.onPress());
-  expect(button("Chấp nhận kết quả xử lý")).toBeDefined();
-});
-
-it("highlights current evidence work for the requested party and reopens the form from the yellow box", async () => {
+it("highlights current evidence work for the requested party and reopens the form from the fixed action", async () => {
   const requestedAt = "2026-10-20T01:00:00Z";
   const detail = { ...initial, status: "NeedMoreEvidence", evidenceRequestedFrom: "Both", evidenceRequestedAt: requestedAt } as DisputeDetailResponse;
   mocks.get.mockResolvedValue(detail);
@@ -269,13 +269,14 @@ it.each(["Open", "Investigating", "NeedMoreEvidence"])("hides Admin handoff befo
   mocks.get.mockResolvedValue({ ...initial, status, resolution: null, decisionIssuedAt: null });
   await mount();
   expect(button("Chuyển Admin (không đồng ý)")).toBeUndefined();
-  expect(JSON.stringify(tree.toJSON())).toContain("sau khi staff đã đối chiếu và gửi phương án");
+  expect(button("Không đồng ý")).toBeUndefined();
   expect(mocks.escalate).not.toHaveBeenCalled();
 });
 
 it.each([1, 2])("uses the same handoff action for party %s and sends the saved record version", async userId => {
   mocks.userId = userId;
   await mount();
+  await act(async () => button("Không đồng ý").props.onPress());
   const handoff = button("Chuyển Admin (không đồng ý)");
   expect(handoff.props.disabled).toBe(true);
   const field = tree.root.findAll(n => (n.type as unknown) === "TextInput" && n.props.accessibilityLabel === "Lý do chuyển Admin")[0]!;
@@ -296,6 +297,7 @@ it.each([
 
 it("keeps a failed handoff draft and retries with the refreshed version", async () => {
   await mount();
+  await act(async () => button("Không đồng ý").props.onPress());
   const field = tree.root.findAll(n => (n.type as unknown) === "TextInput" && n.props.accessibilityLabel === "Lý do chuyển Admin")[0]!;
   await act(async () => field.props.onChangeText("Cần xem lại ảnh bàn giao."));
   mocks.escalate.mockRejectedValueOnce(new Error("Hồ sơ vừa được cập nhật"));
@@ -339,4 +341,70 @@ it("downloads the case PDF and allows retry after a download error", async () =>
   expect(mocks.pdf).toHaveBeenLastCalledWith(7);
   expect(mocks.pdf).toHaveBeenCalledTimes(2);
   expect(JSON.stringify(tree.toJSON())).not.toContain("Chưa tải được PDF");
+});
+
+it.each([1, 2])("party %s can request review of the current Admin proposal and see the reply", async userId => {
+  mocks.userId = userId;
+  const proposal = { ...initial, adminManaged: true };
+  mocks.get.mockResolvedValue(proposal);
+  await mount();
+  expect(button("Đề nghị xem xét lại")).toBeUndefined();
+  await act(async () => button("Không đồng ý").props.onPress());
+  expect(button("Chấp nhận kết quả xử lý")).toBeUndefined();
+  expect(button("Đề nghị xem xét lại").props.disabled).toBe(true);
+  await act(async () => button("Quay lại").props.onPress());
+  expect(button("Chấp nhận kết quả xử lý")).toBeDefined();
+  await act(async () => button("Không đồng ý").props.onPress());
+  const field = tree.root.findAll(n => n.props.accessibilityLabel === "Lý do chưa đồng ý")[0]!;
+  await act(async () => field.props.onChangeText("Xem lại ảnh cửa xe"));
+  mocks.escalate.mockResolvedValueOnce({ ...proposal, status: "Investigating", auditLogs: [{ action: "DisputeReviewRequested", newValue: "Xem lại ảnh cửa xe", createdAt: initial.updatedAt }] });
+  await act(async () => button("Đề nghị xem xét lại").props.onPress());
+  expect(mocks.escalate).toHaveBeenCalledWith(7, expect.objectContaining({ requestAdminReview: true, updatedAt: initial.updatedAt, resolution: "Xem lại ảnh cửa xe" }));
+  expect(JSON.stringify(tree.toJSON())).toContain("Admin đang xem xét phản hồi");
+  expect(button("Không đồng ý")).toBeUndefined();
+});
+
+it.each([1, 2])("party %s sees their own role for a refund and no duplicate response", async userId => {
+  mocks.userId = userId;
+  mocks.get.mockResolvedValue({ ...initial, status: "AwaitingExternalSettlement", compensationDirection: "OwnerRefundsCustomer", externalSettlementAmount: 250000 });
+  await mount();
+  expect(button(userId === 1 ? "Xác nhận đã nhận tiền" : "Xác nhận đã thanh toán")).toBeDefined();
+  expect(JSON.stringify(tree.toJSON())).toContain(userId === 1 ? "Bạn cần nhận 250.000đ" : "Bạn cần thanh toán trực tiếp 250.000đ");
+  expect(button("Không đồng ý")).toBeUndefined();
+});
+
+it("explains closure without agreement and hides payment and review actions", async () => {
+  mocks.get.mockResolvedValue({ ...initial, status: "Resolved", adminManaged: true, adminCloseReason: "Chưa thống nhất chi phí" });
+  await mount();
+  expect(JSON.stringify(tree.toJSON())).toContain("Chưa thống nhất chi phí");
+  expect(button("Không đồng ý")).toBeUndefined();
+  expect(button("Chấp nhận kết quả xử lý")).toBeUndefined();
+  expect(button("Xác nhận đã thanh toán")).toBeUndefined();
+});
+
+it.each([
+  [1, "AwaitingCustomerResponse", "CustomerPaysAuthority", "Phản hồi trách nhiệm phạt nguội"],
+  [1, "AwaitingPayment", "CustomerPaysAuthority", "Gửi chứng từ thanh toán phạt nguội"],
+  [1, "AwaitingPayment", "ReimburseOwner", "Gửi chứng từ thanh toán phạt nguội"],
+  [2, "PaymentProofSubmitted", "ReimburseOwner", "Xác nhận đã nhận tiền hoàn trả"],
+  [2, "PaymentProofSubmitted", "CustomerPaysAuthority", null],
+  [1, "PaymentProofSubmitted", "ReimburseOwner", null],
+  [2, "AwaitingCustomerResponse", "ReimburseOwner", null],
+  [1, "ResponsibilityDisputed", "CustomerPaysAuthority", null],
+] as const)("shows the right fine action for user %s in %s (%s)", async (userId, status, paymentMode, action) => {
+  mocks.userId = userId;
+  mocks.get.mockResolvedValue({ ...initial, status: "Investigating", reportType: "TrafficFine",
+    decisionIssuedAt: null, resolution: null, assignedStaffId: 9,
+    trafficFine: { status, paymentMode, amount: 500000, paymentProofs: status === "PaymentProofSubmitted" ? [{ status: "Pending" }] : [] } });
+  await mount();
+  if (status === "PaymentProofSubmitted" && paymentMode === "ReimburseOwner") {
+    expect(JSON.stringify(tree.toJSON())).toContain(userId === 2
+      ? "Kiểm tra tài khoản và chỉ xác nhận khi đã nhận đủ tiền từ khách."
+      : "Đã nhận chứng từ. Đang chờ chủ xe xác nhận đã nhận đủ tiền.");
+  }
+  for (const label of ["Phản hồi trách nhiệm phạt nguội", "Gửi chứng từ thanh toán phạt nguội", "Xác nhận đã nhận tiền hoàn trả"]) {
+    expect(!!button(label)).toBe(action === label);
+  }
+  expect(button("Chấp nhận kết quả xử lý")).toBeUndefined();
+  expect(button("Xác nhận đã thanh toán")).toBeUndefined();
 });

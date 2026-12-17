@@ -74,7 +74,7 @@
       "searchPlaceholder": "Tìm theo mã booking...",
       "hintTrafficFine": "Booking đã/đang thuê đều được chấp nhận cho phạt nguội.",
       "hintCompleted": "Chỉ booking đã hoàn tất / đã trả xe.",
-      "hintDamageWindow": "Chỉ booking hoàn tất trong 48 giờ gần nhất (quy định tranh chấp hư hại).",
+      "hintWindow": "Chọn đơn đang trả xe hoặc đã hoàn tất trả xe trong vòng 48 giờ.",
       "count": "{{count}} booking",
       "empty": "Không có booking phù hợp.",
       "picked": "✓ Đang chọn"

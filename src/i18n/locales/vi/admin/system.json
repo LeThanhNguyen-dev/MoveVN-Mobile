@@ -329,6 +329,7 @@
       "DisputeEvidenceSubmitted": "Gửi bằng chứng bổ sung",
       "DisputeDecisionIssued": "Ghi nhận kết quả xử lý khiếu nại",
       "DisputeResultAccepted": "Chấp nhận kết quả xử lý",
+      "DisputeReviewRequested": "Phản hồi về phương án của Admin",
       "DisputeEscalated": "Chuyển hồ sơ cho quản trị",
       "DisputeAdminClosed": "Quản trị đóng hồ sơ",
       "ExternalSettlementConfirmed": "Xác nhận quyết toán trực tiếp",
