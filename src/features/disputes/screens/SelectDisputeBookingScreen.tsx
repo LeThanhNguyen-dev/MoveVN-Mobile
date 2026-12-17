@@ -85,9 +85,7 @@ export default function SelectDisputeBookingScreen({
         <Text style={styles.muted}>
           {reportType === "TrafficFine"
             ? t("mobile:dispute.selectBooking.hintTrafficFine")
-            : reportType === "Damage"
-              ? t("mobile:dispute.selectBooking.hintDamageWindow")
-              : t("mobile:dispute.selectBooking.hintCompleted")}{" "}
+            : t("mobile:dispute.selectBooking.hintWindow")}{" "}
           {t("disputes:create.bookingResults", { count: eligible.length })}
         </Text>
       </View>
@@ -165,8 +163,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
     },
     backButtonPlaceholder: { width: 32, height: 32 },
-    backText: { color: theme.text, fontSize: 22, fontWeight: "700", marginTop: -2 },
-    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "800" },
+    backText: { color: theme.text, fontSize: 22, fontWeight: "600", marginTop: -2 },
+    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "600" },
     searchWrap: { paddingHorizontal: 16, paddingTop: 12, gap: 6 },
     input: {
       backgroundColor: theme.surface,
@@ -191,11 +189,11 @@ const createStyles = (theme: Theme) =>
     },
     cardActive: { borderColor: theme.brand, backgroundColor: theme.brandSoft },
     cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-    bookingCode: { color: theme.text, fontSize: 15, fontWeight: "800", flex: 1 },
+    bookingCode: { color: theme.text, fontSize: 15, fontWeight: "600", flex: 1 },
     bookingCodeActive: { color: theme.brand },
-    vehicle: { color: theme.text, fontSize: 13, fontWeight: "700" },
+    vehicle: { color: theme.text, fontSize: 13, fontWeight: "600" },
     cardFooter: { flexDirection: "row", alignItems: "center", gap: 8 },
-    money: { color: theme.text, fontSize: 13, fontWeight: "800" },
+    money: { color: theme.text, fontSize: 13, fontWeight: "600" },
     counterpart: { color: theme.muted, fontSize: 12, flex: 1 },
-    picked: { color: theme.brand, fontSize: 12, fontWeight: "800" },
+    picked: { color: theme.brand, fontSize: 12, fontWeight: "600" },
   });

@@ -329,6 +329,7 @@
       "DisputeEvidenceSubmitted": "Additional evidence submitted",
       "DisputeDecisionIssued": "Dispute decision recorded",
       "DisputeResultAccepted": "Dispute result accepted",
+      "DisputeReviewRequested": "Feedback on the admin proposal",
       "DisputeEscalated": "Dispute escalated to admin",
       "DisputeAdminClosed": "Dispute closed by admin",
       "ExternalSettlementConfirmed": "Direct settlement confirmed",

@@ -21,7 +21,6 @@ import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
 import { getApiErrorMessage } from "@/services/apiClient";
-import InspectionReportCard from "@/features/booking/components/InspectionReportCard";
 import {
   compensationDirectionLabels,
   disputeStatusLabels,
@@ -40,10 +39,9 @@ import BookingAssistance from "@/features/booking/components/BookingAssistance";
 import TrafficFinePanel from "@/features/disputes/components/TrafficFinePanel";
 import OwnerPaymentCard from "@/features/disputes/components/OwnerPaymentCard";
 import DisputeWorkflowSummary from "@/features/disputes/components/DisputeWorkflowSummary";
-import DisputeConfirmationStatus from "@/features/disputes/components/DisputeConfirmationStatus";
 import DisputePdfButton from "@/features/disputes/components/DisputePdfButton";
 import DisputeBookingDocuments from "@/features/disputes/components/DisputeBookingDocuments";
-import { canParticipantEscalate, getDisputeEvidenceProgress, hasStaffDisputeReview, isAdminDispute } from "@/features/disputes/disputeWorkflow";
+import { canParticipantEscalate, getDisputeEvidenceProgress, canRequestAdminReview, isAdminDispute } from "@/features/disputes/disputeWorkflow";
 import {
   acceptDisputeResolution,
   addDisputeEvidence,
@@ -85,12 +83,13 @@ export default function DisputeDetailScreen({
   const [busy, setBusy] = useState(false);
   const [expandedRounds, setExpandedRounds] = useState<Record<string, boolean>>({});
   const [openSections, setOpenSections] = useState<Set<string>>(
-    () => new Set(["info", "settlement", "evidenceRequest", "resolution"]),
+    () => new Set(["settlement", "evidenceRequest", "resolution"]),
   );
   const [evidenceMessage, setEvidenceMessage] = useState("");
   const [referenceReportId, setReferenceReportId] = useState<number | null>(null);
   const [evidenceFiles, setEvidenceFiles] = useState<DisputeEvidence[]>([]);
   const photoPicker = useDisputePhotoPicker(evidenceFiles.length, busy, photos => setEvidenceFiles(current => [...current, ...photos]), setError);
+  const [objection, setObjection] = useState<string | null>(null);
   const [escalationReason, setEscalationReason] = useState("");
   const [viewingImage, setViewingImage] = useState<string | null>(null);
 
@@ -121,6 +120,7 @@ export default function DisputeDetailScreen({
     fineActionOffset.current = 0;
     loadedDisputeId.current = null;
     setDetail(null);
+    setObjection(null);
     setEscalationReason("");
     setEvidenceMessage("");
     setReferenceReportId(null);
@@ -186,7 +186,9 @@ export default function DisputeDetailScreen({
   }
 
   async function submitEscalate() {
-    if (!detail || !canParticipantEscalate(detail, userId) || !escalationReason.trim()) return;
+    if (!detail || !escalationReason.trim()) return;
+    const review = canRequestAdminReview(detail, userId);
+    if (!review && !canParticipantEscalate(detail, userId)) return;
     if (actionLock.current) return;
     actionLock.current = true; requestId.current++;
     setError("");
@@ -195,11 +197,13 @@ export default function DisputeDetailScreen({
       setDetail(
         await escalateDispute(detail.id, {
           resolution: escalationReason.trim(),
+          ...(review && { requestAdminReview: true }),
           compensationDirection: "NoCompensation",
           settlementMethod: "ExternalOnly",
           updatedAt: detail.updatedAt,
         }),
       );
+      setObjection(null);
       setEscalationReason("");
     } catch (err) {
       setError(getApiErrorMessage(err, t("mobile:dispute.errors.escalateFailed")));
@@ -319,6 +323,26 @@ export default function DisputeDetailScreen({
   }
 
   const awaitingDecision = detail.reportType !== "TrafficFine" && detail.status === "DecisionIssued";
+  const review = canRequestAdminReview(detail, userId);
+  const canObject = (review || canParticipantEscalate(detail, userId)) && (!myAccepted || detail.reportType === "TrafficFine");
+  const proposalKey = detail.decisionIssuedAt || "fine";
+  const disagreeing = canObject && objection === proposalKey;
+  const payer = (partyRole === "Customer") === (detail.compensationDirection === "CustomerPaysOwner");
+  const feedback = canObject ? (
+    !disagreeing ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => setObjection(proposalKey)} style={styles.secondaryButton}>
+      <Text style={styles.secondaryText}>{t("disputes:guide.disagree")}</Text>
+    </Pressable> : <View style={styles.stack}>
+      <Text style={styles.body}>{t("disputes:guide.reviewHint")}</Text>
+      <Text style={styles.label}>{t(review ? "disputes:guide.reason" : "disputes:decision.escalateReasonLabel")}</Text>
+      <TextInput accessibilityLabel={t(review ? "disputes:guide.reason" : "disputes:decision.escalateReasonLabel")} editable={!busy} value={escalationReason} onChangeText={setEscalationReason} multiline placeholder={t("disputes:decision.reasonPlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.multiline]} />
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => setObjection(null)} style={styles.secondaryButton}>
+        <Text style={styles.secondaryText}>{t("disputes:guide.reset")}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !escalationReason.trim(), busy }} disabled={busy || !escalationReason.trim()} onPress={() => void submitEscalate()} style={[styles.primaryButton, (busy || !escalationReason.trim()) && styles.disabled]}>
+        {busy ? <ActivityIndicator color={theme.onBrand} /> : <Text style={styles.primaryText}>{t(review ? "disputes:guide.review" : "disputes:decision.escalateDisagree")}</Text>}
+      </Pressable>
+    </View>
+  ) : null;
   const isPending = (section: PendingSection) => pendingActions.some(action => action.section === section);
 
   return (
@@ -340,7 +364,7 @@ export default function DisputeDetailScreen({
       <View style={styles.headerCard}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>
-            {detail.bookingCode} · #{detail.id}
+            {problemLabels[detail.reportType] ?? detail.reportType}
           </Text>
           {(() => {
             const st = getDisputeStatusStyle(detail.status, mode);
@@ -356,7 +380,7 @@ export default function DisputeDetailScreen({
         </View>
         <View style={styles.tagRow}>
           <View style={styles.typeChip}>
-            <Text style={styles.typeChipText}>{problemLabels[detail.reportType] ?? detail.reportType}</Text>
+            <Text style={styles.typeChipText}>{detail.bookingCode} · #{detail.id}</Text>
           </View>
           {isAdminDispute(detail) ? (
             <View style={styles.adminChip}>
@@ -369,23 +393,8 @@ export default function DisputeDetailScreen({
             </View>
           ) : null}
         </View>
+         {!openSections.has("info") && <Text numberOfLines={2} style={styles.descriptionPreview}>{detail.description}</Text>}
        </View>
-       {pendingActions.length > 0 ? (
-         <View style={styles.pendingBox} accessibilityLiveRegion="polite">
-           <Text style={styles.pendingTitle}>{t("mobile:dispute.pending.title")}</Text>
-           {pendingActions.map(action => (
-             <Pressable
-               key={action.section}
-               accessibilityRole="button"
-               onPress={() => showPendingAction(action.section)}
-               style={({ pressed }) => [styles.pendingLink, pressed && styles.pressed]}
-             >
-               <Text style={styles.pendingLabel}>{action.label}</Text>
-               <Text style={styles.pendingTitle} importantForAccessibility="no">{"\u2193"}</Text>
-             </Pressable>
-           ))}
-         </View>
-       ) : null}
        <DisputeWorkflowSummary dispute={detail} role={role} userId={userId} />
       {error ? <View accessibilityRole="alert" style={styles.errorBox}><Text style={styles.error}>{error}</Text><Text style={styles.muted}>{t("disputes:handoff.draftPreserved")}</Text></View> : null}
 
@@ -393,7 +402,7 @@ export default function DisputeDetailScreen({
         <View onLayout={event => { actionOffsets.current.decision = event.nativeEvent.layout.y; }}
           style={isPending("decision") ? styles.pendingOutline : undefined}>
           <Collapsible
-            title={t(detail.resolution ? "disputes:detail.resolutionTitle" : "disputes:decision.title")}
+            title={t(detail.adminCloseReason || ["Investigating", "NeedMoreEvidence", "Escalated"].includes(detail.status) ? "disputes:guide.old" : detail.resolution ? "disputes:detail.resolutionTitle" : "disputes:decision.title")}
             icon="✓"
             accent={theme.brand}
             open={openSections.has("resolution")}
@@ -424,9 +433,13 @@ export default function DisputeDetailScreen({
             {awaitingDecision ? (
               <View style={styles.decisionBlock}>
                 {detail.resolution ? <Text style={styles.sectionTitle}>{t("disputes:decision.title")}</Text> : null}
-                <Text style={styles.body}>{t("disputes:decision.reviewHint")}</Text>
-                <DisputeConfirmationStatus dispute={detail} />
-                {partyRole ? (
+                <Text style={styles.body}>{t(myAccepted ? "disputes:guide.done" : "disputes:decision.reviewHint")}</Text>
+                {detail.externalSettlementAmount > 0 ? <View style={styles.resultBox}>
+                  <Text style={styles.label}>{t(payer ? "disputes:guide.paid" : "disputes:guide.received")}</Text>
+                  <Text style={styles.amount}>{formatDisputeMoney(detail.externalSettlementAmount)}</Text>
+                </View> : <Text style={styles.body}>{t("disputes:guide.noTransfer")}</Text>}
+                {feedback}
+                {partyRole && !myAccepted && !disagreeing ? (
                   <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || myAccepted, busy }} disabled={busy || myAccepted} onPress={() => void acceptResult()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, (busy || myAccepted) && styles.disabled]}>
                     {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:decision.accept")}</Text>}
                   </Pressable>
@@ -455,7 +468,7 @@ export default function DisputeDetailScreen({
                 {t("disputes:settlementConfirm.externalFullAmount", { amount: formatDisputeMoney(detail.externalSettlementAmount) })}
               </Text>
             ) : null}
-            <DisputeConfirmationStatus dispute={detail} settlement />
+            <Text style={styles.body}>{t("disputes:guide.settlement")}</Text>
             {partyRole && !myExternalConfirmed ? (
               <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={() => void confirmExternal()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, busy && styles.disabled]}>
                 {busy ? (
@@ -480,20 +493,7 @@ export default function DisputeDetailScreen({
         </View>
       ) : null}
 
-      {canParticipantEscalate(detail, userId) ? (
-        <View style={styles.actionBox}>
-          <Text style={styles.sectionTitle}>{t("disputes:decision.reviewTitle")}</Text>
-          <Text style={styles.body}>{t("disputes:decision.escalateHint")}</Text>
-          <Text style={styles.label}>{t("disputes:decision.escalateReasonLabel")}</Text>
-          <TextInput accessibilityLabel={t("disputes:decision.escalateReasonLabel")} editable={!busy} value={escalationReason} onChangeText={setEscalationReason} multiline placeholder={t("disputes:decision.reasonPlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.multiline]} />
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !escalationReason.trim(), busy }} disabled={busy || !escalationReason.trim()} onPress={() => void submitEscalate()} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed, (busy || !escalationReason.trim()) && styles.disabled]}>
-            {busy ? <ActivityIndicator color={theme.brand} size="small" /> : <Text style={styles.secondaryText}>{t("disputes:decision.escalateDisagree")}</Text>}
-          </Pressable>
-        </View>
-      ) : null}
-      {partyRole && !isAdminDispute(detail) && !hasStaffDisputeReview(detail) && ["Open", "Investigating", "NeedMoreEvidence", "DecisionIssued"].includes(detail.status) ? <View style={styles.notice}>
-        <Text style={styles.value}>{t("disputes:decision.reviewTitle")}</Text><Text style={styles.body}>{t(detail.reportType === "TrafficFine" ? "disputes:trafficFine.handoffLockedHint" : "disputes:decision.waitForProposal")}</Text>
-      </View> : null}
+      {detail.reportType === "TrafficFine" ? feedback : null}
 
       {requestedParty && detail.status === "NeedMoreEvidence" ? (
         <View onLayout={event => { actionOffsets.current.evidenceRequest = event.nativeEvent.layout.y; }}
@@ -616,7 +616,9 @@ export default function DisputeDetailScreen({
         <Text style={styles.muted}>{t("mobile:dispute.detail.openedAt", { date: formatDisputeDateTime(detail.createdAt) })}</Text>
       </Collapsible>
 
-       <DisputeBookingDocuments bookingId={detail.bookingId} userId={userId} reports={detail.inspectionReports} />
+       <Collapsible title={t("disputes:guide.documents")} icon="▤" open={openSections.has("documents")} onToggle={() => toggleSection("documents")}>
+         <DisputeBookingDocuments bookingId={detail.bookingId} userId={userId} reports={detail.inspectionReports} />
+       </Collapsible>
        {partyRole ? <BookingAssistance key={detail.bookingId} bookingId={detail.bookingId} bookingCode={detail.bookingCode} /> : null}
 
       {detail.auditLogs.length > 0 ? (
@@ -663,8 +665,23 @@ export default function DisputeDetailScreen({
       ) : null}
 
       {viewingImage ? <PhotoViewer uri={viewingImage} onClose={() => setViewingImage(null)} /> : null}
+       <DisputePdfButton disputeId={detail.id} disabled={busy} />
        </ScrollView>
-      <View style={styles.footer}><DisputePdfButton disputeId={detail.id} disabled={busy} /></View>
+       {pendingActions.length > 0 ? (
+         <View style={styles.pendingBox} accessibilityLiveRegion="polite">
+           <Text style={styles.pendingTitle}>{t("mobile:dispute.pending.title")}</Text>
+           {pendingActions.map(action => (
+             <Pressable
+               key={action.section}
+               accessibilityRole="button"
+               onPress={() => showPendingAction(action.section)}
+               style={({ pressed }) => [styles.pendingLink, pressed && styles.pressed]}
+             >
+               <Text style={styles.pendingLabel}>{action.label}</Text>
+             </Pressable>
+           ))}
+         </View>
+       ) : null}
     </View>
   );
 }
@@ -691,7 +708,6 @@ function Collapsible({
     <View style={styles.section}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle} style={({ pressed }) => [styles.sectionHeader, pressed && styles.pressed]}>
         <View style={styles.sectionTitleRow}>
-          <View style={[styles.sectionAccent, { backgroundColor: tint }]} />
           {icon ? <Text style={[styles.sectionIcon, { color: tint }]}>{icon}</Text> : null}
           <Text style={styles.sectionTitle}>{title}</Text>
         </View>
@@ -707,16 +723,11 @@ function Collapsible({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: theme.background },
-    pendingBox: {
-      paddingHorizontal: 14, paddingTop: 12, borderRadius: 12, borderWidth: 1,
-      borderColor: theme.mode === "dark" ? "#AE842C" : "#DCA62F",
-      backgroundColor: theme.mode === "dark" ? "#3B2D13" : "#FFF4CC",
-    },
-    pendingTitle: { color: theme.mode === "dark" ? "#FFD87D" : "#694303", fontSize: 14, fontWeight: "800" },
-    pendingLabel: { color: theme.mode === "dark" ? "#FFE6A7" : "#694303", fontSize: 14, fontWeight: "600", flex: 1 },
-    pendingLink: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
-    pendingOutline: { borderColor: theme.mode === "dark" ? "#AE842C" : "#DCA62F", borderWidth: 2, borderRadius: 16 },
-    footer: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, backgroundColor: theme.surface },
+    pendingBox: { backgroundColor: theme.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingVertical: 8, paddingHorizontal: 16, gap: 5 },
+    pendingTitle: { color: theme.muted, fontSize: 12, fontWeight: "700" },
+    pendingLabel: { color: theme.onBrand, fontSize: 14, fontWeight: "600", flex: 1, textAlign: "center" },
+    pendingLink: { minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.brand, flexDirection: "row", alignItems: "center" },
+    pendingOutline: { borderRadius: 14 },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
@@ -737,60 +748,59 @@ const createStyles = (theme: Theme) =>
     },
     backButtonPlaceholder: { width: 32, height: 32 },
     refreshButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-    backText: { color: theme.text, fontSize: 22, fontWeight: "700", marginTop: -2 },
-    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "800" },
+    backText: { color: theme.text, fontSize: 22, fontWeight: "600", marginTop: -2 },
+    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
     scrollBody: { padding: 16, gap: 12, paddingBottom: 40, backgroundColor: theme.background },
-    resultLabel: { color: theme.text, fontSize: 14, lineHeight: 22, fontWeight: "700" },
     body: { color: theme.text, fontSize: 14, lineHeight: 22 },
+    resultLabel: { color: theme.text, fontSize: 14, lineHeight: 22, fontWeight: "700" },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 20 },
-    link: { color: theme.brand, fontSize: 13, fontWeight: "700" },
-    headerCard: { gap: 8, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 14, padding: 12 },
-    title: { color: theme.text, fontSize: 15, fontWeight: "800", flex: 1, lineHeight: 20 },
+    link: { color: theme.brand, fontSize: 13, fontWeight: "600" },
+    descriptionPreview: { color: theme.muted, fontSize: 13, lineHeight: 20 },
+    headerCard: { gap: 6, paddingHorizontal: 2 },
+    title: { color: theme.text, fontSize: 15, fontWeight: "700", flex: 1, lineHeight: 20 },
     titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
     badge: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5, flexShrink: 1 },
     dot: { width: 7, height: 7, borderRadius: 4 },
-    badgeText: { fontSize: 11, fontWeight: "800" },
+    badgeText: { fontSize: 11, fontWeight: "600" },
     tagRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
     typeChip: { backgroundColor: theme.surfaceAlt, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
     typeChipText: { color: theme.text, fontSize: 12, fontWeight: "700" },
     adminChip: { backgroundColor: theme.brandSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    adminChipText: { color: theme.brand, fontSize: 12, fontWeight: "800" },
+    adminChipText: { color: theme.brand, fontSize: 12, fontWeight: "600" },
     overdueChip: { backgroundColor: theme.dangerSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    overdueChipText: { color: theme.danger, fontSize: 12, fontWeight: "800" },
-    status: { color: theme.brand, fontSize: 12, fontWeight: "800" },
-    problem: { color: theme.text, fontSize: 14, fontWeight: "800" },
+    overdueChipText: { color: theme.danger, fontSize: 12, fontWeight: "600" },
+    status: { color: theme.brand, fontSize: 12, fontWeight: "600" },
+    problem: { color: theme.text, fontSize: 14, fontWeight: "700" },
     muted: { color: theme.muted, fontSize: 12 },
-    value: { color: theme.text, fontSize: 13, fontWeight: "700" },
+    value: { color: theme.text, fontSize: 13, fontWeight: "600" },
     error: { color: theme.danger, fontSize: 13, fontWeight: "600" },
     warn: { color: theme.text, backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 12, fontSize: 13, lineHeight: 21 },
     errorBox: { gap: 6, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.dangerBorder, backgroundColor: theme.dangerSoft },
     retryButton: { borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
-    retryText: { color: theme.brand, fontSize: 14, fontWeight: "700" },
+    retryText: { color: theme.brand, fontSize: 14, fontWeight: "600" },
     ghostButton: { borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, alignItems: "center" },
-    ghostText: { color: theme.muted, fontSize: 14, fontWeight: "800" },
+    ghostText: { color: theme.muted, fontSize: 14, fontWeight: "600" },
     stack: { gap: 10 },
     partyRow: { flexDirection: "row", gap: 8 },
     partyBox: { flex: 1, gap: 4, borderRadius: 12, backgroundColor: theme.surfaceAlt, padding: 12 },
-    partyLabel: { color: theme.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.5 },
+    partyLabel: { color: theme.muted, fontSize: 11, fontWeight: "600", letterSpacing: 0.5 },
     descBox: { borderLeftWidth: 3, borderLeftColor: theme.brandBorder, backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 12 },
     decisionBlock: { gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
     resultBox: { borderRadius: 12, backgroundColor: theme.surfaceAlt, padding: 14 },
     allocation: { gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
     amount: { color: theme.text, fontSize: 22, fontWeight: "600", fontVariant: ["tabular-nums"] },
     notice: { gap: 8, padding: 14, borderWidth: 1, borderColor: theme.border, borderRadius: 12, backgroundColor: theme.surface },
-    section: { borderWidth: 1, borderColor: theme.border, borderRadius: 16, overflow: "hidden", backgroundColor: theme.surface },
-    // Header section nền trong suốt, chỉ giữ vạch accent + icon cho thoáng.
+    section: { borderWidth: 1, borderColor: theme.border, borderRadius: 12, overflow: "hidden", backgroundColor: theme.surface },
     sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 13, backgroundColor: "transparent" },
     sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-    sectionAccent: { width: 4, height: 18, borderRadius: 2 },
-    sectionIcon: { fontSize: 14, fontWeight: "800" },
-    sectionTitle: { color: theme.text, fontSize: 14, fontWeight: "800", flex: 1 },
+    sectionIcon: { fontSize: 14, fontWeight: "600" },
+    sectionTitle: { color: theme.text, fontSize: 14, fontWeight: "700", flex: 1 },
     chevronCircle: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.surfaceAlt, alignItems: "center", justifyContent: "center" },
     sectionChevron: { color: theme.muted, fontSize: 10 },
     sectionBody: { gap: 10, padding: 14, paddingTop: 4 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     thumb: { width: 104, height: 104, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
-    label: { color: theme.text, fontSize: 13, fontWeight: "700" },
+    label: { color: theme.text, fontSize: 13, fontWeight: "600" },
     input: {
       backgroundColor: theme.input,
       borderWidth: StyleSheet.hairlineWidth,
@@ -804,7 +814,7 @@ const createStyles = (theme: Theme) =>
     multiline: { minHeight: 80, textAlignVertical: "top" },
     fileRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
     fileName: { color: theme.text, fontSize: 12, flex: 1 },
-    removeText: { color: theme.danger, fontSize: 12, fontWeight: "700" },
+    removeText: { color: theme.danger, fontSize: 12, fontWeight: "600" },
     actionBox: { gap: 14, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 16, backgroundColor: theme.surface },
     primaryButton: { minHeight: 48, borderRadius: 10, backgroundColor: theme.brand, paddingHorizontal: 16, paddingVertical: 13, alignItems: "center", justifyContent: "center" },
     primaryText: { color: theme.onBrand, fontSize: 14, fontWeight: "600", textAlign: "center", lineHeight: 20 },
@@ -823,7 +833,7 @@ const createStyles = (theme: Theme) =>
     timelineContent: { flex: 1, gap: 3, paddingBottom: 16 },
     auditDetailBox: { gap: 3, borderRadius: 10, backgroundColor: theme.surfaceAlt, padding: 10, marginTop: 4 },
     auditDetailText: { color: theme.text, fontSize: 12, lineHeight: 17 },
-    auditDetailLabel: { fontWeight: "800" },
+    auditDetailLabel: { fontWeight: "700" },
     viewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", alignItems: "center", justifyContent: "center", padding: 16 },
     fullImage: { width: "100%", height: "80%" },
     viewerHint: { color: "#fff", fontSize: 12, marginTop: 10 },

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { getBookingById } from "@/features/booking/bookingService";
 import type { BookingResponse, InspectionReportResponse } from "@/features/booking/types";
+import InspectionComparison from "@/features/booking/components/InspectionComparison";
 import InspectionReportCard from "@/features/booking/components/InspectionReportCard";
 import ContractBlock from "@/features/contracts/components/ContractBlock";
 import { useTheme } from "@/theme/useTheme";
@@ -15,13 +16,14 @@ export default function DisputeBookingDocuments({ bookingId, userId, reports }: 
   const { t } = useTranslation();
   const { theme } = useTheme();
   const styles = useMemo(() => StyleSheet.create({
-    section: { gap: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 14, backgroundColor: theme.surface },
-    title: { color: theme.text, fontSize: 15, fontWeight: "800" },
+    section: { gap: 12 },
+    title: { color: theme.text, fontSize: 15, fontWeight: "700" },
     muted: { color: theme.muted, fontSize: 13, lineHeight: 20 },
     error: { color: theme.danger, fontSize: 13, lineHeight: 20 },
     button: { minHeight: 44, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 10, paddingHorizontal: 14 },
     buttonText: { color: theme.brand, fontSize: 13, fontWeight: "700" },
   }), [theme]);
+  const [showReports, setShowReports] = useState(false);
   const [booking, setBooking] = useState<BookingResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -44,7 +46,17 @@ export default function DisputeBookingDocuments({ bookingId, userId, reports }: 
   const after = latest("CheckOut");
 
   return <View style={styles.section}>
-    <Text style={styles.title}>{t("disputes:navigation.documents")}</Text>
+    <Text style={styles.title}>{t("disputes:navigation.inspections")}</Text>
+    {before?.images?.length || after?.images?.length
+      ? <InspectionComparison before={before?.images ?? []} after={after?.images ?? []} />
+      : <Text style={styles.muted}>{t("disputes:inspectionReview.noPhotos")}</Text>}
+    {reports.length ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: showReports }} style={styles.button} onPress={() => setShowReports(value => !value)}>
+      <Text style={styles.buttonText}>{t("disputes:detail.reportsTitle")} {showReports ? "−" : "+"}</Text>
+    </Pressable> : null}
+    {showReports && reports.map(report => <InspectionReportCard key={report.id} booking={booking ?? undefined} report={report} checkInReport={before} hidePhotos={report === before || report === after} />)}
+    {before?.odometerKm != null && after?.odometerKm != null && after.odometerKm >= before.odometerKm
+      ? <Text style={styles.muted}>{t("disputes:inspectionReview.distance", { km: (after.odometerKm - before.odometerKm).toLocaleString("vi-VN") })}</Text>
+      : null}
     {failed ? <View style={{ gap: 8 }}>
       <Text accessibilityRole="alert" style={styles.error}>{t("disputes:documents.loadFailed")}</Text>
       <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)} style={styles.button}>
@@ -61,12 +73,5 @@ export default function DisputeBookingDocuments({ bookingId, userId, reports }: 
       userId={userId ?? 0}
       canManage={false}
     />}
-    <Text style={styles.title}>{t("disputes:navigation.inspections")}</Text>
-    {reports.length === 0 ? <Text style={styles.muted}>{t("disputes:inspectionReview.missingReport")}</Text> : <View style={{ gap: 10 }}>
-      {reports.map(report => <InspectionReportCard key={report.id} booking={booking ?? undefined} report={report} checkInReport={before} />)}
-      {(before?.odometerKm != null && after?.odometerKm != null && after.odometerKm >= before.odometerKm)
-        ? <Text style={styles.muted}>{t("disputes:inspectionReview.distance", { km: (after.odometerKm - before.odometerKm).toLocaleString("vi-VN") })}</Text>
-        : null}
-    </View>}
   </View>;
 }

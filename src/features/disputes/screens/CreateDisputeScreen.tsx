@@ -13,7 +13,7 @@ import { getMyBookings, getOwnerBookings, getBookingById } from "@/features/book
 import type { BookingResponse } from "@/features/booking/types";
 import { problemLabels } from "@/features/disputes/components/disputeLabels";
 import { createDispute, uploadDisputeEvidenceImages } from "@/features/disputes/disputeService";
-import { isDisputeBookingEligible } from "../disputeModel";
+import { DISPUTE_WINDOW_HOURS, isDisputeBookingEligible } from "../disputeModel";
 import SelectDisputeBookingScreen from "@/features/disputes/screens/SelectDisputeBookingScreen";
 import { formatDateTime, formatMoney } from "@/features/booking/utils/format";
 import BookingStatusBadge from "@/features/booking/components/BookingStatusBadge";
@@ -131,9 +131,27 @@ export default function CreateDisputeScreen({
     return null;
   }, [bookings, lockedBooking, bookingId]);
 
-  const bookingEligible = !!selectedBooking && isDisputeBookingEligible(selectedBooking, reportType);
+  const [checkedAt, setCheckedAt] = useState(Date.now);
+  useEffect(() => {
+    const now = Date.now();
+    setCheckedAt(now);
+    if (!selectedBooking || reportType === "TrafficFine" || selectedBooking.status === "Returning") return;
+    const anchor = Date.parse(selectedBooking.completedAt ?? selectedBooking.returnedAt ?? "");
+    const remaining = anchor + DISPUTE_WINDOW_HOURS * 3600000 - now;
+    if (!Number.isFinite(remaining) || remaining < 0 || anchor > now) return;
+    const timer = setTimeout(() => setCheckedAt(Date.now()), remaining + 1);
+    return () => clearTimeout(timer);
+  }, [selectedBooking, reportType]);
+  const bookingEligible = !!selectedBooking && isDisputeBookingEligible(selectedBooking, reportType, checkedAt);
+
+  const windowExpired = !bookingEligible && reportType !== "TrafficFine" &&
+    (selectedBooking?.status === "Completed" || selectedBooking?.status === "Returned");
 
   async function submit() {
+    if (selectedBooking && !isDisputeBookingEligible(selectedBooking, reportType)) {
+      setCheckedAt(Date.now());
+      return;
+    }
     if (!bookingEligible || !description.trim()) {
       setError(t("mobile:dispute.create.validationRequired"));
       return;
@@ -161,7 +179,11 @@ export default function CreateDisputeScreen({
   }
 
   async function doCreate() {
-    if (submitLock.current || !selectedBooking || !isDisputeBookingEligible(selectedBooking, reportType)) return;
+    if (submitLock.current || !selectedBooking) return;
+    if (!isDisputeBookingEligible(selectedBooking, reportType)) {
+      setCheckedAt(Date.now());
+      return;
+    }
     submitLock.current = true;
     setSubmitting(true);
     setError("");
@@ -256,7 +278,7 @@ export default function CreateDisputeScreen({
       ) : (
         <Text style={styles.muted}>{t("mobile:dispute.create.bookingEmpty")}</Text>
       )}
-      {selectedBooking && !bookingEligible ? <Text style={styles.error}>{t(reportType === "Damage" ? "mobile:dispute.selectBooking.hintDamageWindow" : "mobile:dispute.selectBooking.hintCompleted")}</Text> : null}
+      {selectedBooking && !bookingEligible && !windowExpired ? <Text style={styles.error}>{t("mobile:dispute.selectBooking.hintCompleted")}</Text> : null}
       {selectedBooking ? <View style={styles.bookingFacts}>
         <Text style={styles.factTitle}>{t("disputes:create.vehicleLabel")}</Text>
         <Text style={styles.factValue}>{selectedBooking.vehicleName || t("disputes:create.vehicleFallback")}{selectedBooking.vehicleDetails?.licensePlate ? ` · ${selectedBooking.vehicleDetails.licensePlate}` : ""}</Text>
@@ -280,15 +302,16 @@ export default function CreateDisputeScreen({
         {REPORT_TYPES.map((type) => (
           <Pressable
             key={type}
-            disabled={submitting} onPress={() => setReportType(type)}
+            disabled={submitting} onPress={() => { setReportType(type); setError(""); }}
             style={[styles.chip, reportType === type && styles.chipActive]}
           >
             <Text style={[styles.chipText, reportType === type && styles.chipTextActive]}>{problemLabels[type] ?? type}</Text>
           </Pressable>
         ))}
       </View>
-      {reportType === "Damage" ? <Text style={styles.warn}>{t("disputes:create.damageHint")}</Text> : null}
-      {reportType === "Accident" ? <Text style={styles.muted}>{t("disputes:create.accidentHint")}</Text> : null}
+      {windowExpired ? <Text accessibilityRole="alert" style={styles.error}>{t("disputes:create.windowExpired")}</Text>
+        : reportType !== "TrafficFine" ? <Text style={styles.warn}>{t(reportType === "Damage" ? "disputes:create.damageHint" : "disputes:create.windowHint")}</Text> : null}
+      {reportType === "Accident" && !windowExpired ? <Text style={styles.muted}>{t("disputes:create.accidentHint")}</Text> : null}
       {reportType === "TrafficFine" ? (
         <TrafficFineCreateFields
           value={fineForm}
@@ -389,11 +412,11 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
     },
     backButtonPlaceholder: { width: 32, height: 32 },
-    backText: { color: theme.text, fontSize: 22, fontWeight: "700", marginTop: -2 },
-    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "800" },
+    backText: { color: theme.text, fontSize: 22, fontWeight: "600", marginTop: -2 },
+    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "600" },
     body: { padding: 16, gap: 10, paddingBottom: 32 },
-    title: { color: theme.text, fontSize: 18, fontWeight: "800" },
-    label: { color: theme.text, fontSize: 13, fontWeight: "700", marginTop: 6 },
+    title: { color: theme.text, fontSize: 18, fontWeight: "600" },
+    label: { color: theme.text, fontSize: 13, fontWeight: "600", marginTop: 6 },
     input: {
       backgroundColor: theme.input,
       borderWidth: StyleSheet.hairlineWidth,
@@ -420,29 +443,29 @@ const createStyles = (theme: Theme) =>
     },
     bookingRowActive: { borderColor: theme.brand, backgroundColor: theme.brandSoft },
     bookingFacts: { gap: 8, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surfaceAlt, borderRadius: 12, padding: 12 },
-    factTitle: { color: theme.muted, fontSize: 11, fontWeight: "700" },
+    factTitle: { color: theme.muted, fontSize: 11, fontWeight: "600" },
     factRow: { flexDirection: "row", gap: 10 },
     factCell: { flex: 1, gap: 3 },
     factValue: { color: theme.text, fontSize: 12, lineHeight: 18, fontWeight: "600" },
     bookingInfo: { flex: 1, gap: 4 },
     bookingTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-    vehicleName: { color: theme.text, fontSize: 13, fontWeight: "700" },
-    bookingCode: { color: theme.text, fontSize: 14, fontWeight: "800" },
+    vehicleName: { color: theme.text, fontSize: 13, fontWeight: "600" },
+    bookingCode: { color: theme.text, fontSize: 14, fontWeight: "600" },
     bookingCodeActive: { color: theme.brand },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     chip: { borderWidth: 1, borderColor: theme.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
     chipActive: { borderColor: theme.brand, backgroundColor: theme.brandSoft },
-    chipText: { color: theme.muted, fontSize: 12, fontWeight: "700" },
+    chipText: { color: theme.muted, fontSize: 12, fontWeight: "600" },
     chipTextActive: { color: theme.brand },
     pickButton: { borderRadius: 10, backgroundColor: theme.surfaceAlt, paddingVertical: 11, alignItems: "center" },
-    pickText: { color: theme.brand, fontSize: 13, fontWeight: "800" },
+    pickText: { color: theme.brand, fontSize: 13, fontWeight: "600" },
     fileRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
     fileName: { color: theme.text, fontSize: 12, flex: 1 },
-    removeText: { color: theme.danger, fontSize: 12, fontWeight: "700" },
+    removeText: { color: theme.danger, fontSize: 12, fontWeight: "600" },
     actions: { flexDirection: "row", gap: 8, marginTop: 8 },
     ghostButton: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingVertical: 13, alignItems: "center" },
-    ghostText: { color: theme.muted, fontSize: 14, fontWeight: "800" },
+    ghostText: { color: theme.muted, fontSize: 14, fontWeight: "600" },
     primaryButton: { flex: 2, borderRadius: 12, backgroundColor: theme.brand, paddingVertical: 13, alignItems: "center" },
-    primaryText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+    primaryText: { color: "#fff", fontSize: 14, fontWeight: "600" },
     disabled: { opacity: 0.4 },
   });
