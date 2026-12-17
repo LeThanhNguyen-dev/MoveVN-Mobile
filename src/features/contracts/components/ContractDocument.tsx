@@ -7,6 +7,7 @@ import {
   type DetailPalette,
 } from "@/features/vehicles/components/detail/detailTheme";
 import type { ContractContent } from "@/features/contracts/types";
+import { describeContractSurcharge, isLateReturnTerm, missingLateReturnPolicy } from "@/features/contracts/contractSurcharge";
 import { formatDate, formatDateTime, formatMoney } from "@/features/booking/utils/format";
 
 const v = (x?: string | number | null) => (x === undefined || x === null || x === "" ? "-" : String(x));
@@ -156,17 +157,20 @@ export default function ContractDocument({ content }: { content: ContractContent
       <Article title="ĐIỀU 4. PHÍ PHÁT SINH SAU KHI TRẢ XE">
         <P>Các khoản phí phát sinh chỉ được xác định khi hoàn tất Check-out và đối soát. Tổng phí phát sinh chưa được xác định tại thời điểm ký hợp đồng.</P>
         {(s?.surchargeTerms ?? []).length === 0 ? (
-          <P>Không có khoản phí phát sinh được chốt trước.</P>
+          <>
+            <P>Không có khoản phí phát sinh được chốt trước.</P>
+            <P>Phí trả xe trễ: {missingLateReturnPolicy}</P>
+          </>
         ) : (
-          (s?.surchargeTerms ?? []).map((t, i) => (
+          <>
+          {(s?.surchargeTerms ?? []).map((t, i) => (
             <View key={i} style={styles.termBox}>
               <AppText style={[styles.p, styles.bold]}>{t.name || t.feeType}</AppText>
-              <AppText style={styles.p}>
-                {t.description ||
-                  `${t.calculationMethod === "PerHour" ? `${money(t.unitPrice)}/giờ` : money(t.unitPrice)}${t.lateDayThresholdHours ? `; quá ${t.lateDayThresholdHours} giờ tính thêm 01 ngày thuê theo chính sách` : ""}`}
-              </AppText>
+              <AppText style={styles.p}>{describeContractSurcharge(t)}</AppText>
             </View>
-          ))
+          ))}
+          {!((s?.surchargeTerms ?? []).some(isLateReturnTerm)) ? <P>Phí trả xe trễ: {missingLateReturnPolicy}</P> : null}
+          </>
         )}
         <P>Nguyên tắc: Tổng phí phát sinh = tổng các khoản phí được xác định sau Check-out. Giá trị này được tạo thành Additional Charge/Phụ phí phát sinh trên hệ thống MoveVN và không làm thay đổi nội dung hợp đồng đã ký.</P>
       </Article>
