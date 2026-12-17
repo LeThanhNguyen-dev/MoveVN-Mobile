@@ -1,5 +1,20 @@
 import { expect, it } from "vitest";
-import { inspectionComparison } from "@/features/booking/inspectionComparison";
+import { inspectionComparison, INSPECTION_PHOTO_CATEGORIES } from "@/features/booking/inspectionComparison";
+
+import { inspectionComparison as webComparison } from "../../MoveVN-FrontEnd/src/features/booking/inspectionComparison";
+
+it("keeps all twelve angles in the same order on web and mobile with shuffled returns", () => {
+  const before = INSPECTION_PHOTO_CATEGORIES.map((photoCategory, id) => ({ id, photoCategory, imageUrl: "before/" + id }));
+  const after = before.map(photo => ({ ...photo, id: photo.id + 12, imageUrl: "after/" + photo.id })).reverse();
+  const groups = inspectionComparison(before, after);
+  expect(groups).toHaveLength(12);
+  expect(webComparison(before, after)).toEqual(groups);
+  groups.forEach((group, index) => {
+    expect(group.category).toBe(INSPECTION_PHOTO_CATEGORIES[index]);
+    expect(group.before.map(photo => photo.id)).toEqual([index]);
+    expect(group.after.map(photo => photo.id)).toEqual([index + 12]);
+  });
+});
 
 it("matches recorded camera angles across different upload orders and preserves missing sides", () => {
   const groups = inspectionComparison([{ id: 1, imageUrl: "rear", photoCategory: "Rear" }, { id: 2, imageUrl: "front", photoCategory: "Front" }], [{ id: 3, imageUrl: "front-return", photoCategory: "Front" }]);

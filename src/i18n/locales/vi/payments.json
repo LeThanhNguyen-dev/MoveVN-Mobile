@@ -12,5 +12,28 @@
     "timeoutTitle": "Hết thời gian",
     "errorTitle": "Lỗi",
     "confirmTitle": "Xác nhận"
+  },
+  "qr": {
+    "depositTitle": "Thanh toán cọc bằng QR",
+    "extensionTitle": "Thanh toán cọc gia hạn bằng QR",
+    "topUpTitle": "Nạp ví bằng QR",
+    "instructions": "Mở ứng dụng ngân hàng để quét mã QR và xác nhận chuyển khoản. MoveVN sẽ tự cập nhật khi giao dịch được xác nhận.",
+    "amount": "Số tiền thanh toán",
+    "codeLabel": "Mã QR thanh toán PayOS",
+    "expiresIn": "Mã QR hết hạn sau {{time}}",
+    "expired": "Mã QR đã hết hạn. Nếu bạn đã chuyển tiền, hãy kiểm tra trạng thái để đối soát trước khi tạo giao dịch mới.",
+    "noQr": "Đang đối soát giao dịch với PayOS. Chưa có mã QR mới; vui lòng kiểm tra trạng thái.",
+    "bank": "Ngân hàng",
+    "accountName": "Chủ tài khoản",
+    "accountNumber": "Số tài khoản",
+    "copyAccount": "Sao chép số tài khoản",
+    "orderCode": "Mã giao dịch",
+    "copied": "Đã sao chép",
+    "copyFailed": "Không thể sao chép. Vui lòng sao chép thủ công.",
+    "waiting": "Đang chờ ngân hàng xác nhận thanh toán…",
+    "check": "Kiểm tra trạng thái",
+    "closeNote": "Đóng cửa sổ chỉ ẩn mã QR, không hủy giao dịch đang chờ. Dùng mã QR để giữ đúng số tiền và nội dung chuyển khoản.",
+    "success": "Thanh toán đã được xác nhận.",
+    "refunded": "Tiền đã được ghi nhận và hoàn vào ví. Vui lòng kiểm tra lịch sử ví."
   }
 }

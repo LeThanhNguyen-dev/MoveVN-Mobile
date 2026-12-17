@@ -3,8 +3,9 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+vi.mock("lucide-react-native", () => ({ X: "X" }));
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), camera: vi.fn(), library: vi.fn() }));
-vi.mock("react-native", () => ({ Image: "Image", Modal: "Modal", ScrollView: "ScrollView", Text: "Text", View: "View" }));
+vi.mock("react-native", () => ({ Image: "Image", Modal: "Modal", ScrollView: "ScrollView", Text: "Text", View: "View", Pressable: "Pressable", ActivityIndicator: "ActivityIndicator", StyleSheet: { create: (value: unknown) => value, absoluteFill: {} } }));
 vi.mock("expo-image-picker", () => ({ requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: mocks.camera, launchImageLibraryAsync: mocks.library }));
 vi.mock("@/services/apiClient", () => ({ apiClient: { get: mocks.get, post: mocks.post }, getApiErrorMessage: (_err: unknown, fallback: string) => fallback }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: {} }) }));

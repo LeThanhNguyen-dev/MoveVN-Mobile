@@ -63,6 +63,7 @@ describe("parseBookingTarget", () => {
     expect(parseBookingTarget('{"bookingId":93,"roleTarget":"customer"}')).toEqual({
       bookingId: 93,
       roleTarget: "customer",
+      action: "",
     });
   });
 

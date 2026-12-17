@@ -24,6 +24,12 @@ export type CreateDisputeRequest = {
 };
 
 export type ResolveDisputeRequest = {
+  contactAuthoritiesIfUnresolved?: boolean;
+  requestAdminReview?: boolean;
+  agreementFailed?: boolean;
+  compensationTotalAmount?: number | null;
+  customerResponsibilityPercent?: number | null;
+  ownerResponsibilityPercent?: number | null;
   checkoutAdjustment?: { expectedVersion: number; finalLateReturnFee: number; finalExcessMileageFee?: number; additionalSurchargeAdjustments?: { termId: number; finalAmount: number }[]; refundExternalPaymentsToWallet?: boolean; actualReturnAt?: string };
   paymentAdjustmentNote?: string | null;
   resolution: string;
@@ -57,6 +63,10 @@ export type DisputeEvidenceSubmissionItem = {
 };
 
 export type DisputeListItem = {
+  contactAuthoritiesIfUnresolved?: boolean;
+  compensationTotalAmount?: number | null;
+  customerResponsibilityPercent?: number | null;
+  ownerResponsibilityPercent?: number | null;
   trafficFineStatus?: string | null;
   trafficFineAmount?: number | null;
   trafficFineDueAt?: string | null;

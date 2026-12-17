@@ -7,7 +7,7 @@
     "distanceFromPickup": "{{distance}} km from your pick-up point",
     "mapTitle": "Vehicle map",
     "mapCount": "{{located}} vehicles on map / {{total}} matching",
-    "loadError": "Couldn't load vehicles on the map. Try adjusting the filters.",
+    "loadError": "Couldn't load vehicles on the map. Please try again.",
     "choosePickupForRadius": "Choose a pick-up address in the filters to see the search radius.",
     "pickupPoint": "Your selected pick-up point",
     "listTitle": "Vehicles on the map",

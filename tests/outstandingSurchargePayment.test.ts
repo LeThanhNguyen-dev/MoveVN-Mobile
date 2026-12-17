@@ -56,3 +56,15 @@ it("does not expose payment or cash receipt controls before customer confirms re
   await act(async () => { tree.update(React.createElement(OutstandingSurchargePayment, { booking: { ...booking, status: "Returning" }, report, role: "Customer" })); });
   expect(tree.toJSON()).toBeNull();
 });
+
+it("keeps the receipt note and refreshes the record when payment confirmation fails", async () => {
+  await act(async () => { tree = create(React.createElement(OutstandingSurchargePayment, { booking: { ...booking, status: "Returned" }, report, role: "Owner", onUpdated: mocks.updated })); });
+  const field = tree.root.find(node => (node.type as unknown) === "TextInput");
+  await act(async () => field.props.onChangeText("Đã nhận đủ tiền mặt."));
+  mocks.settle.mockRejectedValueOnce(new Error("Biên bản đã thay đổi"));
+  await act(async () => button("Xác nhận đã nhận đủ tiền phụ thu trực tiếp").props.onPress());
+  expect(field.props.value).toBe("Đã nhận đủ tiền mặt.");
+  expect(mocks.updated).toHaveBeenCalledOnce();
+  expect(JSON.stringify(tree.toJSON())).toContain("Chưa cập nhật được thanh toán");
+  expect(JSON.stringify(tree.toJSON())).toContain("sau đó mới mở bước xác nhận nhận lại xe");
+});

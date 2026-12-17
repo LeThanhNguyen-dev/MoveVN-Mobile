@@ -3,7 +3,7 @@ import { handoverStyles } from "../components/handoverTheme";
 import ScooterLoading from "@/components/ScooterLoading";
 import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
-import InspectionSummaryLink from "../components/InspectionSummaryLink";
+import BookingHandoverPhases from "../components/BookingHandoverPhases";
 import { goBackOrFallback } from "@/navigation/goBackOrFallback";
 import { checkoutStartDate } from "../bookingDisplay";
 import { useBookingNotificationRefresh } from "../useBookingNotificationRefresh";
@@ -24,7 +24,6 @@ import { showAppAlert } from "@/components/appDialog/dialogStore";
 import { showToast } from "@/features/notifications/toastStore";
 import {
   Banknote,
-  Camera,
   CircleDollarSign,
   Clock3,
   CreditCard,
@@ -84,16 +83,15 @@ import {
 } from "@/features/payments/services/paymentService";
 import { getMyWallet } from "@/features/wallets/services/walletService";
 import { getPendingAutoCancelHours } from "@/features/systemConfig/configService";
-import ContractBlock from "@/features/contracts/components/ContractBlock";
 import BookingTimeline from "@/features/booking/components/BookingTimeline";
 import BookingPricingDetails from "@/features/booking/components/BookingPricingDetails";
 import PayOsQrSheet, { payOsReturnUrl, type PayOsSheetData } from "@/features/payments/components/PayOsQrSheet";
 import RiskScoreBadge from "@/features/booking/components/RiskScoreBadge";
 import type { DisputeCreatePrefill } from "@/features/disputes/screens/DisputesScreen";
+import DisputesScreen from "@/features/disputes/screens/DisputesScreen";
+import BookingHelpActions from "../components/BookingHelpActions";
 import { createCustomerReview, getBookingReviews, hasReviewed, type ReviewResponse } from "@/features/review/reviewService";
 import ReviewReplyBox from "@/features/review/components/ReviewReplyBox";
-import CreateDisputeScreen from "@/features/disputes/screens/CreateDisputeScreen";
-import DisputeDetailScreen from "@/features/disputes/screens/DisputeDetailScreen";
 import { getApiErrorMessage } from "@/services/apiClient";
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
 import { useGpsStore } from "@/features/gps/gpsStore";
@@ -182,7 +180,6 @@ export default function TripDetailScreen({
   const [revisionReason, setRevisionReason] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
-  const [createdDisputeId, setCreatedDisputeId] = useState<number | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
@@ -527,9 +524,7 @@ export default function TripDetailScreen({
   }
 
 
-  if (disputeOpen) return createdDisputeId
-    ? <DisputeDetailScreen disputeId={createdDisputeId} onBack={() => { setDisputeOpen(false); setCreatedDisputeId(null); void load(); }} />
-    : <CreateDisputeScreen role="Customer" initial={{ bookingId, reportType: "Other", description: t("mobile:trip.detail.disputePrefill") }} onBack={() => setDisputeOpen(false)} onCreated={id => { setCreatedDisputeId(id); void load(); }} />;
+  if (disputeOpen) return <DisputesScreen role="Customer" initialCreate={{ bookingId, reportType: "Other", description: t("mobile:trip.detail.disputePrefill") }} onBack={() => setDisputeOpen(false)} onExit={() => { setDisputeOpen(false); void load(); }} />;
 
   const status = booking.status;
   const actions = bookingActions(booking, reports, "Customer", now);
@@ -567,7 +562,6 @@ export default function TripDetailScreen({
         icon={TriangleAlert}
         label={t("mobile:trip.detail.disputeCheckout")}
         onPress={() => {
-          setCreatedDisputeId(null);
           setDisputeOpen(true);
         }}
         disabled={actionBusy !== null}
@@ -738,17 +732,8 @@ export default function TripDetailScreen({
 
             <View style={styles.toolbarRow}>
               <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reload")} disabled={actionBusy !== null} onPress={() => void load()} style={styles.toolbarButton} />
-              {onOpenDisputes ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => onOpenDisputes({ bookingId: booking.id })}
-                  style={({ pressed }) => [styles.disputeButton, pressed && styles.pressed]}
-                >
-                  <TriangleAlert color={p.danger} size={15} strokeWidth={2.1} />
-                  <Text style={styles.disputeLink}>{t("mobile:trip.detail.dispute")}</Text>
-                </Pressable>
-              ) : null}
             </View>
+            <BookingHelpActions bookingId={booking.id} disabled={actionBusy !== null} onDispute={() => onOpenDisputes ? onOpenDisputes({ bookingId: booking.id }) : setDisputeOpen(true)} />
 
             <View style={styles.statusChips}>
               {booking.escrowStatus === "Held" ? <DetailPill label={t("mobile:trip.detail.escrowHold", { amount: formatMoney(booking.escrowAmount) })} tone="mint" /> : null}
@@ -1023,13 +1008,7 @@ export default function TripDetailScreen({
 
             <OutstandingSurcharge booking={booking} report={checkOutReport} role="Customer" onUpdated={load} onOpenWallet={() => navigation.navigate("BookingWallet")} />
 
-            <ContractBlock restricted={!!booking.restrictionCode} bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage={false} onChanged={() => load()} />
-
-            <DetailCard>
-              <DetailSectionHeader icon={Camera} title={t("mobile:trip.detail.handoverKicker")} subtitle={t("mobile:trip.detail.handoverSectionSubtitle")} />
-              <InspectionSummaryLink booking={booking} type="CheckIn" report={checkInReport} onPress={() => navigation.navigate("TripHandover", { bookingId, inspectionType: "CheckIn" })} />
-              <InspectionSummaryLink booking={booking} type="CheckOut" report={checkOutReport} divider onPress={() => navigation.navigate("TripHandover", { bookingId, inspectionType: "CheckOut" })} />
-            </DetailCard>
+            <BookingHandoverPhases booking={booking} reports={reports} userId={userId} owner={false} onChanged={() => void load()} onOpen={type => navigation.navigate("TripHandover", { bookingId, inspectionType: type })} />
 
             {(status === "Cancelled" || status === "Rejected") && booking.cancelReason ? (
               <DetailCard>

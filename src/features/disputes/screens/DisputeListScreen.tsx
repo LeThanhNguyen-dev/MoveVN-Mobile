@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -39,15 +39,18 @@ export default function DisputeListScreen({
   onBack,
   onOpenDetail,
   onCreate,
+  initialKeyword = "",
 }: {
   onBack: () => void;
   onOpenDetail: (id: number) => void;
   onCreate: () => void;
+  initialKeyword?: string;
 }) {
   const { theme, mode } = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const requestId = useRef(0);
   const [items, setItems] = useState<DisputeListItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -55,8 +58,8 @@ export default function DisputeListScreen({
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [fineStatusFilter, setFineStatusFilter] = useState("");
-  const [keywordDraft, setKeywordDraft] = useState("");
-  const [keyword, setKeyword] = useState("");
+  const [keywordDraft, setKeywordDraft] = useState(initialKeyword);
+  const [keyword, setKeyword] = useState(initialKeyword);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -65,6 +68,7 @@ export default function DisputeListScreen({
 
   const load = useCallback(
     async (nextPage: number) => {
+      const current = ++requestId.current;
       setLoading(true);
       setError("");
       try {
@@ -84,15 +88,17 @@ export default function DisputeListScreen({
         if (typeFilter === "TrafficFine" && fineStatusFilter) params.trafficFineStatus = fineStatusFilter;
         if (keyword) params.keyword = keyword;
         const result = await getMyDisputes(params);
+        if (current !== requestId.current) return;
         setItems(result.items);
         setTotalCount(result.totalCount);
         setTotalPages(result.totalPages ?? Math.ceil(result.totalCount / PAGE_SIZE));
         setPage(result.page);
       } catch (err) {
+        if (current !== requestId.current) return;
         setItems([]);
         setError(getApiErrorMessage(err, t("disputes:errors.loadListFailed")));
       } finally {
-        setLoading(false);
+        if (current === requestId.current) setLoading(false);
       }
     },
     [statusFilter, typeFilter, fineStatusFilter, keyword, t],
@@ -100,6 +106,7 @@ export default function DisputeListScreen({
 
   useEffect(() => {
     void load(1);
+    return () => { requestId.current++; };
   }, [load]);
 
   function resetFilters() {
@@ -398,7 +405,7 @@ const fineStyles = (theme: Theme) =>
       paddingVertical: 3,
     },
     dot: { width: 6, height: 6, borderRadius: 3 },
-    text: { fontSize: 11, fontWeight: "800" },
+    text: { fontSize: 11, fontWeight: "600" },
   });
 
 const createStyles = (theme: Theme) =>
@@ -423,8 +430,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: "center",
     },
     backButtonPlaceholder: { width: 32, height: 32 },
-    backText: { color: theme.text, fontSize: 22, fontWeight: "700", marginTop: -2 },
-    screenTitle: { color: theme.text, fontSize: 16, fontWeight: "800" },
+    backText: { color: theme.text, fontSize: 22, fontWeight: "600", marginTop: -2 },
+    screenTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
     scrollGrow: { flexGrow: 1, paddingBottom: 100 },
     headerBlock: { paddingTop: 8, gap: 10 },
     padded: { paddingHorizontal: 16 },
@@ -448,10 +455,10 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
-    clearText: { color: theme.muted, fontSize: 13, fontWeight: "700" },
+    clearText: { color: theme.muted, fontSize: 13, fontWeight: "600" },
     filterHeadRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
-    sectionLabel: { color: theme.muted, fontSize: 12, fontWeight: "800", letterSpacing: 0.4, marginTop: 2 },
-    resetText: { color: theme.brand, fontSize: 12, fontWeight: "800" },
+    sectionLabel: { color: theme.muted, fontSize: 12, fontWeight: "700", letterSpacing: 0.4, marginTop: 2 },
+    resetText: { color: theme.brand, fontSize: 12, fontWeight: "600" },
     // Full-bleed: ScrollView tràn 2 mép màn hình, nội dung có padding 16.
     chipScroll: { flexGrow: 0, marginHorizontal: 0 },
     chips: { flexGrow: 0, flexDirection: "row", gap: 8, paddingVertical: 4, paddingHorizontal: 16 },
@@ -464,7 +471,7 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 9,
     },
     chipActive: { borderColor: theme.brand, backgroundColor: theme.brandSoft },
-    chipText: { color: theme.text, fontSize: 12.5, fontWeight: "700" },
+    chipText: { color: theme.text, fontSize: 12.5, fontWeight: "600" },
     chipTextActive: { color: theme.brand },
     countRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 2 },
     countBadge: {
@@ -476,7 +483,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 10,
       paddingVertical: 4,
       fontSize: 12,
-      fontWeight: "800",
+      fontWeight: "600",
       overflow: "hidden",
     },
     muted: { color: theme.muted, fontSize: 13 },
@@ -484,7 +491,7 @@ const createStyles = (theme: Theme) =>
     error: { color: theme.danger, fontSize: 13, fontWeight: "600", textAlign: "center" },
     loader: { marginTop: 32 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 32 },
-    title: { color: theme.text, fontSize: 16, fontWeight: "800" },
+    title: { color: theme.text, fontSize: 16, fontWeight: "600" },
     retryButton: {
       borderWidth: 1,
       borderColor: theme.brandBorder,
@@ -492,7 +499,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 16,
       paddingVertical: 10,
     },
-    retryText: { color: theme.brand, fontSize: 14, fontWeight: "700" },
+    retryText: { color: theme.brand, fontSize: 14, fontWeight: "600" },
     list: { gap: 4, paddingHorizontal: 16, paddingBottom: 100 },
     card: {
       gap: 7,
@@ -504,7 +511,7 @@ const createStyles = (theme: Theme) =>
       marginTop: 10,
     },
     cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-    bookingCode: { color: theme.text, fontSize: 15, fontWeight: "800", flex: 1 },
+    bookingCode: { color: theme.text, fontSize: 15, fontWeight: "700", flex: 1 },
     badge: {
       flexDirection: "row",
       alignItems: "center",
@@ -516,15 +523,15 @@ const createStyles = (theme: Theme) =>
       flexShrink: 0,
     },
     dot: { width: 7, height: 7, borderRadius: 4 },
-    badgeText: { fontSize: 11, fontWeight: "800" },
+    badgeText: { fontSize: 11, fontWeight: "700" },
     tagRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
     typeChip: { backgroundColor: theme.surfaceAlt, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
     typeChipText: { color: theme.text, fontSize: 12, fontWeight: "700" },
     adminChip: { backgroundColor: theme.brandSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    adminChipText: { color: theme.brand, fontSize: 12, fontWeight: "800" },
+    adminChipText: { color: theme.brand, fontSize: 12, fontWeight: "600" },
     body: { color: theme.muted, fontSize: 13.5, lineHeight: 20 },
     fineRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-    fineMoney: { color: theme.text, fontSize: 13, fontWeight: "800" },
+    fineMoney: { color: theme.text, fontSize: 13, fontWeight: "700" },
     pager: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 14, paddingVertical: 12 },
     pageButton: {
       width: 36,
@@ -536,7 +543,7 @@ const createStyles = (theme: Theme) =>
       alignItems: "center",
       justifyContent: "center",
     },
-    pageText: { color: theme.text, fontSize: 18, fontWeight: "800" },
+    pageText: { color: theme.text, fontSize: 18, fontWeight: "600" },
     createButton: {
       position: "absolute",
       left: 16,
@@ -547,5 +554,5 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 14,
       alignItems: "center",
     },
-    createText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+    createText: { color: "#fff", fontSize: 15, fontWeight: "600" },
   });

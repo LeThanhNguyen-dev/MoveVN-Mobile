@@ -357,6 +357,7 @@
         "openMaps": "Mở Google Maps"
       },
       "blockedDates": {
+        "loadError": "Không tải đủ lịch thuê và ngày chặn. Chưa thể xác định ngày trống; vui lòng thử lại.",
         "addTitle": "Chặn ngày mới",
         "from": "Từ",
         "to": "Đến",

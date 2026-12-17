@@ -12,8 +12,12 @@
   "topUp": "Nạp tiền",
   "withdraw": "Rút tiền",
   "withdrawNeedBank": "Bạn cần liên kết tài khoản ngân hàng trước khi rút tiền",
-  "totalSpent": "Tổng đã rút / đã tiêu",
-  "totalEarned": "Tổng doanh thu nhận được",
+  "totalSpent": "Tổng ghi giảm ví (gồm tiền đang giữ)",
+  "totalEarned": "Tổng ghi tăng ví (gồm nạp tiền)",
+  "totalsNote": "Tổng ghi tăng/giảm là luân chuyển ví, không phải doanh thu hay số đã về ngân hàng.",
+  "pendingWithdrawal": "Tiền giữ chờ chuyển ngân hàng",
+  "completedWithdrawal": "Đã chuyển ngân hàng thành công",
+  "rentalIncome": "Thu nhập cho thuê ghi ví",
   "bankCard": {
     "title": "Tài khoản ngân hàng liên kết",
     "bank": "Ngân hàng:",
@@ -28,6 +32,8 @@
     "withdrawals": "Yêu cầu rút tiền"
   },
   "status": {
+    "Cancelled": "Đã hủy",
+    "Failed": "Thất bại",
     "Pending": "Chờ xử lý",
     "NeedsManualReview": "Đang đối soát chuyển tiền",
     "Approved": "Đã duyệt",

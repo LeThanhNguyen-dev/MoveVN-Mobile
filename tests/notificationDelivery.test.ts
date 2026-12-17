@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
+vi.mock("@/services/deviceStorage", () => ({ getItemAsync: vi.fn(async () => null), setItemAsync: vi.fn(async () => {}), deleteItemAsync: vi.fn(async () => {}) }));
 import { receiveNotification } from "@/features/notifications/notificationDelivery";
 import { useNotificationStore } from "@/features/notifications/useNotifications";
 import { useToastStore } from "@/features/notifications/toastStore";

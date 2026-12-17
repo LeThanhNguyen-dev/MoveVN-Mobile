@@ -26,6 +26,15 @@
       "depositPaid": "Deposit paid",
       "inProgress": "Renting"
     },
+    "dateBasis": {
+      "RentalPeriod": "Scheduled rental period",
+      "ScheduledPickup": "Scheduled pickup",
+      "ScheduledReturn": "Scheduled return",
+      "RecordedRental": "Actual rental period",
+      "PickupConfirmed": "Actual pickup time",
+      "ActualReturn": "Actual return time",
+      "Created": "Booking created"
+    },
     "a11y": {
       "statusFilter": "Status filters",
       "openStatusFilter": "Open status filters",
@@ -37,8 +46,11 @@
     "filterSheet": {
       "titleOwner": "Booking filters",
       "titleCustomer": "Trip filters",
-      "subtitle": "Pick one status · applies instantly",
+      "subtitle": "Find by vehicle, status and time",
       "reset": "Clear filters"
+    },
+    "filterStatus": {
+      "returnQueue": "Awaiting completion"
     },
     "searchSheet": {
       "titleOwner": "Search bookings",
@@ -96,6 +108,11 @@
       "profile": "Profile",
       "pendingNote": "Awaiting your approval · respond early so the customer doesn't cancel.",
       "depositDue": "Deposit due {{time}}",
+      "pickup": "Pickup",
+      "return": "Return",
+      "recorded": "Recorded",
+      "autoRecorded": "Auto-confirmed",
+      "notRecorded": "No actual time recorded",
       "a11y": {
         "openBooking": "{{vehicle}} · {{code}}",
         "viewProfile": "View profile of {{name}}"
@@ -103,12 +120,52 @@
     },
     "search": {
       "field": "Search bookings",
-      "keywordPlaceholder": "Booking code, vehicle name…",
-      "fromLabel": "From date (YYYY-MM-DD)",
-      "toLabel": "To date (YYYY-MM-DD)",
+      "keywordPlaceholder": "Booking, vehicle, plate…",
+      "keywordPlaceholderOwner": "Booking, vehicle, plate, renter…",
+      "keywordPlaceholderCustomer": "Booking, vehicle, plate…",
+      "plateHint": "Enter a plate with or without dashes, for example 51K21846.",
+      "bookingDetails": "Trip details",
+      "status": "Trip status",
+      "vehicleType": "Vehicle type",
+      "allVehicleTypes": "All vehicle types",
+      "car": "Car",
+      "motorbike": "Motorbike",
+      "depositStatus": "Deposit status",
+      "allPayments": "All payment statuses",
+      "depositPaid": "Deposit paid",
+      "depositPartial": "Partially paid",
+      "depositUnpaid": "Unpaid",
+      "timeRange": "Time range",
+      "dateBasis": "Filter dates by",
+      "fromDate": "From date",
+      "toDate": "To date",
+      "fromTime": "Start time",
+      "toTime": "End time",
+      "timezone": "Vietnam time · defaults to 00:00–23:59",
+      "quickRange": "Quick range",
+      "presets": {
+        "today": "Today",
+        "week": "7 days",
+        "month": "This month"
+      },
+      "clear": "Clear filters",
+      "recordedHelp": "Find bookings actually in progress during this range. Only recorded pickup and return times count; scheduled times are not treated as actual.",
       "apply": "Apply filters",
       "validationDate": "Enter the date as YYYY-MM-DD.",
-      "validationRange": "Start date cannot be after end date."
+      "validationTime": "Enter a time from 00:00 to 23:59 in HH:mm format.",
+      "validationRange": "The start time cannot be after the end time.",
+      "datePicker": {
+        "hint": "Select a date and time in Vietnam time",
+        "chooseDate": "Choose a date",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "time": "Time of day",
+        "hour": "Hour",
+        "minute": "Minute",
+        "defaultTime": "Default {{time}}",
+        "clear": "Clear date",
+        "done": "Confirm date and time"
+      }
     },
     "legacy": {
       "errorLoad": "Could not load bookings.",

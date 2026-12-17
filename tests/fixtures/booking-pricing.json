@@ -76,7 +76,7 @@
     }
   },
   {
-    "name": "platform fee ignores voucher and delivery",
+    "name": "platform fee uses post-voucher rent and excludes delivery",
     "days": 2,
     "vehicle": {
       "pricePerDay": 500000,
@@ -91,7 +91,7 @@
       "base": 1000000,
       "discPct": 0,
       "discAmt": 0,
-      "fee": 100000,
+      "fee": 90000,
       "deposit": 186000,
       "depositPercent": 20,
       "remaining": 744000,

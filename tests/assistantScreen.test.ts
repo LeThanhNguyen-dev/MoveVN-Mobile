@@ -7,7 +7,7 @@ import { themes } from "@/theme/tokens";
 import type { MessageResult, TimelineItem } from "@/features/assistant/assistantService";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const mocks = vi.hoisted(() => ({ create: vi.fn(), list: vi.fn(), history: vi.fn(), send: vi.fn(), getDraft: vi.fn(), state: vi.fn(), patch: vi.fn(), stored: vi.fn(), handoff: vi.fn(), feedback: vi.fn(), getMessage: vi.fn(), event: null as null | ((event: { conversationId: string; status: string }) => void) }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), list: vi.fn(), history: vi.fn(), send: vi.fn(), getDraft: vi.fn(), state: vi.fn(), patch: vi.fn(), stored: vi.fn(), handoff: vi.fn(), feedback: vi.fn(), getMessage: vi.fn(), subscribe: vi.fn(), stop: vi.fn(), connection: null as null | ((online: boolean) => void), event: null as null | ((event: { conversationId: string; status: string }) => void) }));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", TextInput: "TextInput", Pressable: "Pressable", ScrollView: "ScrollView", ActivityIndicator: "ActivityIndicator", KeyboardAvoidingView: "KeyboardAvoidingView",
   Platform: { OS: "android", select: (value: { android?: unknown; default?: unknown }) => value.android ?? value.default },
@@ -22,7 +22,7 @@ vi.mock("react-native", () => ({
     return React.createElement("FlatList", {}, ListHeaderComponent, data.length ? data.map((item: any) => React.createElement(React.Fragment, { key: item.id }, renderItem({ item }))) : ListEmptyComponent, ListFooterComponent);
   }),
 }));
-vi.mock("lucide-react-native", () => Object.fromEntries(["Bot", "CalendarDays", "FileCheck2", "Search", "CalendarCheck", "Headphones", "History", "Plus", "RotateCcw", "Send", "ThumbsDown", "ThumbsUp", "X"].map(name => [name, name])));
+vi.mock("lucide-react-native", () => Object.fromEntries(["Bot", "CalendarDays", "ChevronLeft", "ChevronRight", "Clock3", "FileCheck2", "Search", "CalendarCheck", "Headphones", "History", "Plus", "RotateCcw", "Send", "ThumbsDown", "ThumbsUp", "X"].map(name => [name, name])));
 vi.mock("@/features/assistant/components/AssistantMascot", () => ({ default: "AssistantMascot", AssistantThinking: "AssistantThinking" }));
 vi.mock("@/features/assistant/useAssistantMotion", () => ({ useAssistantMotion: () => false }));
 vi.mock("expo-image", () => ({ Image: "Image" }));
@@ -30,7 +30,7 @@ vi.mock("expo-secure-store", () => ({ getItemAsync: mocks.stored, setItemAsync: 
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({ useAuthStore: (selector: any) => selector({ user: { userId: 1, roles: ["Customer"] } }) }));
 vi.mock("@/services/apiClient", () => ({ getApiErrorMessage: (_err: unknown, fallback: string) => fallback }));
-vi.mock("@/features/assistant/assistantConnection", () => ({ subscribeAssistant: (event: any) => { mocks.event = event; return () => {}; } }));
+vi.mock("@/features/assistant/assistantConnection", () => ({ subscribeAssistant: (event: any, connection: any) => { mocks.subscribe(); mocks.event = event; mocks.connection = connection; return mocks.stop; } }));
 vi.mock("@/features/assistant/components/AssistantBooking", () => ({ AgentBlocks: "AgentBlocks", BookingPaymentCard: "BookingPaymentCard", ConfirmationCard: "ConfirmationCard" }));
 vi.mock("@/features/assistant/components/BookingFunnel", () => ({ default: "BookingFunnel" }));
 vi.mock("@/features/locations/components/AddressAutocomplete", () => ({ default: "AddressAutocomplete" }));
@@ -58,7 +58,7 @@ function button(label: string) {
 async function press(label: string) { await act(async () => { button(label).props.onPress(); }); }
 beforeEach(() => {
   setAssistantLocale("vi"); useAssistantUi.setState({ vehicleDetailId: null });
-  vi.clearAllMocks(); mocks.stored.mockResolvedValue(null);
+  vi.clearAllMocks(); mocks.event = null; mocks.connection = null; mocks.stored.mockResolvedValue(null);
   mocks.list.mockResolvedValue({ items: [current] });
   mocks.create.mockResolvedValue(current);
   mocks.history.mockResolvedValue({ items: [message], totalCount: 1 });
@@ -345,8 +345,8 @@ it("opens vehicle details separately from choosing a vehicle to book", async () 
   expect(props.onViewVehicle).toHaveBeenCalledWith(7);
   expect(mocks.patch).not.toHaveBeenCalled();
   await press("Đặt xe này");
-  expect(mocks.patch).toHaveBeenCalledWith("c1", 0, { vehicleId: 7 });
-  expect(tree.root.findByType("BookingFunnel" as never)).toBeDefined();
+  expect(mocks.patch).not.toHaveBeenCalled();
+  expect(tree.root.findByType("BookingFunnel" as never).props.initialVehicleId).toBe(7);
   expect(props.onViewVehicle).toHaveBeenCalledTimes(1);
 });
 
@@ -358,12 +358,14 @@ it("reopens an old car card without patching its stale dates over the saved cust
   mocks.patch.mockResolvedValue({ ...saved, version: 5 });
   mocks.state.mockResolvedValue({ activeFilters: { startAt: saved.slots.startAt, endAt: saved.slots.endAt }, slotEvidence: { startAt: { origin: "CustomerForm", confirmation: "Confirmed", precision: "DateTime" }, endAt: { origin: "CustomerForm", confirmation: "Confirmed", precision: "DateTime" } } });
   await render(); await press("Đặt xe này");
-  expect(mocks.patch).toHaveBeenCalledExactlyOnceWith("c1", 4, { vehicleId: 7 });
+  expect(mocks.patch).not.toHaveBeenCalled();
   const { default: RealFunnel } = await vi.importActual<typeof import("@/features/assistant/components/BookingFunnel")>("@/features/assistant/components/BookingFunnel");
   const funnelProps = tree.root.findByType("BookingFunnel" as never).props as React.ComponentProps<typeof RealFunnel>;
   expect(funnelProps.initialPeriod).toEqual(oldPeriod);
   await act(async () => tree.update(React.createElement(RealFunnel, funnelProps)));
-  const fields = tree.root.findAllByType("TextInput" as never);
+  expect(mocks.patch).not.toHaveBeenCalled();
+  const { default: RentalField } = await import("@/features/assistant/components/AssistantRentalField");
+  const fields = tree.root.findAllByType(RentalField);
   expect(fields[0]!.props.value).toBe("2099-11-21");
   expect(fields[1]!.props.value).toBe("09:00");
   expect(fields[2]!.props.value).toBe("2099-11-24");
@@ -412,6 +414,7 @@ it("requires explicit staff consent and a support note before transferring", asy
   expect(mocks.handoff).not.toHaveBeenCalled();
   expect(button("Đồng ý chuyển").props.disabled).toBe(true);
   await act(async () => tree.root.findByProps({ placeholder: "Bạn cần hỗ trợ vấn đề gì?" }).props.onChangeText("Cần hỗ trợ thuê xe"));
+  mocks.list.mockResolvedValue({ items: [{ ...current, status: "WaitingForStaff", ticketId: 45 }] });
   await press("Đồng ý chuyển");
   expect(mocks.handoff).toHaveBeenCalledWith("c1", "Cần hỗ trợ thuê xe", "vi");
   expect(tree.root.findByProps({ placeholder: "Nhắn cho nhân viên…" })).toBeDefined();
@@ -523,4 +526,84 @@ it("restores the selected car from history and clears it without using the curre
   await act(async () => tree.root.findByProps({ accessibilityLabel: "Bỏ chọn xe" }).props.onPress());
   expect(mocks.send).toHaveBeenCalledWith("c1", "Bỏ chọn xe", expect.any(String), { uiLocale: "vi" });
   expect(tree.root.findAllByProps({ accessibilityLabel: "Bỏ chọn xe" })).toHaveLength(0);
+});
+
+it("shows a newer completion while conversation-list loading is blocked and coalesces duplicate events", async () => {
+  vi.useFakeTimers();
+  await render();
+  const list = deferred<{ items: (typeof current)[] }>();
+  mocks.list.mockReturnValueOnce(list.promise);
+  const initialHistoryReads = mocks.history.mock.calls.length;
+  const initialListReads = mocks.list.mock.calls.length;
+  await act(async () => {
+    mocks.event!({ conversationId: "c1", status: "DraftUpdated" });
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const latest = { ...message, id: "latest-answer", content: "Báo giá mới đã sẵn sàng",
+    answer: { ...answer, content: "Báo giá mới đã sẵn sàng" } };
+  mocks.history.mockResolvedValue({ items: [message, latest], totalCount: 2 });
+  await act(async () => {
+    for (let index = 0; index < 3; index++) mocks.event!({ conversationId: "c1", status: "Completed" });
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(visibleTurns().some(item => item.content === latest.content)).toBe(true);
+  expect(mocks.history).toHaveBeenCalledTimes(initialHistoryReads + 2);
+  expect(mocks.list).toHaveBeenCalledTimes(initialListReads + 1);
+  await act(async () => { list.resolve({ items: [current] }); await vi.advanceTimersByTimeAsync(0); });
+});
+
+it("keeps an in-flight poll through reconnect and never revives Processing after completed history", async () => {
+  vi.useFakeTimers();
+  const status = deferred<MessageResult>();
+  const queued = { id: "user:queued", role: "user", requestId: "queued", status: "Queued",
+    content: "Tìm xe", createdAt: "2026-12-16T00:00:00Z", answer: null };
+  mocks.history.mockResolvedValue({ items: [queued], totalCount: 1 });
+  mocks.getMessage.mockReturnValueOnce(status.promise);
+  await render();
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(mocks.getMessage).toHaveBeenCalledTimes(1);
+  const signal = mocks.getMessage.mock.calls[0]![2] as AbortSignal;
+  await act(async () => { mocks.connection!(true); await vi.advanceTimersByTimeAsync(0); });
+  expect(signal.aborted).toBe(false);
+  expect(mocks.subscribe).toHaveBeenCalledTimes(1);
+  const reply = { ...message, id: "assistant:queued", requestId: "queued",
+    content: "Kết quả đã hoàn tất", answer: { ...answer, content: "Kết quả đã hoàn tất" } };
+  mocks.history.mockResolvedValue({ items: [{ ...queued, status: "Completed" }, reply], totalCount: 2 });
+  await act(async () => { mocks.event!({ conversationId: "c1", status: "Completed" }); await vi.advanceTimersByTimeAsync(0); });
+  await act(async () => { status.resolve({ id: "queued", status: "Processing", answer: null, errorCode: null }); await vi.advanceTimersByTimeAsync(10000); });
+  expect(visibleTurns().some(item => item.content === reply.content)).toBe(true);
+  expect(mocks.getMessage).toHaveBeenCalledTimes(1);
+});
+
+it("does not overwrite a newly accepted staff handoff with an older list response", async () => {
+  vi.useFakeTimers();
+  await render();
+  const oldList = deferred<{ items: (typeof current)[] }>();
+  mocks.list.mockReturnValueOnce(oldList.promise).mockResolvedValue({ items: [{ ...current, status: "WaitingForStaff", ticketId: 45 }] });
+  await act(async () => { mocks.event!({ conversationId: "c1", status: "Completed" }); await vi.advanceTimersByTimeAsync(0); });
+  await press("Gặp nhân viên");
+  await act(async () => tree.root.findByProps({ placeholder: "Bạn cần hỗ trợ vấn đề gì?" }).props.onChangeText("Cần hỗ trợ thuê xe"));
+  await press("Đồng ý chuyển");
+  await act(async () => { oldList.resolve({ items: [current] }); await vi.advanceTimersByTimeAsync(0); });
+  expect(tree.root.findByProps({ placeholder: "Nhắn cho nhân viên…" })).toBeDefined();
+  expect(mocks.subscribe).toHaveBeenCalledTimes(1);
+});
+
+it("aborts an old conversation poll and ignores its late reply after opening a new chat", async () => {
+  vi.useFakeTimers();
+  const status = deferred<MessageResult>();
+  mocks.history.mockResolvedValue({ items: [{ id: "user:old", role: "user", requestId: "old",
+    status: "Queued", content: "Tin cũ", createdAt: "2026-12-16T00:00:00Z", answer: null }], totalCount: 1 });
+  mocks.getMessage.mockReturnValueOnce(status.promise);
+  await render();
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  const signal = mocks.getMessage.mock.calls[0]![2] as AbortSignal;
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Cuộc trò chuyện mới" }).props.onPress());
+  expect(signal.aborted).toBe(true);
+  await act(async () => {
+    status.resolve({ id: "old", status: "Completed", errorCode: null, answer: { sources: [], cards: [], actions: [], content: "Phản hồi cũ đến muộn" } });
+    await vi.advanceTimersByTimeAsync(10000);
+  });
+  expect(visibleTurns()).toHaveLength(0);
+  expect(mocks.getMessage).toHaveBeenCalledTimes(1);
 });

@@ -18,7 +18,7 @@ import { CalendarDays, FileCheck2, Search, CalendarCheck, Headphones, History, P
 import { useAuthStore } from "@/features/auth/hooks/useAuth";
 import type { AssistantTheme as Theme } from "../assistantTheme";
 import { useAssistantTheme as useTheme } from "../assistantTheme";
-import { subscribeAssistant } from "@/features/assistant/assistantConnection";
+import { useAssistantSync } from "../useAssistantSync";
 import { getAssistantReplies } from "@/features/assistant/assistantPresentation";
 import AssistantMascot, { AssistantThinking } from "../components/AssistantMascot";
 import { useAssistantMotion } from "../useAssistantMotion";
@@ -39,7 +39,7 @@ import {
   sendQuestion,
 } from "@/features/assistant/assistantService";
 import type { AssistantAnswer, AssistantInputContext, Conversation, MessageResult, ResourceCard, TimelineItem } from "@/features/assistant/assistantService";
-import { answerActionsAllowed, conversationSelectedVehicle, applyMessageResult, assistantSendCanRetry, bookingPeriodFromCard, conversationBookingPeriod, isPendingMessage, pendingNotice } from "@/features/assistant/assistantProtocol";
+import { answerActionsAllowed, conversationSelectedVehicle, applyMessageResult, assistantSendCanRetry, bookingPeriodFromCard, conversationBookingPeriod, isPendingMessage } from "@/features/assistant/assistantProtocol";
 
 // Port từ FrontEnd AssistantWidget.tsx, gồm cả booking (đặt xe nhanh,
 // xác nhận trong chat, thanh toán) như bản web.
@@ -216,7 +216,6 @@ function AssistantContent({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [connected, setConnected] = useState(false);
   const [progress, setProgress] = useState("MoveVN đang tìm câu trả lời…");
   const [confirmStaff, setConfirmStaff] = useState(false);
   const [staffNote, setStaffNote] = useState("");
@@ -230,7 +229,6 @@ function AssistantContent({
   const optimisticKeys = useRef(new Map<string, string>());
   const shownFailures = useRef(new Set<string>());
   const attempts = useRef(new Map<string, { key: string; conversationId: string; content: string; clientId: string; uiLocale: AssistantLocale; context?: AssistantInputContext }>());
-  const serverOffset = useRef(0);
 
   const [funnelOpen, setFunnelOpen] = useState(false);
   const [funnelPeriod, setFunnelPeriod] = useState<{ startAt?: string; endAt?: string }>({});
@@ -251,13 +249,13 @@ function AssistantContent({
   const localeRef = useRef(locale); localeRef.current = locale;
   const assistantFailure = (error: unknown, fallback: string) => failure(error, fallback, localeRef.current);
   const latestDraftVersion = Math.max(-1, ...items.map(item => item.draftVersion ?? -1));
-  const latestConfirmationId = [...items].reverse().find(item => item.answer?.blocks?.some(block => block.type === "confirmCard"))?.id;
+  const latestActionId = [...items].reverse().find(item => item.answer?.blocks?.some(block => ["confirmCard", "addressCard"].includes(block.type)))?.id;
 
   useEffect(() => {
     if (conversation && user) void SecureStore.setItemAsync(storageKey, conversation.id).catch(() => undefined);
   }, [conversation?.id, storageKey, user]);
 
-  const refresh = useCallback(async (selected: Conversation, signal?: AbortSignal) => {
+  const refresh = useCallback(async (selected: Pick<Conversation, "id">, signal?: AbortSignal) => {
     const epoch = conversationEpoch.current;
     const sequence = ++refreshSequence.current;
     const initial = await getHistory(selected.id, 1, signal);
@@ -336,68 +334,21 @@ function AssistantContent({
     return () => abort.abort();
   }, [user, refresh, storageKey]);
 
-  // Realtime qua SignalR, fallback polling khi đang chờ.
-  useEffect(() => {
-    if (!conversation) return;
-    const abort = new AbortController();
-    const stop = subscribeAssistant(
-      (event) => {
-        if (event.conversationId !== conversation.id || abort.signal.aborted) return;
-        const labels: Record<string, string> = {
-          "vehicles.search": "Đang tìm xe…",
-          "vehicles.availability": "Đang kiểm tra ngày trống…",
-          "pricing.quote": "Đang tính giá chuyến đi…",
-          "booking.draft.prepare": "Đang chuẩn bị xác nhận…",
-        };
-        setProgress(labels[event.status] ?? "MoveVN đang xử lý…");
-        if (["Completed", "Failed", "Cancelled", "DraftUpdated", "Finishing"].includes(event.status)) {
-          void refresh(conversation, abort.signal).catch(() => undefined);
-          void listConversations(abort.signal).then(page => { const current = page.items.find(item => item.id === conversation.id); if (current && !abort.signal.aborted) setConversation(previous => previous?.status === current.status ? previous : current); }).catch(() => undefined);
-        }
-      },
-      (online) => {
-        if (!abort.signal.aborted) {
-          setConnected(online);
-          if (online) void refresh(conversation, abort.signal).catch(() => undefined);
-        }
-      },
-    );
-    return () => {
-      abort.abort();
-      stop();
-    };
-  }, [conversation, refresh]);
-
-  useEffect(() => {
-    if (!conversation) return;
-    if (!pending && conversation.status !== "WaitingForStaff" && conversation.status !== "StaffActive") return;
-    const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      try {
-        let terminal = false;
-        for (const [id, previous] of pendingRequests.current) {
-          const result = await getMessage(conversation.id, id, abort.signal);
-          if (abort.signal.aborted) return;
-          if (result.serverNow && Number.isFinite(Date.parse(result.serverNow))) serverOffset.current = Date.parse(result.serverNow) - Date.now();
-          const current = { ...previous, ...result, deadlineAt: result.deadlineAt ?? previous.deadlineAt };
-          if (isPendingMessage(current)) pendingRequests.current.set(id, current);
-          else { pendingRequests.current.delete(id); receipts.current.set(id, current); setItems(items => applyMessageResult(items, current)); terminal = true; }
-        }
-        setUncertain([...pendingRequests.current.values()].map(message => pendingNotice(message, Date.now() + serverOffset.current, localeRef.current)).find(Boolean) ?? null);
-        setPending(pendingRequests.current.size > 0);
-        if (terminal || conversation.ticketId) {
-          await refresh(conversation, abort.signal);
-          const page = await listConversations(abort.signal);
-          const current = page.items.find(item => item.id === conversation.id);
-          if (current && !abort.signal.aborted) setConversation(previous => previous?.status === current.status ? previous : current);
-        }
-      } catch { if (!abort.signal.aborted) setUncertain("Kết nối đang gián đoạn. Tin nhắn vẫn được giữ; MoveVN sẽ kiểm tra lại trạng thái."); }
-      if (!abort.signal.aborted) timer = setTimeout(poll, connected && conversation.status === "BotActive" ? 5000 : 3000);
-    };
-    timer = setTimeout(poll, 3000);
-    return () => { abort.abort(); clearTimeout(timer); };
-  }, [conversation, pending, connected, refresh]);
+  const requestRefresh = useAssistantSync({
+    conversation: user ? conversation : null,
+    locale,
+    pending: pendingRequests.current,
+    refresh: (id, signal) => refresh({ id }, signal),
+    onTerminal(result) {
+      receipts.current.set(result.id, result);
+      setItems(rows => applyMessageResult(rows, result));
+    },
+    onPending: setPending,
+    onUncertain: setUncertain,
+    onProgress: setProgress,
+    onRevision: () => setRevision(value => value + 1),
+    setConversation,
+  });
 
   useEffect(() => {
     if (timeline.length > 0) {
@@ -442,11 +393,12 @@ function AssistantContent({
       else receipts.current.set(result.id, result);
       setPending(pendingRequests.current.size > 0);
       // An acknowledged message must not hold the composer until history loads.
-      void refresh(current).catch(() => {
+      const refreshFailed = () => {
         if (!alive.current || epoch !== conversationEpoch.current) return;
         retryAction.current = () => { void refresh(current).catch(() => undefined); };
         setError("Tin nhắn đã được nhận. Chưa tải được kết quả; hãy kiểm tra lại trạng thái.");
-      });
+      };
+      if (!requestRefresh(current.id, refreshFailed)) void refresh(current).catch(refreshFailed);
     } catch (err) {
       if (!alive.current || epoch !== conversationEpoch.current) return;
       if (acceptedConversation) { const accepted = acceptedConversation; retryAction.current = () => { void refresh(accepted).catch(() => undefined); }; setError("Tin nh\u1eafn \u0111\u00e3 \u0111\u01b0\u1ee3c nh\u1eadn. Ch\u01b0a t\u1ea3i \u0111\u01b0\u1ee3c k\u1ebft qu\u1ea3; h\u00e3y ki\u1ec3m tra l\u1ea1i tr\u1ea1ng th\u00e1i."); return; }
@@ -602,7 +554,7 @@ function AssistantContent({
   }
 
   function handleDraftChanged() {
-    if (conversation) void refresh(conversation).catch(() => undefined);
+    if (conversation && !requestRefresh(conversation.id)) void refresh(conversation).catch(() => undefined);
   }
 
   const staff = conversation?.status === "WaitingForStaff" || conversation?.status === "StaffActive";
@@ -744,9 +696,10 @@ function AssistantContent({
                       onBookVehicle={isCustomer && onQuickBook ? bookVehicle : undefined}
                       onUsePromo={isCustomer && onQuickBook ? applyPromoCode : undefined}
                       onDraftChanged={handleDraftChanged}
+                      onContinue={async content => { await send(content); }}
                       onBooked={onBookingConfirmed}
                       disabled={busy || loading || staff || closed || !answerActionsAllowed(item, latestDraftVersion < 0 ? undefined : latestDraftVersion, pending)}
-                      actionsDisabled={item.id !== latestConfirmationId}
+                      actionsDisabled={item.id !== latestActionId}
                     /></AssistantLocaleProvider>
                   )}
                   {item.role === "assistant" && item.status === "Completed" && item.requestId && (
@@ -903,6 +856,7 @@ function AnswerDetails({
   onBookVehicle,
   onUsePromo,
   onDraftChanged,
+  onContinue,
   onBooked,
   disabled,
   actionsDisabled,
@@ -918,6 +872,7 @@ function AnswerDetails({
   onBookVehicle?: (vehicleId: number, startAt?: string | null, endAt?: string | null) => void;
   onUsePromo?: (code: string) => void;
   onDraftChanged?: () => void;
+  onContinue?: (content: string) => Promise<void>;
   onBooked?: (bookingId: number) => void;
   disabled?: boolean;
   actionsDisabled?: boolean;
@@ -938,6 +893,7 @@ function AnswerDetails({
           blocks={answer.blocks}
           conversationId={conversationId}
           onChanged={() => onDraftChanged?.()}
+          onContinue={onContinue}
           onBooked={onBooked}
           onViewBooking={onViewBooking}
           disabled={disabled || actionsDisabled}

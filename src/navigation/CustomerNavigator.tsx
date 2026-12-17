@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePushNavigation } from "@/features/notifications/pushNavigation";
+import { useLicenseRenewalNavigation } from "@/features/driverLicenses/licenseRenewalNavigation";
+import { getSessionGeneration } from "@/features/auth/hooks/useAuth";
+import DriverLicenseScreen from "@/features/driverLicenses/screens/DriverLicenseScreen";
 import { CalendarCheck, Gift, LayoutGrid, MessageSquare, UserRound } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import type { ViewInstance } from "react-native";
@@ -9,6 +12,7 @@ import TourOverlay from "@/features/onboarding/components/TourOverlay";
 import { useBookingTour } from "@/features/onboarding/bookingTour";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AccountTabScreen from "@/features/app/screens/AccountTabScreen";
+import AccountReviewsScreen from "@/features/review/screens/AccountReviewsScreen";
 import WalletScreen from "@/features/wallets/screens/WalletScreen";
 import type { WalletTabKey } from "@/features/wallets/navigation/WalletNavigator";
 import UserProfileScreen from "@/features/app/screens/UserProfileScreen";
@@ -30,7 +34,7 @@ import { useTheme } from "@/theme/useTheme";
 
 type CustomerTabKey = "trips" | "deals" | "explore" | "messages" | "account";
 
-export default function CustomerNavigator({ user }: { user: AuthUser }) {
+export default function CustomerNavigator({ user, initialQuickBook }: { user: AuthUser; initialQuickBook?: QuickBookParams | null }) {
   const { t, i18n } = useTranslation();
   // Nhãn tab phải dựng trong component để đổi theo ngôn ngữ đang chọn.
   const customerTabs = useMemo<MobileTabItem<CustomerTabKey>[]>(
@@ -47,6 +51,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
   useGpsPublisher();
   const [activeTab, setActiveTab] = useState<CustomerTabKey>("explore");
   const [showProfile, setShowProfile] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
   const [walletInitialTab, setWalletInitialTab] = useState<WalletTabKey>("home");
   const [walletReturnToOwnerVerification, setWalletReturnToOwnerVerification] = useState(false);
@@ -59,10 +64,11 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
   const [pendingTripId, setPendingTripId] = useState<number | null>(null);
   const [tripRequest, setTripRequest] = useState(0);
   const pendingPush = usePushNavigation(state => state.pending);
+  const licenseRenewal = useLicenseRenewalNavigation(state => state.pending);
   const [chatRoute, setChatRoute] = useState("ChatList");
   const [chatEntry, setChatEntry] = useState<{ requestId: string; roomId?: string }>({ requestId: "messages" });
   const [pendingVehicleId, setPendingVehicleId] = useState<number | null>(null);
-  const [quickBook, setQuickBook] = useState<QuickBookParams | null>(null);
+  const [quickBook, setQuickBook] = useState<QuickBookParams | null>(initialQuickBook ?? null);
   const [pendingDispute, setPendingDispute] = useState<DisputeCreatePrefill | null>(null);
   const [disputeOrigin, setDisputeOrigin] = useState<{ tab: "trips" } | null>(null);
   const [disputesVisible, setDisputesVisible] = useState(false);
@@ -114,7 +120,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
 
   useEffect(() => {
     if (!pendingPush || pendingPush.userId !== user.userId || pendingPush.roleTarget !== "Customer") return;
-    setShowProfile(false); setShowWallet(false); setProfileUserId(null);
+    setShowProfile(false); setShowReviews(false); setShowWallet(false); setProfileUserId(null);
     useFavoriteStore.setState({ open: false });
     if (pendingPush.kind === "chat" && pendingPush.roomId) {
       setChatEntry({ requestId: pendingPush.requestId, roomId: pendingPush.roomId }); setActiveTab("messages");
@@ -173,7 +179,9 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
 
   return (
     <SafeAreaView edges={["top"]} style={[styles.safe, { backgroundColor: theme.background }]}>
-      {showFavorites ? (
+      {licenseRenewal?.userId === user.userId && licenseRenewal.generation === getSessionGeneration() ? (
+        <DriverLicenseScreen key={licenseRenewal.vehicleType ?? "Car"} initialVehicleType={licenseRenewal.vehicleType} onBack={() => useLicenseRenewalNavigation.getState().clear()} />
+      ) : showFavorites ? (
         <FavoritesNavigator
           onClose={() => useFavoriteStore.setState({ open: false })}
           onExplore={() => { useFavoriteStore.setState({ open: false }); setActiveTab("explore"); }}
@@ -196,6 +204,15 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
         />
       ) : showProfile ? (
         <UserProfileScreen onBack={() => setShowProfile(false)} user={user} />
+      ) : showReviews ? (
+        <AccountReviewsScreen onBack={() => setShowReviews(false)} onOpenBooking={(bookingId, bookingRole) => {
+          setShowReviews(false);
+          if (bookingRole !== "Customer") return;
+          setPendingTripId(bookingId);
+          setTripRequest(value => value + 1);
+          setTripsRoute("TripDetail");
+          setActiveTab("trips");
+        }} />
       ) : showWallet ? (
         <View style={[styles.screen, styles.overlayPad]}>
           <WalletScreen initialTab={walletInitialTab} onBack={closeWallet} />
@@ -234,6 +251,7 @@ export default function CustomerNavigator({ user }: { user: AuthUser }) {
             ) : (
               <AccountTabScreen
                 onProfilePress={() => setShowProfile(true)}
+                onReviewsPress={() => setShowReviews(true)}
                 onWalletPress={openWallet}
                 ownerVerificationOnOpen={reopenOwnerVerification}
                 onOwnerVerificationOpened={() => setReopenOwnerVerification(false)}

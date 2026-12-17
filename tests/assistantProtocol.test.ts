@@ -27,6 +27,22 @@ describe("mobile assistant vehicle context", () => {
 
 for (const [platform, protocol] of [["mobile", mobile], ["web", web]] as const) {
   describe(`${platform} assistant protocol`, () => {
+    it("accepts a versioned address selection card and rejects malformed action data", () => {
+      const data = { draftId: "draft-1", version: 3, vehicleId: 24, field: "pickup", query: "72 Núi Thành" };
+      const decode = (value: unknown) => protocol.decodeAnswer({ content: "Chọn vị trí", cards: [], sources: [], actions: [], blocks: [{ type: "addressCard", data: value }] })!;
+      expect(decode(data).blocks).toHaveLength(1);
+      for (const changed of [{ version: -1 }, { vehicleId: 0 }, { field: "other" }, { query: "" }, { query: "x".repeat(501) }])
+        expect(decode({ ...data, ...changed }).blocks).toHaveLength(0);
+    });
+    it("does not revive a removed endpoint from an older message or selected card", () => {
+      const item = (rentalPeriod: unknown, rentalPeriodIsSnapshot = false) => ({ role: "assistant" as const, status: "Completed" as const,
+        answer: protocol.decodeAnswer({ content: "Rental proposal", cards: [], sources: [], actions: [], rentalPeriod, rentalPeriodIsSnapshot })! });
+      const old = item({ startAt: "2090-12-06T08:00:00+07:00", endAt: "2090-12-07T08:00:00+07:00" });
+      const cleared = item({ startAt: "2090-12-06T08:00:00+07:00" }, true);
+      const items = [old, cleared] as Parameters<typeof protocol.conversationBookingPeriod>[0];
+      expect(protocol.conversationBookingPeriod(items)).toEqual({ startAt: "2090-12-06T08:00:00+07:00" });
+      expect(protocol.conversationBookingPeriod([old, item(null, true)] as typeof items)).toEqual({});
+    });
     it("keeps progressive booking times when intermediate replies contain no vehicle card", () => {
       const periods = [
         { startAt: "2090-06-21", endAt: "2090-06-23" },

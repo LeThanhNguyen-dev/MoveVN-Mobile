@@ -54,6 +54,24 @@
     "durationMinutes": "{{minutes}}m",
     "durationSeconds": "{{seconds}}s"
   },
+  "licenseExpiry": {
+    "issueDate": "Issue date",
+    "expiryDate": "Valid until",
+    "state": "License validity",
+    "Unknown": "Expiry unknown",
+    "Unlimited": "No expiry",
+    "Valid": "Valid",
+    "ExpiringSoon": "Expiring soon",
+    "Expired": "Expired",
+    "expiredNotice": "Your {{type}} license expired on {{date}}. Update your license before booking this vehicle type.",
+    "expiringNotice": "Your {{type}} license is valid until {{date}}. Please renew and update it before it expires.",
+    "unknownNotice": "The license expiry date could not be read. You can still book. Please update with a clear photo of the expiry date when possible.",
+    "renew": "Update license",
+    "testHint": "A verified license that has expired still needs to be updated before booking.",
+    "bookingBlocked": "You cannot book with an expired license. Please update your license.",
+    "bookingEndBlockedTitle": "License validity is too short",
+    "bookingEndBlocked": "Your {{type}} license is valid until {{date}}, before the rental return date {{rentalEndDate}}. Choose an earlier return date or update your license before booking this rental."
+  },
   "licenseModal": {
     "title": "Driving license classes allowed",
     "intro": "This license allows driving the following classes:",

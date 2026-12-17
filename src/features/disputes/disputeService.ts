@@ -53,7 +53,7 @@ export async function uploadDisputeEvidenceImages(files: UploadFileInput[]) {
     endpoints.disputes.uploadEvidenceImages,
     formData,
   );
-  if (!res.data.data || res.data.data.urls.length !== files.length) {
+  if (!res.data.data || res.data.data.urls.length !== files.length || res.data.data.tokens?.length !== files.length) {
     throw new Error(i18n.t("disputes:errors.uploadEvidenceIncomplete"));
   }
   return res.data.data;

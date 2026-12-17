@@ -63,7 +63,9 @@ export interface ContractSurchargeTerm {
   description?: string | null;
   calculationMethod?: string | null;
   unitPrice?: number | null;
+  lateGraceHours?: number | null;
   lateDayThresholdHours?: number | null;
+  lateDailyRate?: number | null;
   includedKm?: number | null;
   allowanceScope?: string | null;
   maxAmount?: number | null;

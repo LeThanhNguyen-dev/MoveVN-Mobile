@@ -1,5 +1,6 @@
 {
   "dispute": {
+    "photoPickerFailed": "Không mở được thư viện ảnh. Vui lòng thử lại.",
     "a11y": {
       "back": "Quay lại danh sách",
       "backToAccount": "Quay lại Tài khoản",
@@ -22,6 +23,15 @@
       "fineAwaitingProof": "Chờ duyệt chứng từ",
       "fineResolved": "Hoàn tất",
       "fineRejected": "Bị từ chối"
+    },
+    "pending": {
+      "title": "Việc bạn cần làm",
+      "evidence": "Bổ sung bằng chứng",
+      "decision": "Xem và xác nhận phương án",
+      "settlement": "Xác nhận đã chuyển hoặc nhận tiền",
+      "fineResponse": "Phản hồi trách nhiệm phạt nguội",
+      "fineProof": "Gửi chứng từ thanh toán phạt nguội",
+      "fineReceipt": "Xác nhận đã nhận tiền hoàn trả"
     },
     "detail": {
       "infoTitle": "Thông tin",
@@ -64,7 +74,7 @@
       "searchPlaceholder": "Tìm theo mã booking...",
       "hintTrafficFine": "Booking đã/đang thuê đều được chấp nhận cho phạt nguội.",
       "hintCompleted": "Chỉ booking đã hoàn tất / đã trả xe.",
-      "hintDamageWindow": "Chỉ booking hoàn tất trong 48 giờ gần nhất (quy định tranh chấp hư hại).",
+      "hintWindow": "Chọn đơn đang trả xe hoặc đã hoàn tất trả xe trong vòng 48 giờ.",
       "count": "{{count}} booking",
       "empty": "Không có booking phù hợp.",
       "picked": "✓ Đang chọn"
@@ -77,22 +87,22 @@
       "receiptPhotos": " · {{count}} ảnh biên lai",
       "rejectionReason": "Lý do từ chối hồ sơ: {{reason}}.",
       "dissentReasonLabel": "Lý do (bắt buộc khi phản đối)",
-      "paidAtLabel": "Thời điểm thanh toán (VD: 2026-10-05 14:30)",
+      "paidAtLabel": "Thời điểm thanh toán",
       "pickProof": "Chọn ảnh chứng từ ({{count}}/{{max}})",
-      "proofRequired": "Cần ngày thanh toán (YYYY-MM-DD HH:mm), mã biên lai và 1–6 ảnh JPG/PNG/WebP, mỗi ảnh tối đa 5 MB."
+      "proofRequired": "Chọn ngày và giờ thanh toán, thêm mã biên lai và 1–6 ảnh JPG/PNG/WebP, mỗi ảnh tối đa 5 MB."
     },
     "fineForm": {
-      "violationAtLabel": "Thời điểm vi phạm (VD: 2026-10-01 14:30)",
-      "dueAtLabel": "Hạn xử lý theo thông báo (VD: 2026-10-31)",
+      "violationAtLabel": "Thời điểm vi phạm",
+      "dueAtLabel": "Hạn xử lý theo thông báo",
       "customerPays": "Khách tự nộp",
       "reimburseOwner": "Hoàn trả chủ xe",
-      "ownerPaidAtLabel": "Thời điểm chủ xe đã nộp phạt (VD: 2026-10-05 09:00)",
+      "ownerPaidAtLabel": "Thời điểm chủ xe đã nộp phạt",
       "pickReceipts": "Chọn biên lai ({{count}} ảnh)",
       "noticeHint": "Bắt buộc đính kèm ảnh thông báo phạt ở phần bằng chứng bên dưới.",
       "errors": {
         "required": "Nhập số thông báo, đơn vị thông báo và biển số xe.",
-        "violationAt": "Thời điểm vi phạm sai định dạng (YYYY-MM-DD HH:mm).",
-        "dueAt": "Hạn xử lý sai định dạng (YYYY-MM-DD).",
+        "violationAt": "Vui lòng chọn ngày và giờ vi phạm.",
+        "dueAt": "Vui lòng chọn ngày hết hạn xử lý.",
         "amount": "Số tiền phạt phải là số nguyên VND dương.",
         "ownerPaidAt": "Nhập thời điểm chủ xe đã nộp phạt.",
         "receipts": "Cần 1–6 ảnh biên lai chủ xe đã nộp phạt."

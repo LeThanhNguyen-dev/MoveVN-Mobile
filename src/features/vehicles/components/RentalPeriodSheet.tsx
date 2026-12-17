@@ -13,17 +13,16 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
+import type { BusyPeriod } from "@/features/vehicles/types";
+import { isPeriodUnavailable, isPickupUnavailable, rentalTimestamp } from "@/features/vehicles/utils/rentalAvailability";
 import {
   DAYS_VI,
-  DEFAULT_HOUR,
   HOUR_OPTIONS,
   MONTHS_VI,
   calculateRentalDays,
   formatDateValue,
   formatPeriodPart,
   getFirstAvailableHour,
-  firstBusyDateInRange,
-  getBusyDateKeys,
   getHour,
   getRangeError,
   isPastHour,
@@ -38,7 +37,7 @@ type RentalPeriodSheetProps = {
   onStartDateChange: (value: string) => void;
   onEndDateChange: (value: string) => void;
   onClose: () => void;
-  busyPeriods?: readonly { startDate: string; endDate: string }[];
+  busyPeriods?: readonly BusyPeriod[];
   availabilityLoading?: boolean;
   availabilityError?: boolean;
   onRetryAvailability?: () => void;
@@ -49,12 +48,14 @@ function HourPicker({
   dateValue,
   value,
   disabled,
+  isUnavailable,
   onChange,
 }: {
   label: string;
   dateValue: string;
   value: string;
   disabled: boolean;
+  isUnavailable: (hour: string) => boolean;
   onChange: (hour: string) => void;
 }) {
   const { theme } = useTheme();
@@ -79,7 +80,7 @@ function HourPicker({
       {open ? (
         <ScrollView style={styles.hourList} nestedScrollEnabled>
           {HOUR_OPTIONS.map((hour) => {
-            const hourDisabled = isPastHour(dateValue, hour, now);
+            const hourDisabled = disabled || isPastHour(dateValue, hour, now) || isUnavailable(hour);
             const selected = hour === value;
             return (
               <Pressable
@@ -143,8 +144,7 @@ export default function RentalPeriodSheet({
   const visibleMonthValue = year * 12 + month;
   const rangeError = getRangeError(startDate, endDate);
   const rentalDays = useMemo(() => calculateRentalDays(startDate, endDate), [startDate, endDate]);
-  const busyDates = useMemo(() => getBusyDateKeys(busyPeriods), [busyPeriods]);
-  const busyDateInSelection = startDate && endDate ? firstBusyDateInRange(startDate, endDate, busyDates) : null;
+  const periodUnavailable = isPeriodUnavailable(startDate, endDate, busyPeriods);
   const [selectionError, setSelectionError] = useState("");
 
   useEffect(() => {
@@ -173,38 +173,36 @@ export default function RentalPeriodSheet({
 
   function selectDate(date: Date) {
     const selectedValue = formatDateValue(date);
-    if (availabilityLoading || availabilityError || busyDates.has(selectedValue)) return;
+    if (availabilityLoading || availabilityError) return;
     setSelectionError("");
 
-    if (!start || end) {
-      const availableHour = getFirstAvailableHour(date, getHour(startDate));
+    if (!start || end || selectedValue < startValue) {
+      const availableHour = firstPickupHour(date);
       if (!availableHour) return;
       onStartDateChange(withDateAndHour(date, availableHour));
       onEndDateChange("");
       return;
     }
 
-    if (selectedValue === startValue) {
-      onStartDateChange("");
-      onEndDateChange("");
+    const availableHour = firstReturnHour(date);
+    if (!availableHour) {
+      setSelectionError(t("mobile:vehicleList.rentalPeriod.rangeBusy"));
       return;
     }
+    onEndDateChange(withDateAndHour(date, availableHour));
+  }
 
-    if (selectedValue < startValue) {
-      const availableHour = getFirstAvailableHour(date, getHour(startDate));
-      if (!availableHour) return;
-      onStartDateChange(withDateAndHour(date, availableHour));
-      onEndDateChange("");
-      return;
-    }
+  function firstPickupHour(date: Date): string | null {
+    return getFirstAvailableHour(date, getHour(startDate), (hour) =>
+      isPickupUnavailable(withDateAndHour(date, hour), busyPeriods));
+  }
 
-    const busyDate = firstBusyDateInRange(startValue, selectedValue, busyDates);
-    if (busyDate) {
-      const dayLabel = `${busyDate.slice(8, 10)}/${busyDate.slice(5, 7)}`;
-      setSelectionError(t("mobile:vehicleList.rentalPeriod.dayBusy", { date: dayLabel }));
-      return;
-    }
-    onEndDateChange(withDateAndHour(date, getHour(endDate) || DEFAULT_HOUR));
+  function firstReturnHour(date: Date): string | null {
+    return getFirstAvailableHour(date, getHour(endDate), (hour) => {
+      const value = withDateAndHour(date, hour);
+      return rentalTimestamp(value) <= rentalTimestamp(startDate)
+        || isPeriodUnavailable(startDate, value, busyPeriods);
+    });
   }
 
   function moveMonth(offset: number) {
@@ -285,7 +283,8 @@ export default function RentalPeriodSheet({
                   const isPast =
                     dateValue < todayValue ||
                     (dateValue === todayValue && isPastHour(dateValue, "23:00"));
-                  const isBusy = busyDates.has(dateValue);
+                  const isBusy = !isPast && (start && !end && dateValue >= startValue
+                    ? !firstReturnHour(date) : !firstPickupHour(date));
                   const isStart = dateValue === startValue && !isBusy;
                   const isEnd = dateValue === endValue && !isBusy;
                   const isInRange = Boolean(
@@ -329,8 +328,10 @@ export default function RentalPeriodSheet({
                 label={t("common:rentalPicker.pickupHour")}
                 dateValue={startDate}
                 value={getHour(startDate)}
-                disabled={!startDate}
+                disabled={!startDate || availabilityLoading || availabilityError}
+                isUnavailable={(hour) => isPickupUnavailable(`${startValue}T${hour}`, busyPeriods)}
                 onChange={(hour) => {
+                  setSelectionError("");
                   if (start) onStartDateChange(withDateAndHour(start, hour));
                 }}
               />
@@ -338,15 +339,18 @@ export default function RentalPeriodSheet({
                 label={t("common:rentalPicker.returnHour")}
                 dateValue={endDate}
                 value={getHour(endDate)}
-                disabled={!endDate}
+                disabled={!endDate || availabilityLoading || availabilityError}
+                isUnavailable={(hour) => rentalTimestamp(`${endValue}T${hour}`) <= rentalTimestamp(startDate)
+                  || isPeriodUnavailable(startDate, `${endValue}T${hour}`, busyPeriods)}
                 onChange={(hour) => {
+                  setSelectionError("");
                   if (end) onEndDateChange(withDateAndHour(end, hour));
                 }}
               />
             </View>
             {rangeError ? <AppText style={styles.error}>{rangeError}</AppText> : null}
             {selectionError ? <AppText style={styles.error}>{selectionError}</AppText> : null}
-            {busyDateInSelection ? <AppText style={styles.error}>{t("mobile:vehicleList.rentalPeriod.rangeBusy")}</AppText> : null}
+            {periodUnavailable ? <AppText style={styles.error}>{t("mobile:vehicleList.rentalPeriod.rangeBusy")}</AppText> : null}
 
             <View style={styles.summaryCard}>
               <AppText display style={styles.summaryTitle}>{t("common:rentalPicker.selectedPeriod")}</AppText>
@@ -381,11 +385,11 @@ export default function RentalPeriodSheet({
               <AppText style={styles.clearText}>{t("common:rentalPicker.clear")}</AppText>
             </Pressable>
             <Pressable
-              disabled={!startDate || !endDate || Boolean(rangeError) || Boolean(busyDateInSelection) || availabilityLoading || availabilityError}
+              disabled={!startDate || !endDate || Boolean(rangeError) || periodUnavailable || availabilityLoading || availabilityError}
               onPress={handleClose}
               style={[
                 styles.doneButton,
-                (!startDate || !endDate || Boolean(rangeError) || Boolean(busyDateInSelection) || availabilityLoading || availabilityError) && styles.doneDisabled,
+                (!startDate || !endDate || Boolean(rangeError) || periodUnavailable || availabilityLoading || availabilityError) && styles.doneDisabled,
               ]}
             >
               <AppText style={styles.doneText}>{t("common:rentalPicker.done")}</AppText>

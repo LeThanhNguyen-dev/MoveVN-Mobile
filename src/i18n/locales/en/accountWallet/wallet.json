@@ -12,8 +12,12 @@
   "topUp": "Top up",
   "withdraw": "Withdraw",
   "withdrawNeedBank": "You need to link a bank account before withdrawing",
-  "totalSpent": "Total withdrawn / spent",
-  "totalEarned": "Total earnings received",
+  "totalSpent": "Total wallet debits (including reserved funds)",
+  "totalEarned": "Total wallet credits (including top-ups)",
+  "totalsNote": "Credits and debits represent wallet movements, not revenue or completed bank transfers.",
+  "pendingWithdrawal": "Funds reserved for bank transfers",
+  "completedWithdrawal": "Successful bank transfers",
+  "rentalIncome": "Rental income credited to wallet",
   "bankCard": {
     "title": "Linked bank account",
     "bank": "Bank:",
@@ -28,6 +32,8 @@
     "withdrawals": "Withdrawal requests"
   },
   "status": {
+    "Cancelled": "Cancelled",
+    "Failed": "Failed",
     "Pending": "Pending",
     "NeedsManualReview": "Reconciling the bank transfer",
     "Approved": "Approved",

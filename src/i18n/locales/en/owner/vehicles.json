@@ -357,6 +357,7 @@
         "openMaps": "Open Google Maps"
       },
       "blockedDates": {
+        "loadError": "Rental and blocked-date data could not be fully loaded. Availability is unknown; please retry.",
         "addTitle": "Block new dates",
         "from": "From",
         "to": "To",

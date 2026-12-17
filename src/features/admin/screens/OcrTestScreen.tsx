@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { formatLicenseDate, getLicenseExpiryState } from "@/features/driverLicenses/driverLicenseExpiry";
 import * as ImagePicker from "expo-image-picker";
 import { ArrowLeft, Camera, CheckCircle2, CircleAlert, ImagePlus } from "lucide-react-native";
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native"
@@ -42,6 +44,7 @@ type OcrTestScreenProps = {
 };
 
 export default function OcrTestScreen({ user, onBack }: OcrTestScreenProps) {
+  const { t } = useTranslation("accountVerification");
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const isAdmin = user.roles.includes("Admin");
@@ -298,6 +301,10 @@ export default function OcrTestScreen({ user, onBack }: OcrTestScreenProps) {
                 <ResultLine label="Số GPLX" value={gplxResult.driverLicenseNumber || "-"} />
                 <ResultLine label="Hạng" value={gplxResult.licenseClass || "-"} />
                 <ResultLine label="Họ tên" value={gplxResult.fullName || "-"} />
+                <ResultLine label={t("licenseExpiry.issueDate")} value={formatLicenseDate(gplxResult.issueDate)} />
+                <ResultLine label={t("licenseExpiry.expiryDate")} value={getLicenseExpiryState(gplxResult) === "Unlimited" ? t("licenseExpiry.Unlimited") : formatLicenseDate(gplxResult.expiryDate)} />
+                <ResultLine label={t("licenseExpiry.state")} value={t(`licenseExpiry.${getLicenseExpiryState(gplxResult)}`)} />
+                {getLicenseExpiryState(gplxResult) === "Expired" ? <AppText style={styles.error}>{t("licenseExpiry.testHint")}</AppText> : null}
                 <ResultLine label="Độ tin cậy" value={formatConfidence(gplxResult.confidence)} />
                 <ResultLine label="Kết luận AI" value={gplxResult.recommendation || "-"} />
                 <FlagsList flags={gplxResult.flags} />

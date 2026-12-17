@@ -13,7 +13,7 @@ import { handoverStyles as s } from "./handoverTheme";
 import InspectionImageGallery from "./InspectionImageGallery";
 import CheckoutInspectionPhotos from "./CheckoutInspectionPhotos";
 
-export default function InspectionReportCard({ booking, report, checkInReport }: { booking?: BookingResponse; report: InspectionReportResponse; checkInReport?: InspectionReportResponse }) {
+export default function InspectionReportCard({ booking, report, checkInReport, hidePhotos = false }: { hidePhotos?: boolean; booking?: BookingResponse; report: InspectionReportResponse; checkInReport?: InspectionReportResponse }) {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const tone = report.requiresRevision ? "danger" : report.isCustomerConfirmed ? "mint" : "warn";
@@ -50,6 +50,7 @@ export default function InspectionReportCard({ booking, report, checkInReport }:
     {booking ? <InspectionFinancialSummary booking={booking} report={report} /> : null}
     {booking ? <InspectionPdfButton booking={booking} report={report} /> : null}
 
+    {!hidePhotos && <>
     <DetailDivider />
     {report.type === "CheckOut" ? (
       <CheckoutInspectionPhotos before={checkInReport?.images ?? []} after={report.images} />
@@ -60,6 +61,7 @@ export default function InspectionReportCard({ booking, report, checkInReport }:
       </View>
       <InspectionImageGallery images={report.images} />
       <Text style={[styles.hint, { color: theme.muted }]}>{t("mobile:inspection.report.photosHint")}</Text>
+    </>}
     </>}
 
     </View>

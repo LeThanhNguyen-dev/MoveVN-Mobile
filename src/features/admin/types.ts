@@ -148,6 +148,10 @@ export type OwnerOcrPreview = {
     fullName?: string | null;
     driverLicenseNumber?: string | null;
     licenseClass?: string | null;
+    issueDate?: string | null;
+    expiryDate?: string | null;
+    expiryStatus?: string | null;
+    expiryState?: import("@/features/driverLicenses/types").DriverLicenseExpiryState;
     confidence?: number | null;
     recommendation?: string | null;
     flags: string[];

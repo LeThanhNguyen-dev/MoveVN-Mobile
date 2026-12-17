@@ -8,6 +8,7 @@ import type { AssistantTheme as Theme } from "../assistantTheme";
 import { useAssistantTheme as useTheme } from "../assistantTheme";
 import { assistantFailure } from "../assistantService";
 import { actionIsExpired } from "@/features/assistant/assistantProtocol";
+import { AssistantAddressCard } from "./AssistantAddressCard";
 import {
   confirmAction,
   getAssistantPaymentStatus,
@@ -172,17 +173,24 @@ export function ConfirmationCard({
   const [error, setError] = useState("");
   const [, tick] = useState(0);
   const actionLock = useRef(false);
+  const proposalKey = useRef(proposal.confirmToken);
 
   useEffect(() => { const delay = Date.parse(current.expiresAt) - Date.now(); if (!Number.isFinite(delay) || delay <= 0) return; const timer = setTimeout(() => tick(value => value + 1), Math.min(delay + 1, 2147483647)); return () => clearTimeout(timer); }, [current.expiresAt]);
 
   useEffect(() => {
+    if (proposalKey.current === proposal.confirmToken) return;
+    proposalKey.current = proposal.confirmToken;
     setCurrent(proposal);
     setAck(false);
     setResult(null);
-  }, [proposal.confirmToken]); // eslint-disable-line react-hooks/exhaustive-deps
+    setError("");
+  }, [proposal]); // A new token invalidates consent. Same-token history reads preserve the current quote.
 
   const cancel = "kind" in current;
   const bookingDraft = cancel ? null : (current as BookingDraft);
+  const activeQuote = useRef(bookingDraft);
+  activeQuote.current = disabled ? null : bookingDraft;
+  useEffect(() => () => { activeQuote.current = null; }, []);
   const rose = !!bookingDraft?.quote && bookingDraft.previousTotal != null && bookingDraft.quote.total > bookingDraft.previousTotal;
 
   async function confirm() {
@@ -214,19 +222,24 @@ export function ConfirmationCard({
   }
 
   async function requote() {
-    if (actionLock.current) return;
+    if (disabled || !bookingDraft || actionLock.current) return;
     actionLock.current = true;
     setBusy(true);
     setError("");
     try {
       const latest = await getDraft(conversationId);
-      if (latest) {
-        setCurrent(await prepareDraft(conversationId, latest.version));
-        setAck(false);
-        onChanged?.();
+      if (activeQuote.current !== bookingDraft) return;
+      if (!latest || latest.draftId !== bookingDraft.draftId || latest.version !== bookingDraft.version || latest.bookingId != null) {
+        setError("Thông tin đã thay đổi. Bạn tiếp tục trong tin nhắn mới nhất nhé.");
+        return;
       }
+      const updated = await prepareDraft(conversationId, bookingDraft.version);
+      if (activeQuote.current !== bookingDraft) return;
+      setCurrent(updated);
+      setAck(false);
+      onChanged?.();
     } catch (err) {
-      setError(assistantFailure(err, "Chưa thể báo giá lại.", locale));
+      if (activeQuote.current === bookingDraft) setError(assistantFailure(err, "Chưa thể báo giá lại.", locale));
     } finally {
       actionLock.current = false;
       setBusy(false);
@@ -252,10 +265,10 @@ export function ConfirmationCard({
       {result ? (
         <>
           <Text style={styles.cardTitle}>
-            {result.status === "Cancelled" ? "Đơn đã hủy." : "Đơn đã tạo, bạn có thể thanh toán bên dưới."}
+            {result.status === "Cancelled" ? "Đơn đã hủy." : "Yêu cầu thuê đã được tạo. Bạn mở đơn để theo dõi chủ xe duyệt và bước tiếp theo."}
           </Text>
           {result.message ? <NativeText style={styles.body}>{result.message}</NativeText> : null}
-          {result.status === "PaymentPending" && result.bookingId ? (
+          {result.status === "PaymentPending" && result.payment && result.bookingId ? (
             <BookingPaymentCard conversationId={conversationId} bookingId={result.bookingId} initial={result.payment} onViewBooking={onViewBooking} />
           ) : null}
         </>
@@ -273,7 +286,7 @@ export function ConfirmationCard({
             )}
           </Pressable>
           {!cancel ? (
-            <Pressable disabled={busy} onPress={() => void requote()}>
+            <Pressable disabled={disabled || busy} onPress={() => void requote()}>
               <Text style={styles.link}>Báo giá lại</Text>
             </Pressable>
           ) : null}
@@ -289,6 +302,7 @@ export const AgentBlocks = memo(function AgentBlocks({
   onChanged,
   onBooked,
   onViewBooking,
+  onContinue,
   disabled = false,
 }: {
   blocks: AssistantBlock[];
@@ -296,11 +310,13 @@ export const AgentBlocks = memo(function AgentBlocks({
   onChanged: () => void;
   onBooked?: (bookingId: number) => void;
   onViewBooking?: (bookingId: number) => void;
+  onContinue?: (content: string) => Promise<void>;
   disabled?: boolean;
 }) {
   return (
     <>
       {blocks.map((block, index) => {
+        if (block.type === "addressCard") return <AssistantAddressCard key={index} data={block.data} conversationId={conversationId} disabled={disabled} onChanged={onChanged} onContinue={onContinue} />;
         if (block.type === "confirmCard")
           return (
             <ConfirmationCard

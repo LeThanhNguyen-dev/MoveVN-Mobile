@@ -3,7 +3,8 @@ import { handoverStyles } from "../components/handoverTheme";
 import ScooterLoading from "@/components/ScooterLoading";
 import ReportBookingViolation from "../components/ReportBookingViolation";
 import { bookingActions } from "../bookingActions";
-import InspectionSummaryLink from "../components/InspectionSummaryLink";
+import BookingHandoverPhases from "../components/BookingHandoverPhases";
+import type { BookingPhaseId } from "../bookingPhases";
 import { goBackOrFallback } from "@/navigation/goBackOrFallback";
 import { checkoutStartDate, parseServerDate } from "../bookingDisplay";
 import BookingPaymentSummary from "../components/BookingPaymentSummary";
@@ -29,7 +30,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
-import { CalendarDays, Camera, CircleCheck, ClipboardCheck, Clock3, KeyRound, MapPin, MessageSquare, PackageCheck, ReceiptText, RotateCcw, Star, TriangleAlert, Wallet, XCircle } from "lucide-react-native";
+import { CalendarDays, CircleCheck, ClipboardCheck, Clock3, KeyRound, MapPin, MessageSquare, PackageCheck, ReceiptText, RotateCcw, Star, TriangleAlert, Wallet, XCircle } from "lucide-react-native";
 import { detailFont as font, useDetailTheme } from "@/features/vehicles/components/detail/detailTheme";
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -51,7 +52,8 @@ import type { BookingResponse, InspectionReportResponse } from "@/features/booki
 import { escrowHoldInfo, formatDateTime, formatMoney, rentalProgress } from "@/features/booking/utils/format";
 import RiskScoreBadge from "@/features/booking/components/RiskScoreBadge";
 import type { DisputeCreatePrefill } from "@/features/disputes/screens/DisputesScreen";
-import ContractBlock from "@/features/contracts/components/ContractBlock";
+import DisputesScreen from "@/features/disputes/screens/DisputesScreen";
+import BookingHelpActions from "../components/BookingHelpActions";
 import ExtensionRequestPanel from "@/features/contracts/components/ExtensionRequestPanel";
 import BookingTimeline from "@/features/booking/components/BookingTimeline";
 import BookingPricingDetails from "@/features/booking/components/BookingPricingDetails";
@@ -94,6 +96,7 @@ export default function OwnerBookingDetailScreen({
   const [dataReady, setDataReady] = useState(false);
   const [booking, setBooking] = useState<BookingResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [disputeOpen, setDisputeOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [reports, setReports] = useState<InspectionReportResponse[]>([]);
   const [bookingReviews, setBookingReviews] = useState<ReviewResponse[]>([]);
@@ -106,6 +109,7 @@ export default function OwnerBookingDetailScreen({
   const [reasonModal, setReasonModal] = useState<null | { mode: "reject" | "cancel" }>(null);
   const [reason, setReason] = useState("");
   const [form, setForm] = useState<"CheckIn" | "CheckOut" | null>(null);
+  const [nextSection, setNextSection] = useState<BookingPhaseId | null>("Contract");
   const [now, setNow] = useState(Date.now());
   const actionLock = useRef(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
@@ -189,6 +193,7 @@ export default function OwnerBookingDetailScreen({
     setReason("");
   }
 
+  if (disputeOpen) return <DisputesScreen role="Owner" initialCreate={{ bookingId }} onBack={() => setDisputeOpen(false)} onExit={() => { setDisputeOpen(false); void load(); }} />;
   if (form && booking) return <InspectionFormScreen booking={booking} reports={reports} type={form}
     onBack={() => setForm(null)} onSaved={() => { setForm(null); void load(); }} />;
 
@@ -239,9 +244,10 @@ export default function OwnerBookingDetailScreen({
 
         {checkOutReport ? <CheckoutEditor booking={booking} report={checkOutReport} initialKm={checkInReport?.odometerKm} onSaved={load} /> : null}
 
-        {actions.confirmReceipt && (
-          <DetailButton icon={CircleCheck} label={t("booking:detail.confirmReceipt")} onPress={() => runAction("receipt", () => confirmReceipt(bookingId, {}).then(() => undefined), t("mobile:ownerBooking.actions.receiptConfirmed"))} disabled={!dataReady || busy !== null} />
-        )}
+        {status === "Returned" && <>
+          {!actions.confirmReceipt && <Text style={styles.hint}>{t("booking:phases.receiptLocked")}</Text>}
+          <DetailButton icon={CircleCheck} label={t("booking:detail.confirmReceipt")} onPress={() => { if (actions.confirmReceipt) void runAction("receipt", () => confirmReceipt(bookingId, {}).then(() => undefined), t("mobile:ownerBooking.actions.receiptConfirmed")); }} disabled={!actions.confirmReceipt || !dataReady || busy !== null} />
+        </>}
 
 
   </>;
@@ -315,24 +321,15 @@ export default function OwnerBookingDetailScreen({
 
         <View style={styles.toolbarRow}>
           <DetailButton variant="ghost" icon={RotateCcw} label={t("mobile:trip.detail.reload")} disabled={busy !== null} onPress={() => void load()} style={styles.toolbarButton} />
-          {onOpenDisputes ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onOpenDisputes({ bookingId: booking.id })}
-              style={({ pressed }) => [styles.disputeButton, pressed && styles.pressed]}
-            >
-              <TriangleAlert color={p.danger} size={15} strokeWidth={2.1} />
-              <Text style={styles.disputeLink}>{t("mobile:trip.detail.dispute")}</Text>
-            </Pressable>
-          ) : null}
         </View>
+        <BookingHelpActions bookingId={booking.id} disabled={busy !== null} onDispute={() => onOpenDisputes ? onOpenDisputes({ bookingId: booking.id }) : setDisputeOpen(true)} />
 
         <View style={styles.statusChips}>
           {booking.escrowStatus === "Held" ? <DetailPill label={t("mobile:trip.detail.escrowHold", { amount: formatMoney(booking.escrowAmount) })} tone="mint" /> : null}
           <RiskScoreBadge score={booking.riskScore} />
         </View>
 
-        <BookingFlowGuide booking={booking} reports={reports} role="Owner" />
+        <BookingFlowGuide booking={booking} reports={reports} role="Owner" nextSection={nextSection} />
 
         {progress && (
           <DetailCard style={styles.progressCard}>
@@ -479,14 +476,9 @@ export default function OwnerBookingDetailScreen({
           />
         )}
 
-        <ContractBlock restricted={!!booking.restrictionCode} bookingStatus={booking.status} bookingId={booking.id} userId={userId} canManage onChanged={() => load()} />
+        <BookingHandoverPhases booking={booking} reports={reports} userId={userId} owner onChanged={() => void load()} onPhaseChange={setNextSection} onOpen={type => navigation.navigate("OwnerBookingHandover", { bookingId, inspectionType: type })} />
         <ExtensionRequestPanel booking={booking} onBookingChanged={() => load()} />
 
-        <DetailCard>
-          <DetailSectionHeader icon={Camera} title={t("mobile:trip.detail.handoverKicker")} subtitle={t("mobile:trip.detail.handoverSectionSubtitle")} />
-          <InspectionSummaryLink booking={booking} type="CheckIn" report={checkInReport} onPress={() => navigation.navigate("OwnerBookingHandover", { bookingId, inspectionType: "CheckIn" })} />
-          <InspectionSummaryLink booking={booking} type="CheckOut" report={checkOutReport} divider onPress={() => navigation.navigate("OwnerBookingHandover", { bookingId, inspectionType: "CheckOut" })} />
-        </DetailCard>
 
         {status === "Completed" && booking.escrowStatus === "Held" ? (
           hold.withinHoldWindow ? (

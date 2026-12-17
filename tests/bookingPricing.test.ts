@@ -58,6 +58,18 @@ describe("bookingPricing", () => {
     expect(isPeriodOverlapping("", "", busy)).toBe(false);
   });
 
+  it("uses the API's hourly availability instead of blocking the occupied calendar day", () => {
+    const busy: BusyPeriod[] = [{
+      type: "booking", startDate: "2030-05-15", endDate: "2030-05-15",
+      startAt: "2030-05-15T09:00:00+07:00", endAt: "2030-05-15T10:00:00+07:00",
+      unavailableFrom: "2030-05-15T08:00:00+07:00", unavailableUntil: "2030-05-15T11:00:00+07:00",
+    }];
+    expect(isPeriodOverlapping("2030-05-15T11:00", "2030-05-15T13:00", busy)).toBe(false);
+    expect(isPeriodOverlapping("2030-05-15T10:59", "2030-05-15T13:00", busy)).toBe(true);
+    expect(isPeriodOverlapping("2030-05-15T07:00", "2030-05-15T08:00", busy)).toBe(false);
+    expect(isPeriodOverlapping("2030-05-15T07:00", "2030-05-15T08:01", busy)).toBe(true);
+  });
+
   it("builds the full price preview like web", () => {
     const vehicle = {
       pricePerDay: 500000,
@@ -73,8 +85,8 @@ describe("bookingPricing", () => {
     expect(preview!.base).toBe(2500000);
     expect(preview!.discPct).toBe(10);
     expect(preview!.discAmt).toBe(250000);
-    // Phi nen tang = 10% x afterDisc (2.250.000), khong tinh voucher/delivery.
-    expect(preview!.fee).toBe(225000);
+    // Phi nen tang = 10% x tien thue sau voucher (2.200.000), khong tinh giao xe.
+    expect(preview!.fee).toBe(220000);
     expect(preview!.total).toBe(2220000);
     expect(preview!.depositPercent).toBe(30);
     expect(preview!.deposit).toBe(666000);

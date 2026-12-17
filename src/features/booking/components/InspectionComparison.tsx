@@ -100,6 +100,7 @@ export default function InspectionComparison({ before, after, embedded = false }
                 setChoosingAngle(false);
               }} style={({ pressed }) => [styles.option, { backgroundColor: current.category === group.category ? theme.brandSoft : theme.surface }, pressed && styles.pressed]}>
               <Text style={[styles.angleValue, { color: current.category === group.category ? theme.brand : theme.text }]}>{t(`inspection.comparison.angles.${group.category}`)}</Text>
+              {!group.before.length || !group.after.length ? <Text style={[styles.count, { color: theme.muted }]}>{t(group.before.length ? "inspection.comparison.before" : "inspection.comparison.after")}</Text> : null}
               {current.category === group.category ? <Check size={18} color={theme.brand} /> : null}
             </Pressable>)}
           </ScrollView>

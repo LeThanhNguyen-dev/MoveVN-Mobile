@@ -1,5 +1,17 @@
 {
   "home": {
+    "finance": {
+      "title": "Tiền cần kiểm tra",
+      "description": "Kiểm tra tiền cọc còn giữ, phụ thu và lệnh chuyển ngân hàng.",
+      "error": "Không tải được cảnh báo đối soát tiền.",
+      "held": "Booking hoàn tất còn giữ cọc thuê",
+      "surcharge": "Booking còn phụ thu chưa thu / chờ xác nhận",
+      "withdrawal": "Lệnh chuyển ngân hàng đang xử lý",
+      "filter": {
+        "EscrowHeld": "Booking hoàn tất còn giữ tiền cọc thuê",
+        "SurchargeOutstanding": "Booking còn phụ thu chưa thu / chờ xác nhận"
+      }
+    },
     "header": {
       "eyebrow": "Không gian chủ xe",
       "title": "Tổng quan chủ xe",

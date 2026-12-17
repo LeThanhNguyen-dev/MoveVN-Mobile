@@ -34,7 +34,7 @@ import {
   validateTrafficFineForm,
   validProofAssets,
 } from "@/features/disputes/components/TrafficFineCreateFields";
-import { disputeFromNotification, isDamageDisputeWindowOpen } from "@/features/disputes/disputeModel";
+import { disputeFromNotification, isDisputeWindowOpen, isDisputeBookingEligible } from "@/features/disputes/disputeModel";
 
 describe("dispute labels", () => {
   it("covers every status and problem type shown in filters", () => {
@@ -73,10 +73,12 @@ describe("traffic fine form", () => {
     expect(parseVietnamDateTime("2026-10-05 14:30")).toBe("2026-10-05T07:30:00.000Z");
     expect(parseVietnamDateTime("2026-10-05")).toBeNull();
     expect(parseVietnamDateTime("not-a-date")).toBeNull();
+    expect(parseVietnamDateTime("2026-02-30 14:30")).toBeNull();
   });
 
   it("validates proof assets like web (1-6 JPG/PNG/WebP under 5MB)", () => {
     expect(validProofAssets([])).toBe(false);
+    expect(validProofAssets([{ uri: "a", name: "a.jpg", mime: "image/jpeg", size: 0 }])).toBe(false);
     expect(validProofAssets([{ uri: "a", name: "a.jpg", mime: "image/jpeg", size: 100 }])).toBe(true);
     expect(validProofAssets([{ uri: "a", name: "a.gif", mime: "image/gif", size: 100 }])).toBe(false);
     expect(validProofAssets([{ uri: "a", name: "a.jpg", mime: "image/jpeg", size: 6 * 1024 * 1024 }])).toBe(false);
@@ -142,9 +144,9 @@ describe("dispute notification deep link", () => {
     expect(disputeFromNotification(JSON.stringify({ targetPath: "/CUSTOMER/DISPUTES?disputeId=9" }))).toBe(9);
   });
 
-  it("ignores staff/admin links because the app has no staff screens", () => {
+  it("keeps web operations links out of the mobile case workspace", () => {
     expect(disputeFromNotification(JSON.stringify({ targetPath: "/staff/disputes?disputeId=44" }))).toBeNull();
-    expect(disputeFromNotification(JSON.stringify({ targetPath: "/admin/disputes?disputeId=44" }))).toBeNull();
+    expect(disputeFromNotification(JSON.stringify({ disputeId: 44, targetPath: "/admin/disputes?disputeId=44" }))).toBeNull();
   });
 
   it("rejects malformed payloads, missing ids and non-positive ids", () => {
@@ -166,16 +168,37 @@ describe("damage dispute window", () => {
   const hours = (value: number) => value * 60 * 60 * 1000;
 
   it("mirrors the backend 48h rule", () => {
-    expect(isDamageDisputeWindowOpen(anchor, at)).toBe(true);
-    expect(isDamageDisputeWindowOpen(anchor, at + hours(47))).toBe(true);
-    expect(isDamageDisputeWindowOpen(anchor, at + hours(48))).toBe(true);
-    expect(isDamageDisputeWindowOpen(anchor, at + hours(48) + 1)).toBe(false);
-    expect(isDamageDisputeWindowOpen(anchor, at - 1)).toBe(false);
+    expect(isDisputeWindowOpen(anchor, at)).toBe(true);
+    expect(isDisputeWindowOpen(anchor, at + hours(47))).toBe(true);
+    expect(isDisputeWindowOpen(anchor, at + hours(48))).toBe(true);
+    expect(isDisputeWindowOpen(anchor, at + hours(48) + 1)).toBe(false);
+    expect(isDisputeWindowOpen(anchor, at - 1)).toBe(false);
   });
 
   it("leaves the decision to the backend when the DTO has no usable completion time", () => {
-    expect(isDamageDisputeWindowOpen(null, at)).toBe(true);
-    expect(isDamageDisputeWindowOpen(undefined, at)).toBe(true);
-    expect(isDamageDisputeWindowOpen("not-a-date", at)).toBe(true);
+    expect(isDisputeWindowOpen(null, at)).toBe(true);
+    expect(isDisputeWindowOpen(undefined, at)).toBe(true);
+    expect(isDisputeWindowOpen("not-a-date", at)).toBe(true);
   });
+});
+
+it("rechecks the selected booking when changing the report type", () => {
+  const active = { status: "InProgress" };
+  expect(isDisputeBookingEligible(active, "TrafficFine")).toBe(true);
+  expect(isDisputeBookingEligible(active, "Payment")).toBe(false);
+  const completed = { status: "Completed", completedAt: "2026-12-01T00:00:00Z" };
+  const now = Date.parse("2026-12-04T00:00:00Z");
+  expect(isDisputeBookingEligible(completed, "Damage", now)).toBe(false);
+  expect(isDisputeBookingEligible(completed, "Other", now)).toBe(false);
+  expect(isDisputeBookingEligible(completed, "TrafficFine", now)).toBe(true);
+  expect(isDisputeBookingEligible({ status: "Returning" }, "Damage", now)).toBe(true);
+});
+
+it.each(["Damage", "Payment", "LateReturn", "Accident", "Other"])("enforces the 48-hour boundary for %s", type => {
+  const returnedAt = "2026-12-01T00:00:00Z";
+  const deadline = Date.parse(returnedAt) + 48 * 3600000;
+  expect(isDisputeBookingEligible({ status: "Returned", returnedAt }, type, deadline)).toBe(true);
+  expect(isDisputeBookingEligible({ status: "Returned", returnedAt }, type, deadline + 1)).toBe(false);
+  expect(isDisputeBookingEligible({ status: "Completed", returnedAt, completedAt: "2026-12-01T01:00:00Z" }, type, deadline + 1)).toBe(true);
+  expect(isDisputeBookingEligible({ status: "Returning", returnedAt }, type, deadline + 1)).toBe(true);
 });

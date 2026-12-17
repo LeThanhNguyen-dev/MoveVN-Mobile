@@ -4,6 +4,18 @@
   "progress": "Đã chụp {{done}}/{{total}} góc gợi ý · {{count}}/20 ảnh",
   "capture": "Chụp ảnh",
   "choose": "Chọn ảnh",
+  "chooseDevice": "Chọn ảnh trên thiết bị",
+  "retake": "Chụp lại",
+  "frame": "KHUNG HƯỚNG DẪN",
+  "frameHint": "Giữ máy ngang · Lấy trọn góc xe",
+  "addAngle": "Thêm ảnh {{angle}}",
+  "editAngle": "Xem hoặc thay ảnh {{angle}}",
+  "referenceAvailable": "Có ảnh lúc nhận",
+  "extraDescription": "Ảnh chi tiết, {{damage}}góc bổ sung",
+  "extraDamage": "hư hỏng hoặc ",
+  "extraLimit": "Tối đa {{count}} ảnh cho mỗi biên bản.",
+  "addExtra": "Thêm ảnh khác",
+  "addDamage": "Thêm ảnh hư hỏng",
   "replace": "Chụp lại / thay ảnh",
   "skip": "Bỏ qua",
   "skipped": "Đã bỏ qua",
@@ -21,9 +33,18 @@
   "loadError": "Không tải được ảnh",
   "retry": "Thử lại",
   "labels": {
-    "Front": "Mặt trước", "Rear": "Mặt sau", "Left": "Bên trái", "Right": "Bên phải",
-    "FrontLeft": "Góc trước trái", "FrontRight": "Góc trước phải", "RearLeft": "Góc sau trái", "RearRight": "Góc sau phải",
-    "Dashboard": "Đồng hồ km / nhiên liệu / pin", "Interior": "Tổng quan nội thất", "Damage": "Trầy xước / hư hỏng", "Other": "Ảnh bổ sung"
+    "Front": "Mặt trước",
+    "Rear": "Mặt sau",
+    "Left": "Bên trái",
+    "Right": "Bên phải",
+    "FrontLeft": "Góc trước trái",
+    "FrontRight": "Góc trước phải",
+    "RearLeft": "Góc sau trái",
+    "RearRight": "Góc sau phải",
+    "Dashboard": "Đồng hồ km / nhiên liệu / pin",
+    "Interior": "Tổng quan nội thất",
+    "Damage": "Trầy xước / hư hỏng",
+    "Other": "Ảnh bổ sung"
   },
   "hints": {
     "Front": "Đứng chính diện, lấy trọn đầu xe, đèn và cản trước.",
@@ -38,5 +59,6 @@
     "Interior": "Chụp tổng quan ghế, bảng điều khiển và tình trạng vệ sinh; thêm ảnh hàng ghế sau nếu cần.",
     "Damage": "Chụp cận cảnh và thêm ảnh rộng để thấy vị trí hư hỏng trên xe.",
     "Other": "Thêm ảnh chi tiết, phụ kiện hoặc vị trí cần ghi nhận."
-  }
+  },
+  "cameraOnly": "Chỉ chụp trực tiếp bằng camera. Không chọn ảnh từ thư viện."
 }

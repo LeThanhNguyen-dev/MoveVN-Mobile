@@ -12,5 +12,28 @@
     "timeoutTitle": "Timed out",
     "errorTitle": "Error",
     "confirmTitle": "Confirm"
+  },
+  "qr": {
+    "depositTitle": "Pay deposit by QR",
+    "extensionTitle": "Pay extension deposit by QR",
+    "topUpTitle": "Top up wallet by QR",
+    "instructions": "Scan this QR code with your banking app and confirm the transfer. MoveVN updates automatically once payment is verified.",
+    "amount": "Payment amount",
+    "codeLabel": "PayOS payment QR code",
+    "expiresIn": "QR code expires in {{time}}",
+    "expired": "This QR code has expired. If you transferred money, check its status before creating another payment.",
+    "noQr": "Reconciling this payment with PayOS. No new QR code is available; please check the payment status.",
+    "bank": "Bank",
+    "accountName": "Account holder",
+    "accountNumber": "Account number",
+    "copyAccount": "Copy account number",
+    "orderCode": "Order code",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Please copy manually.",
+    "waiting": "Waiting for bank confirmation…",
+    "check": "Check payment status",
+    "closeNote": "Closing this window only hides the QR code; it does not cancel the pending payment. Use the QR code to preserve the correct amount and transfer reference.",
+    "success": "Payment verified.",
+    "refunded": "The received funds were returned to your wallet. Please check your wallet history."
   }
 }

@@ -221,11 +221,12 @@ export default function BookingListShell({
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [focusSearch, setFocusSearch] = useState(false);
 
   const sections = useMemo(() => groupBookings(items, variant), [items, variant]);
   const reminder = useMemo(() => buildReminder(items, variant, t), [items, variant, t]);
-  const searchActive = Boolean(search.keyword || search.fromDate || search.toDate);
+  const searchActive = Boolean(search.keyword || search.fromDate || search.toDate || search.dateBasis !== "RentalPeriod" || search.vehicleType || search.depositStatus);
+  const filtersActive = Boolean(status || searchActive);
 
   const stat =
     variant === "owner"
@@ -235,7 +236,18 @@ export default function BookingListShell({
 
   const customFilter = PRIMARY_FILTERS.some((f) => f.key === status)
     ? null
-    : BOOKING_STATUS_FILTERS.find((f) => f.key === status)?.label ?? null;
+    : status === "ReturnQueue" ? t("mobile:bookingList.filterStatus.returnQueue")
+      : BOOKING_STATUS_FILTERS.find((f) => f.key === status)?.label ?? null;
+
+  const activeFilterSummary = [
+    search.keyword ? `${t("mobile:bookingList.search.field")}: ${search.keyword}` : "",
+    status ? (customFilter ?? BOOKING_STATUS_FILTERS.find(item => item.key === status)?.label ?? status) : "",
+    search.vehicleType ? t(search.vehicleType === "Car" ? "mobile:bookingList.search.car" : "mobile:bookingList.search.motorbike") : "",
+    search.depositStatus ? t(`mobile:bookingList.search.deposit${search.depositStatus}`) : "",
+    search.fromDate || search.toDate || search.dateBasis !== "RentalPeriod"
+      ? `${t(`mobile:bookingList.dateBasis.${search.dateBasis}`)} · ${search.fromDate || "…"} ${search.fromTime} → ${search.toDate || "…"} ${search.toTime}`
+      : "",
+  ].filter(Boolean).join(" · ");
 
   const isOwner = variant === "owner";
   const title = t(isOwner ? "mobile:bookingList.titles.ownerBookings" : "mobile:bookingList.titles.customerTrips");
@@ -267,20 +279,20 @@ export default function BookingListShell({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("booking:list.searchLabel")}
-            onPress={() => setSearchOpen(true)}
+            onPress={() => { setFocusSearch(true); setFilterOpen(true); }}
             style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
           >
             <Search color={theme.text} size={17} strokeWidth={2.2} />
-            {searchActive ? <View style={styles.iconDot} /> : null}
+            {filtersActive ? <View style={styles.iconDot} /> : null}
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("mobile:bookingList.a11y.statusFilter")}
-            onPress={() => setFilterOpen(true)}
+            onPress={() => { setFocusSearch(false); setFilterOpen(true); }}
             style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
           >
             <SlidersHorizontal color={theme.text} size={17} strokeWidth={2.2} />
-            {status ? <View style={styles.iconDot} /> : null}
+            {filtersActive ? <View style={styles.iconDot} /> : null}
           </Pressable>
         </View>
       </View>
@@ -330,7 +342,10 @@ export default function BookingListShell({
           return (
             <Pressable
               key={f.key || "all"}
-              onPress={() => onStatusChange(f.key)}
+              onPress={() => {
+                if (search.dateBasis === "RecordedRental" && f.key) onSearchChange({ ...search, dateBasis: "RentalPeriod" });
+                onStatusChange(f.key);
+              }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               style={[styles.chip, active && styles.chipActive]}
@@ -340,7 +355,7 @@ export default function BookingListShell({
           );
         })}
         <Pressable
-          onPress={() => setFilterOpen(true)}
+          onPress={() => { setFocusSearch(false); setFilterOpen(true); }}
           accessibilityRole="button"
           accessibilityLabel={t("mobile:bookingList.a11y.openStatusFilter")}
           style={[styles.chip, styles.filterChip, customFilter !== null && styles.chipActive]}
@@ -356,16 +371,12 @@ export default function BookingListShell({
         </Pressable>
       </ScrollView>
 
-      {searchActive ? (
+      {filtersActive ? (
         <View style={styles.searchTag}>
           <Search color={theme.brand} size={12} strokeWidth={2.2} />
-          <AppText numberOfLines={1} style={styles.searchTagText}>
-            {search.keyword
-              ? search.keyword
-              : `${search.fromDate || "…"} → ${search.toDate || "…"}`}
-          </AppText>
+          <AppText numberOfLines={2} style={styles.searchTagText}>{activeFilterSummary}</AppText>
           <Pressable
-            onPress={() => onSearchChange(EMPTY_SEARCH)}
+            onPress={() => { onSearchChange(EMPTY_SEARCH); onStatusChange(""); }}
             accessibilityRole="button"
             accessibilityLabel={t("mobile:bookingList.a11y.clearSearch")}
             hitSlop={8}
@@ -459,7 +470,7 @@ export default function BookingListShell({
       />
 
       <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
-        <View style={styles.modalRoot}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.modalRoot}>
           <Pressable
             style={StyleSheet.absoluteFill}
             accessibilityRole="button"
@@ -484,76 +495,20 @@ export default function BookingListShell({
                 <X color={theme.muted} size={18} strokeWidth={2.2} />
               </Pressable>
             </View>
-            <View style={styles.sheetChips}>
-              {BOOKING_STATUS_FILTERS.map((f) => {
-                const active = status === f.key;
-                return (
-                  <Pressable
-                    key={f.key || "all"}
-                    onPress={() => {
-                      onStatusChange(f.key);
-                      setFilterOpen(false);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={[styles.sheetChip, active && styles.sheetChipActive]}
-                  >
-                    <AppText style={[styles.sheetChipText, active && styles.sheetChipTextActive]}>{f.label}</AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Pressable
-              onPress={() => {
-                onStatusChange("");
-                setFilterOpen(false);
-              }}
-              style={styles.sheetReset}
-            >
-              <AppText style={styles.sheetResetText}>{t("mobile:bookingList.filterSheet.reset")}</AppText>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal visible={searchOpen} transparent animationType="slide" onRequestClose={() => setSearchOpen(false)}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={styles.modalRoot}
-        >
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityRole="button"
-            accessibilityLabel={t("mobile:bookingList.a11y.closeSearch")}
-            onPress={() => setSearchOpen(false)}
-          />
-          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 10 }]}>
-            <View style={styles.grabber} />
-            <View style={styles.sheetHead}>
-              <View style={styles.sheetHeadCopy}>
-                <AppText display style={styles.sheetTitle}>
-                  {t(isOwner ? "mobile:bookingList.searchSheet.titleOwner" : "mobile:bookingList.searchSheet.titleCustomer")}
-                </AppText>
-                <AppText style={styles.sheetSub}>{t("mobile:bookingList.searchSheet.subtitle")}</AppText>
-              </View>
-              <Pressable
-                onPress={() => setSearchOpen(false)}
-                accessibilityRole="button"
-                accessibilityLabel={t("common:closeAction")}
-                style={styles.sheetClose}
-              >
-                <X color={theme.muted} size={18} strokeWidth={2.2} />
-              </Pressable>
-            </View>
-            {searchOpen ? (
+            {filterOpen ? <ScrollView style={styles.searchScroll} nestedScrollEnabled keyboardShouldPersistTaps="always" showsVerticalScrollIndicator={false}>
               <BookingSearchFilters
                 initial={search}
-                onApply={(filters) => {
+                initialStatus={status}
+                initialFocus={focusSearch}
+                variant={variant}
+                onApply={(filters, nextStatus) => {
+                  onStatusChange(nextStatus);
                   onSearchChange(filters);
-                  setSearchOpen(false);
+                  setFocusSearch(false);
+                  setFilterOpen(false);
                 }}
               />
-            ) : null}
+            </ScrollView> : null}
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -733,6 +688,7 @@ const createStyles = (theme: Theme) =>
     pressed: { opacity: 0.78 },
     modalRoot: { flex: 1, justifyContent: "flex-end", backgroundColor: theme.overlay },
     sheet: {
+      maxHeight: "92%",
       backgroundColor: theme.background,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
@@ -742,6 +698,7 @@ const createStyles = (theme: Theme) =>
       paddingTop: 10,
       gap: 12,
     },
+    searchScroll: { flexShrink: 1 },
     grabber: { width: 34, height: 4, borderRadius: 2, backgroundColor: theme.border, alignSelf: "center" },
     sheetHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
     sheetHeadCopy: { flex: 1, minWidth: 0 },
