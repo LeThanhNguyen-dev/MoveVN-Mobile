@@ -63,6 +63,17 @@ describe("booking tour store", () => {
     expect(useBookingTour.getState().step).toBeNull();
   });
 
+  it("does not reopen an account tour after logout while its storage read is pending", async () => {
+    const storageModule = await import("@/services/deviceStorage");
+    let resolve!: (value: string | null) => void;
+    vi.mocked(storageModule.getItemAsync).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    const starting = useBookingTour.getState().autoStart(7);
+    useBookingTour.setState({ userId: null, step: null });
+    resolve(null);
+    await starting;
+    expect(useBookingTour.getState()).toMatchObject({ userId: null, step: null });
+  });
+
   it("next đi qua đủ 11 bước rồi lưu cờ đã xem", async () => {
     act(() => {
       useBookingTour.getState().start(7);

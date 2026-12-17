@@ -41,7 +41,7 @@ export default function LoginScreen({ navigation, route }: Props) {
     finally { setBusy(false); }
   };
   return <AuthScreenLayout><View style={styles.stack}>
-    <AuthScreenHeader description={t("auth:login.description")} title={t("auth:login.title")} />
+    <AuthScreenHeader description={t("auth:login.description")} onBack={() => navigation.popTo("Guest")} title={t("auth:login.title")} />
     {route.params?.notice ? <AuthNotice message={route.params.notice} /> : null}{error ? <AuthNotice error message={error} /> : null}
     <AuthField autoComplete="email" editable={!busy} icon={<Mail color={theme.muted} size={19} />} keyboardType="email-address" label={t("auth:fields.email")} onChangeText={setEmail} placeholder={t("auth:placeholders.email")} value={email} />
     <AuthField autoComplete="current-password" editable={!busy} icon={<LockKeyhole color={theme.muted} size={19} />} label={t("auth:fields.password")} onChangeText={setPassword} password placeholder={t("auth:placeholders.password")} value={password} />
@@ -51,6 +51,7 @@ export default function LoginScreen({ navigation, route }: Props) {
     <View style={styles.divider}><View style={styles.line} /><AppText style={styles.dividerText}>{t("mobile:auth.flow.or")}</AppText><View style={styles.line} /></View>
     <Pressable onPress={() => navigation.navigate("Register")}><AppText style={styles.bottom}>{t("auth:login.noAccount")} <AppText style={styles.link}>{t("auth:login.registerNow")}</AppText></AppText></Pressable>
     <Pressable onPress={() => navigation.navigate("VerifyEmail", { email, purpose: "VerifyEmail" })}><AppText style={styles.mutedCenter}>{t("auth:verify.title")}</AppText></Pressable>
+    <Pressable accessibilityRole="button" onPress={() => navigation.popTo("Guest")}><AppText style={styles.linkCenter}>{t("mobile:guest.continueBrowsing")}</AppText></Pressable>
   </View></AuthScreenLayout>;
 }
 

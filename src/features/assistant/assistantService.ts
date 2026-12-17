@@ -61,6 +61,7 @@ export type AssistantAnswer = {
   content: string;
   replyLocale?: AssistantLocale;
   rentalPeriod?: { startAt?: string; endAt?: string };
+  rentalPeriodIsSnapshot?: boolean;
   sources: AssistantSource[];
   cards: {
     name: string;

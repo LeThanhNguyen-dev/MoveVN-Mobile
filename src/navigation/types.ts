@@ -1,6 +1,8 @@
 import type { ContractSummary } from "@/features/contracts/types";
 
 export type AuthStackParamList = {
+  Guest: undefined;
+  Support: undefined;
   Login: { notice?: string } | undefined;
   Register: undefined;
   OwnerRegister: undefined;

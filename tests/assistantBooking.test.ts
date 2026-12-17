@@ -127,7 +127,8 @@ it("requires separate consent before confirming an increased price", async () =>
   expect(button("Xác nhận đặt xe").props.disabled).toBe(false);
   await press("Xác nhận đặt xe");
   expect(mocks.confirm).toHaveBeenCalledWith("token", true);
-  expect(button("Lấy đường dẫn thanh toán")).toBeDefined();
+  expect(JSON.stringify(tree.toJSON())).toContain("chủ xe duyệt");
+  expect(mocks.payment).not.toHaveBeenCalled();
 });
 
 it("keeps expired or superseded confirmations inert", async () => {
@@ -135,6 +136,102 @@ it("keeps expired or superseded confirmations inert", async () => {
   expect(button("Xác nhận đặt xe").props.disabled).toBe(true);
   await press("Xác nhận đặt xe");
   expect(mocks.confirm).not.toHaveBeenCalled();
+});
+
+it("keeps requote on a superseded card inert even when its press callback is invoked", async () => {
+  await render(React.createElement(ConfirmationCard, { conversationId: "c", proposal: draft(), disabled: true }));
+  expect(button("Báo giá lại").props.disabled).toBe(true);
+  await press("Báo giá lại");
+  expect(mocks.get).not.toHaveBeenCalled();
+  expect(mocks.prepare).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["missing draft", null],
+  ["different draft", draft({ draftId: "other" })],
+  ["newer version", draft({ version: 2 })],
+  ["created booking", draft({ bookingId: 9 })],
+])("does not requote a card against a %s", async (_label, latest) => {
+  mocks.get.mockResolvedValue(latest);
+  await render(React.createElement(ConfirmationCard, { conversationId: "c", proposal: draft() }));
+  await press("Báo giá lại");
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect(JSON.stringify(tree.toJSON())).toContain("tin nhắn mới nhất");
+});
+
+it("requotes the matching draft once and retains its local quote across same-token history refreshes", async () => {
+  const original = draft();
+  const changed = vi.fn();
+  mocks.prepare.mockResolvedValue(draft({ version: 2, confirmToken: "refreshed-token", quote: { ...quote, total: 1200000 } }));
+  await render(React.createElement(ConfirmationCard, { conversationId: "c", proposal: original, onChanged: changed }));
+  await press("Báo giá lại");
+  expect(mocks.prepare).toHaveBeenCalledExactlyOnceWith("c", original.version);
+  expect(changed).toHaveBeenCalledTimes(1);
+  await act(async () => tree.update(React.createElement(ConfirmationCard, { conversationId: "c", proposal: { ...original }, onChanged: changed })));
+  expect(JSON.stringify(tree.toJSON())).toContain("1.200.000");
+  mocks.confirm.mockResolvedValue({ status: "PaymentPending", bookingId: 9 });
+  await press("Xác nhận đặt xe");
+  expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith("refreshed-token", false);
+});
+
+it.each(["disabled", "replaced"])("skips preparing a draft when the card is %s during its draft read", async mode => {
+  let finish!: (value: BookingDraft) => void;
+  const changed = vi.fn();
+  const original = draft();
+  mocks.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await render(React.createElement(ConfirmationCard, { conversationId: "c", proposal: original, onChanged: changed }));
+  await press("Báo giá lại");
+  await act(async () => tree.update(React.createElement(ConfirmationCard, {
+    conversationId: "c", proposal: mode === "replaced" ? draft({ version: 2, confirmToken: "replacement" }) : original,
+    disabled: mode === "disabled", onChanged: changed,
+  })));
+  await act(async () => finish(original));
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect(changed).not.toHaveBeenCalled();
+});
+
+it("does not prepare a new quote after the old confirmation card unmounts", async () => {
+  let finish!: (value: BookingDraft) => void;
+  const changed = vi.fn();
+  const original = draft();
+  mocks.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await render(React.createElement(ConfirmationCard, { conversationId: "c", proposal: original, onChanged: changed }));
+  await press("Báo giá lại");
+  await act(async () => tree.update(React.createElement(React.Fragment)));
+  await act(async () => finish(original));
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect(changed).not.toHaveBeenCalled();
+});
+
+it.each(["disabled", "replaced"])("ignores a prepared quote when the card becomes %s while it is loading", async mode => {
+  let finish!: (value: BookingDraft) => void;
+  const changed = vi.fn();
+  const original = draft();
+  mocks.prepare.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await render(React.createElement(ConfirmationCard, { conversationId: "c", proposal: original, onChanged: changed }));
+  await press("Báo giá lại");
+  expect(mocks.prepare).toHaveBeenCalledExactlyOnceWith("c", 1);
+  await act(async () => tree.update(React.createElement(ConfirmationCard, {
+    conversationId: "c", proposal: mode === "replaced" ? draft({ version: 2, confirmToken: "replacement" }) : original,
+    disabled: mode === "disabled", onChanged: changed,
+  })));
+  await act(async () => finish(draft({ version: 3, confirmToken: "stale-result", quote: { ...quote, total: 9876543 } })));
+  expect(JSON.stringify(tree.toJSON())).not.toContain("9.876.543");
+  expect(changed).not.toHaveBeenCalled();
+});
+
+it("preserves price consent on same-token history reads and clears it when the proposal token changes", async () => {
+  const original = draft({ previousTotal: 900000 });
+  await render(React.createElement(ConfirmationCard, { conversationId: "c", proposal: original }));
+  await act(async () => tree.root.findByProps({ accessibilityRole: "checkbox" }).props.onPress());
+  await act(async () => tree.update(React.createElement(ConfirmationCard, { conversationId: "c", proposal: { ...original } })));
+  expect(button("Xác nhận đặt xe").props.disabled).toBe(false);
+  mocks.confirm.mockRejectedValueOnce(new Error("expired"));
+  await press("Xác nhận đặt xe");
+  expect(JSON.stringify(tree.toJSON())).toContain("Xác nhận đã hết hạn");
+  await act(async () => tree.update(React.createElement(ConfirmationCard, { conversationId: "c", proposal: { ...original, confirmToken: "replacement" } })));
+  expect(button("Xác nhận đặt xe").props.disabled).toBe(true);
+  expect(JSON.stringify(tree.toJSON())).not.toContain("Xác nhận đã hết hạn");
 });
 
 it("keeps cancellation confirmation separate from booking payment", async () => {

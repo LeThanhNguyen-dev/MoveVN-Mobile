@@ -13,6 +13,7 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("react-native", () => ({
   View: "View",
+  processColor: () => 0xffa16af1,
   StyleSheet: { create: (styles: unknown) => styles },
   AccessibilityInfo: {
     isReduceMotionEnabled: () => Promise.resolve(native.reduced),
@@ -36,6 +37,11 @@ vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light }) }
 
 import AssistantMascot from "@/features/assistant/components/AssistantMascot";
 import { createAssistantTheme } from "@/features/assistant/assistantTheme";
+// Load the installed parser at runtime without typechecking its source as app code.
+const gradientModule = "react-native-svg/src/lib/extract/extractGradient";
+const { default: extractGradient } = await import(gradientModule) as {
+  default: (props: Record<string, unknown>, ref: null) => { gradient: number[] } | null;
+};
 
 let tree: ReactTestRenderer | undefined;
 beforeEach(() => { vi.clearAllMocks(); native.reduced = false; native.currentState = "active"; native.preference = null; native.app = null; });
@@ -66,6 +72,19 @@ it("runs decorative motion on the native driver without blocking list interactio
   await render();
   expect(native.start).toHaveBeenCalledOnce();
   for (const [options] of native.timing.mock.calls) expect(options).toMatchObject({ useNativeDriver: true, isInteraction: false });
+});
+
+it("keeps the mascot gradient stops at their intended positions without SVG warnings", async () => {
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    await render();
+    const gradients = tree!.root.findAllByType("LinearGradient" as never).map(node =>
+      extractGradient(node.props, null)!.gradient.filter((_value, index) => index % 2 === 0));
+    expect(gradients).toEqual([[0, 0.48, 1], [0, 1]]);
+    expect(warning).not.toHaveBeenCalled();
+  } finally {
+    warning.mockRestore();
+  }
 });
 
 it("honors reduce motion initially and when the device setting changes", async () => {

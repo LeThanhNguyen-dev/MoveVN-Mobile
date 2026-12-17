@@ -1,4 +1,53 @@
 {
+  "guest": {
+    "login": "Đăng nhập",
+    "register": "Tạo tài khoản",
+    "continueBrowsing": "Tiếp tục khám phá xe",
+    "bookingLogin": "Đăng nhập để tiếp tục đặt xe này. Xe và thời gian thuê bạn đã chọn sẽ được giữ lại.",
+    "promotionLogin": "Đăng nhập để nhận và lưu ưu đãi vào ví voucher của bạn.",
+    "supportLogin": "Đăng nhập để gửi và theo dõi yêu cầu hỗ trợ của bạn.",
+    "promotionsIntro": "Khám phá ưu đãi và điều kiện áp dụng. Đăng nhập khi bạn muốn nhận mã vào ví voucher.",
+    "support": "Hướng dẫn thuê xe & câu hỏi thường gặp",
+    "policies": "Chính sách & điều khoản",
+    "darkMode": "Giao diện tối",
+    "benefitsTitle": "Bắt đầu hành trình cùng MoveVN",
+    "promotions": {
+      "sortLatest": "Mới nhất",
+      "sortEnding": "Sắp hết hạn",
+      "ctaClaim": "Nhận ưu đãi",
+      "loadError": "Chưa tải được ưu đãi. Vui lòng thử lại.",
+      "filterAll": "Tất cả",
+      "filterCar": "Ô tô",
+      "filterMotorbike": "Xe máy",
+      "expiring": "Sắp hết hạn",
+      "filteringExpiring": "Ưu đãi sắp hết hạn",
+      "activeTitle": "Ưu đãi đang áp dụng",
+      "searchPlaceholder": "Tìm theo tên hoặc mã ưu đãi",
+      "emptyTitle": "Chưa có ưu đãi đang áp dụng",
+      "emptyDescription": "Hãy quay lại sau để khám phá các chương trình khuyến mãi mới.",
+      "exploreVouchers": "Đăng nhập để khám phá ví voucher",
+      "selectHint": "Chọn ưu đãi để xem chi tiết và điều kiện áp dụng.",
+      "noMatchTitle": "Không có ưu đãi phù hợp",
+      "noMatchDescription": "Thử thay đổi từ khóa hoặc bộ lọc."
+    },
+    "benefits": {
+      "browse": "Tìm xe, xem giá và đánh giá ngay cả khi chưa đăng nhập.",
+      "book": "Tạo tài khoản để đặt xe và nhận ưu đãi phù hợp.",
+      "manage": "Quản lý chuyến đi và trao đổi với chủ xe sau khi đăng nhập."
+    },
+    "account": {
+      "title": "Chào mừng bạn đến MoveVN",
+      "description": "Khám phá xe tự lái cho hành trình của bạn. Đăng nhập hoặc tạo tài khoản khi bạn sẵn sàng đặt xe."
+    },
+    "trips": {
+      "title": "Chuyến đi của bạn bắt đầu từ đây",
+      "description": "Đăng nhập để xem đơn thuê, theo dõi chuyến đi và quản lý lịch nhận – trả xe. Bạn vẫn có thể tìm và xem xe trước."
+    },
+    "messages": {
+      "title": "Kết nối trong hành trình thuê xe",
+      "description": "Đăng nhập để xem tin nhắn và trao đổi với chủ xe về chuyến thuê của bạn."
+    }
+  },
   "navigation": {
     "trips": "Chuyến đi",
     "deals": "Ưu đãi",

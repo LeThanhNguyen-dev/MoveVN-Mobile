@@ -32,8 +32,8 @@ type VehicleFilter = "All" | "Car" | "Motorbike";
 type SortOrder = "latest" | "ending";
 
 const SORT_OPTIONS: { value: SortOrder; labelKey: string }[] = [
-  { value: "latest", labelKey: "promo:promotions.sortLatest" },
-  { value: "ending", labelKey: "promo:promotions.sortEnding" },
+  { value: "latest", labelKey: "mobile:guest.promotions.sortLatest" },
+  { value: "ending", labelKey: "mobile:guest.promotions.sortEnding" },
 ];
 
 function toDetailSlide(p: Promotion): PromotionDetailSlide {
@@ -45,7 +45,7 @@ function toDetailSlide(p: Promotion): PromotionDetailSlide {
     code: p.code,
     popupTitle: p.name,
     popupDescription: p.description ?? null,
-    popupCtaLabel: i18n.t("promo:promotions.ctaClaim"),
+    popupCtaLabel: i18n.t("mobile:guest.promotions.ctaClaim"),
     promotionName: p.name,
     discountType: p.discountType,
     discountValue: p.discountValue,
@@ -79,7 +79,7 @@ function toCardData(p: Promotion): VoucherCardData {
   };
 }
 
-export default function CustomerPromotionsScreen() {
+export default function CustomerPromotionsScreen({ onRequireLogin }: { onRequireLogin?: () => void }) {
   const navigation = useNavigation<DealsNav>();
   const { theme } = useTheme();
   const { t } = useTranslation();
@@ -93,6 +93,7 @@ export default function CustomerPromotionsScreen() {
   const [expiringOnly, setExpiringOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>("latest");
   const [selected, setSelected] = useState<PromotionDetailSlide | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,7 +105,7 @@ export default function CustomerPromotionsScreen() {
         setItems(Array.isArray(promos) ? promos : []);
       })
       .catch(() => {
-        if (!cancelled) setError(i18n.t("promo:promotions.loadError"));
+        if (!cancelled) setError(i18n.t("mobile:guest.promotions.loadError"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -112,7 +113,7 @@ export default function CustomerPromotionsScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   const carCount = useMemo(
     () => items.filter((p) => p.vehicleType === "Car" || p.vehicleType === "All").length,
@@ -154,19 +155,20 @@ export default function CustomerPromotionsScreen() {
   const handleSheetCta = useCallback(
     (promotionId: number) => {
       setSelected(null);
-      navigation.navigate("VoucherHunt", { promotionId });
+      if (onRequireLogin) onRequireLogin();
+      else navigation.navigate("VoucherHunt", { promotionId });
     },
-    [navigation],
+    [navigation, onRequireLogin],
   );
 
   const filters = useMemo(
     () => [
-      { value: "All", label: t("promo:promotions.filterAll"), count: items.length },
-      { value: "Car", label: t("promo:promotions.filterCar"), count: carCount },
-      { value: "Motorbike", label: t("promo:promotions.filterMotorbike"), count: motorbikeCount },
+      { value: "All", label: t("mobile:guest.promotions.filterAll"), count: items.length },
+      { value: "Car", label: t("mobile:guest.promotions.filterCar"), count: carCount },
+      { value: "Motorbike", label: t("mobile:guest.promotions.filterMotorbike"), count: motorbikeCount },
       {
         value: "expiring",
-        label: t("promo:promotions.expiring"),
+        label: t("mobile:guest.promotions.expiring"),
         count: expiringCount,
         tone: "amber" as const,
       },
@@ -192,8 +194,8 @@ export default function CustomerPromotionsScreen() {
   }, []);
 
   const sectionTitle = useMemo(() => {
-    if (expiringOnly) return t("promo:promotions.filteringExpiring");
-    return t("promo:promotions.activeTitle");
+    if (expiringOnly) return t("mobile:guest.promotions.filteringExpiring");
+    return t("mobile:guest.promotions.activeTitle");
   }, [expiringOnly, t]);
 
   return (
@@ -207,12 +209,12 @@ export default function CustomerPromotionsScreen() {
           {t("mobile:voucher.nav.promotions")}
         </AppText>
 
-        <DealsSegmentedNav />
+        {onRequireLogin ? <AppText style={styles.sectionDesc}>{t("mobile:guest.promotionsIntro")}</AppText> : <DealsSegmentedNav />}
 
         <DealsFilterBar
           search={search}
           onSearchChange={setSearch}
-          searchPlaceholder={t("promo:promotions.searchPlaceholder")}
+          searchPlaceholder={t("mobile:guest.promotions.searchPlaceholder")}
           filters={filters}
           activeFilter={activeFilter}
           onFilterChange={handleFilterChange}
@@ -228,6 +230,9 @@ export default function CustomerPromotionsScreen() {
         ) : error ? (
           <View style={styles.errorBox}>
             <AppText style={styles.errorText}>{error}</AppText>
+            <Pressable accessibilityRole="button" onPress={() => setReloadKey(value => value + 1)} style={styles.emptyLinkTouch}>
+              <AppText style={styles.emptyLink}>{t("common:retry")}</AppText>
+            </Pressable>
           </View>
         ) : items.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -235,17 +240,17 @@ export default function CustomerPromotionsScreen() {
               <Sparkles color={theme.brand} size={26} />
             </View>
             <AppText display style={styles.emptyTitle}>
-              {t("promo:promotions.emptyTitle")}
+              {t("mobile:guest.promotions.emptyTitle")}
             </AppText>
             <AppText style={styles.emptyDesc}>
-              {t("promo:promotions.emptyDescription")}
+              {t("mobile:guest.promotions.emptyDescription")}
             </AppText>
             <Pressable
-              onPress={() => navigation.navigate("VoucherHunt")}
+              onPress={() => onRequireLogin ? onRequireLogin() : navigation.navigate("VoucherHunt")}
               style={styles.emptyLinkTouch}
             >
               <AppText style={styles.emptyLink}>
-                {t("promo:promotions.exploreVouchers")} →
+                {t("mobile:guest.promotions.exploreVouchers")} →
               </AppText>
             </Pressable>
           </View>
@@ -261,17 +266,17 @@ export default function CustomerPromotionsScreen() {
                 </View>
               </View>
               <AppText style={styles.sectionDesc}>
-                {t("promo:promotions.selectHint")}
+                {t("mobile:guest.promotions.selectHint")}
               </AppText>
             </View>
 
             {filtered.length === 0 ? (
               <View style={styles.emptyBox}>
                 <AppText display style={styles.emptyTitle}>
-                  {t("promo:promotions.noMatchTitle")}
+                  {t("mobile:guest.promotions.noMatchTitle")}
                 </AppText>
                 <AppText style={styles.emptyDesc}>
-                  {t("promo:promotions.noMatchDescription")}
+                  {t("mobile:guest.promotions.noMatchDescription")}
                 </AppText>
               </View>
             ) : (

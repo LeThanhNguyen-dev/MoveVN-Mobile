@@ -37,10 +37,10 @@ const AssistantMascot = memo(function AssistantMascot({
     <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
       <Defs>
         <LinearGradient id={`${id}shell`} x1="20" y1="15" x2="85" y2="90" gradientUnits="userSpaceOnUse">
-          <Stop stopColor="#CDB4FF"/><Stop offset=".48" stopColor="#A16AF1"/><Stop offset="1" stopColor="#7542D1"/>
+          <Stop offset={0} stopColor="#CDB4FF"/><Stop offset={0.48} stopColor="#A16AF1"/><Stop offset={1} stopColor="#7542D1"/>
         </LinearGradient>
         <LinearGradient id={`${id}face`} x1="31" y1="34" x2="74" y2="71" gradientUnits="userSpaceOnUse">
-          <Stop stopColor="#342153"/><Stop offset="1" stopColor="#211632"/>
+          <Stop offset={0} stopColor="#342153"/><Stop offset={1} stopColor="#211632"/>
         </LinearGradient>
       </Defs>
       <Ellipse cx="50" cy="92" rx="24" ry="4" fill="#8255C8" opacity=".12"/>
