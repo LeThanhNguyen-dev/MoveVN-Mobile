@@ -1,13 +1,37 @@
 import { CommonActions, StackActions, StackRouter } from "@react-navigation/routers";
 import { describe, expect, it } from "vitest";
 import { goBackOrFallback } from "@/navigation/goBackOrFallback";
+import type { TripsStackParamList } from "@/navigation/types";
+
+it.each(["ExploreMain", "FavoriteVehicles"])("opens the created trip after checkout from %s", origin => {
+  const checkout = StackRouter({ initialRouteName: origin });
+  const config = { routeNames: [origin, "VehicleDetail", "CreateBooking"], routeParamList: {}, routeGetIdList: {} };
+  const form = checkout.getRehydratedState({
+    routes: [
+      { name: origin },
+      { name: "VehicleDetail", params: { vehicleId: 7 } },
+      { name: "CreateBooking", params: { vehicleId: 7 } },
+    ],
+  }, config);
+
+  const trips = StackRouter({ initialRouteName: "TripDetail" });
+  const routes: Record<keyof TripsStackParamList, boolean> = {
+    TripList: true, TripDetail: true, TripHandover: true, TripPlayback: true, BookingWallet: true,
+    TripVehicleDetail: true, BookingUserProfile: true, BookingChat: true, ContractDetail: true,
+  };
+  const next = trips.getStateForRouteNamesChange(form, {
+    routeNames: Object.keys(routes), routeParamList: { TripDetail: { bookingId: 42 } },
+    routeGetIdList: {}, routeKeyChanges: [],
+  });
+  expect(next.routes).toMatchObject([{ name: "TripDetail", params: { bookingId: 42 } }]);
+});
 
 describe.each([
   ["TripList", "TripDetail"],
   ["OwnerBookingList", "OwnerBookingDetail"],
   ["ExploreMain", "VehicleDetail"],
   ["FavoriteVehicles", "VehicleDetail"],
-  ["TripList", "VehicleDetail"],
+  ["TripList", "TripVehicleDetail"],
   ["OwnerBookingList", "VehicleDetail"],
 ])("booking back navigation: %s", (list, detail) => {
   function stack(initialRouteName: string) {

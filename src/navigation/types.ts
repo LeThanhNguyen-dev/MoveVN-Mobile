@@ -53,7 +53,8 @@ export type TripsStackParamList = {
   TripHandover: { bookingId: number; inspectionType: "CheckIn" | "CheckOut" };
   TripPlayback: { bookingId: number; vehicleName?: string; live?: boolean };
   BookingWallet: undefined;
-  VehicleDetail: { vehicleId: number; startDate?: string; endDate?: string };
+  // A shared route name would keep the previous vehicle screen when switching stacks after checkout.
+  TripVehicleDetail: ExploreStackParamList["VehicleDetail"];
   BookingUserProfile: { userId: number };
   BookingChat: { bookingId: number };
   ContractDetail: { contract: ContractSummary };
