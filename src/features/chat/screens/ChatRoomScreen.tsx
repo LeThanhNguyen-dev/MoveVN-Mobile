@@ -264,8 +264,8 @@ export default function ChatRoomScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
+      behavior="padding"
+      keyboardVerticalOffset={insets.top}
       style={{ flex: 1, backgroundColor: theme.background }}
     >
       <View style={[styles.header, { borderColor: theme.border, backgroundColor: theme.surface }]}>

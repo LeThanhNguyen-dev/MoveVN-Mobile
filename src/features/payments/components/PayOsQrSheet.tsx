@@ -4,6 +4,7 @@ import type { ViewInstance } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 import QRCode from "react-native-qrcode-svg";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { CheckCircle2, Copy, ExternalLink, Landmark, Lightbulb, TriangleAlert, X } from "lucide-react-native";
 import AppText from "@/components/AppText";
 import { formatMoney } from "@/features/booking/bookingDisplay";
@@ -142,8 +143,8 @@ export default function PayOsQrSheet({
         onClose();
       }}
     >
-      <View style={styles.screen}>
-        <View style={styles.header}>
+      <SafeAreaProvider style={styles.screen}>
+        <SafeAreaView edges={["top"]} style={styles.header}>
           <AppText display style={styles.headerTitle}>{data?.title ?? t("mobile:wallet.payment.title")}</AppText>
           <Pressable
             onPress={onClose}
@@ -152,7 +153,7 @@ export default function PayOsQrSheet({
           >
             <X color={theme.text} size={20} />
           </Pressable>
-        </View>
+        </SafeAreaView>
 
         {data ? (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -325,7 +326,7 @@ export default function PayOsQrSheet({
         ) : null}
 
         {tourStep === "payment" ? <TourOverlay step="payment" anchorRef={qrCardRef} /> : null}
-      </View>
+      </SafeAreaProvider>
     </Modal>
   );
 }
