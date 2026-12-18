@@ -3,6 +3,14 @@ import type { BusyPeriod } from "../types";
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
+export function isPickupTooSoon(value: string, now = Date.now()): boolean {
+  return rentalTimestamp(value) < now + HOUR;
+}
+
+export function firstPickupSlot(now: number): number {
+  return Math.ceil((now + HOUR) / HOUR) * HOUR;
+}
+
 // Offset-free picker values are Vietnam wall time, matching the booking API.
 export function rentalTimestamp(value: string): number {
   return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
@@ -28,6 +36,7 @@ export function unavailableIntervals(periods: readonly BusyPeriod[]): Array<[num
 }
 
 export function isPickupUnavailable(value: string, periods: readonly BusyPeriod[]): boolean {
+  if (isPickupTooSoon(value)) return true;
   const time = rentalTimestamp(value);
   return unavailableIntervals(periods).some(([from, until]) => time >= from && time < until);
 }

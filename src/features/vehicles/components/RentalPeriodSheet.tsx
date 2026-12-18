@@ -350,7 +350,7 @@ export default function RentalPeriodSheet({
             </View>
             {rangeError ? <AppText style={styles.error}>{rangeError}</AppText> : null}
             {selectionError ? <AppText style={styles.error}>{selectionError}</AppText> : null}
-            {periodUnavailable ? <AppText style={styles.error}>{t("mobile:vehicleList.rentalPeriod.rangeBusy")}</AppText> : null}
+            {periodUnavailable && !rangeError ? <AppText style={styles.error}>{t("mobile:vehicleList.rentalPeriod.rangeBusy")}</AppText> : null}
 
             <View style={styles.summaryCard}>
               <AppText display style={styles.summaryTitle}>{t("common:rentalPicker.selectedPeriod")}</AppText>
@@ -386,7 +386,11 @@ export default function RentalPeriodSheet({
             </Pressable>
             <Pressable
               disabled={!startDate || !endDate || Boolean(rangeError) || periodUnavailable || availabilityLoading || availabilityError}
-              onPress={handleClose}
+              onPress={() => {
+                const error = getRangeError(startDate, endDate);
+                if (error) setSelectionError(error);
+                else handleClose();
+              }}
               style={[
                 styles.doneButton,
                 (!startDate || !endDate || Boolean(rangeError) || periodUnavailable || availabilityLoading || availabilityError) && styles.doneDisabled,

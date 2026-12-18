@@ -20,7 +20,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppText from "@/components/AppText";
 import type { RouteProp } from "@react-navigation/native";
-import { CommonActions } from "@react-navigation/native";
+import { CommonActions, useFocusEffect } from "@react-navigation/native";
 import { goBackOrFallback } from "@/navigation/goBackOrFallback";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { ExploreStackParamList } from "@/navigation/types";
@@ -36,7 +36,7 @@ import {
 } from "@/features/vehicles/services/publicVehicleService";
 import RentalPeriodSheet from "@/features/vehicles/components/RentalPeriodSheet";
 import { calculateRentalDays } from "@/features/vehicles/utils/rentalPeriod";
-import { isPeriodUnavailable } from "@/features/vehicles/utils/rentalAvailability";
+import { isPeriodUnavailable, isPickupTooSoon } from "@/features/vehicles/utils/rentalAvailability";
 import { getMinPrice } from "@/features/vehicles/ownerDisplay";
 import type {
   BusyPeriod,
@@ -58,7 +58,7 @@ import VehicleSummaryCard from "@/features/vehicles/components/detail/VehicleSum
 import { detailFont, useDetailTheme } from "@/features/vehicles/components/detail/detailTheme";
 import { buildRentalPricing } from "@/features/vehicles/components/detail/rentalPricing";
 
-type DetailRoute = RouteProp<ExploreStackParamList, "VehicleDetail">;
+type DetailRoute = Pick<RouteProp<ExploreStackParamList, "VehicleDetail">, "params">;
 type DetailNav = Pick<
   NativeStackNavigationProp<ExploreStackParamList, "VehicleDetail">,
   "goBack" | "canGoBack" | "getState" | "dispatch"
@@ -132,13 +132,7 @@ export default function VehicleDetailScreen({
     setImageIndex(0);
     setReviewState("loading");
     setReviews([]);
-    setAvailabilityReady(false);
-    setAvailabilityLoading(true);
-    setAvailabilityError(false);
     setBusyPeriods([]);
-    getVehicleAvailability(vehicleId).then(data => { if (!cancelled && data) { setBusyPeriods(data.busyPeriods ?? []); setAvailabilityReady(true); } else if (!cancelled) setAvailabilityError(true); })
-      .catch(() => { if (!cancelled) setAvailabilityError(true); })
-      .finally(() => { if (!cancelled) setAvailabilityLoading(false); });
     getVehicleReviews(vehicleId).then(data => { if (!cancelled) { setReviews(data); setReviewState("ready"); } }).catch(() => { if (!cancelled) setReviewState("error"); });
     getPublicVehicleById(vehicleId)
       .then((data) => {
@@ -162,30 +156,42 @@ export default function VehicleDetailScreen({
   const dailyPrice =
     days > 0 && quoteState === "ready" && pricing ? pricing.averagePerDay : basePrice;
   const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : null;
+  const tooSoon = days > 0 && isPickupTooSoon(start);
   const overlapping = days > 0 && isPeriodUnavailable(start, end, busyPeriods);
   const canBook =
     days > 0 &&
-    !overlapping &&
+    !tooSoon && !overlapping &&
     availabilityReady &&
     !availabilityLoading &&
     quoteState === "ready" &&
     !!onBookPress;
 
-  async function refreshAvailability() {
+  const availabilityRequest = useRef(0);
+  const refreshAvailability = useCallback(async () => {
+    const request = ++availabilityRequest.current;
     setAvailabilityLoading(true);
     setAvailabilityError(false);
     setAvailabilityReady(false);
     try {
       const data = await getVehicleAvailability(vehicleId);
       if (!data) throw new Error("Không tải được lịch xe.");
-      setBusyPeriods(data.busyPeriods ?? []);
+      if (request !== availabilityRequest.current) return;
+      const periods = data.busyPeriods ?? [];
+      setBusyPeriods(periods);
       setAvailabilityReady(true);
+      return periods;
     } catch {
-      setAvailabilityError(true);
+      if (request === availabilityRequest.current) setAvailabilityError(true);
     } finally {
-      setAvailabilityLoading(false);
+      if (request === availabilityRequest.current) setAvailabilityLoading(false);
     }
-  }
+  }, [vehicleId]);
+
+  useFocusEffect(useCallback(() => {
+    void refreshAvailability();
+    return () => { availabilityRequest.current++; };
+  }, [refreshAvailability, retry]));
+
   function openPeriod() {
     setPeriodOpen(true);
     void refreshAvailability();
@@ -208,8 +214,14 @@ export default function VehicleDetailScreen({
     }
   }
 
-  function bookVehicle() {
-    if (!onBookPress) return;
+  async function bookVehicle() {
+    if (!onBookPress || !canBook) return;
+    const periods = await refreshAvailability();
+    if (!periods) return;
+    if (isPickupTooSoon(start) || isPeriodUnavailable(start, end, periods)) {
+      setPeriodOpen(true);
+      return;
+    }
     onBookPress({ vehicleId, startDate: start, endDate: end });
   }
 
@@ -283,6 +295,7 @@ export default function VehicleDetailScreen({
               onChangeDates={openPeriod}
               onRetry={() => { void refreshAvailability(); }}
               overlapping={overlapping}
+              tooSoon={tooSoon}
               startDate={start}
             />
 
@@ -368,6 +381,7 @@ export default function VehicleDetailScreen({
             onOpenPeriod={openPeriod}
             onRetryAvailability={() => { void refreshAvailability(); }}
             overlapping={overlapping}
+            tooSoon={tooSoon}
             pricing={pricing}
             quoteState={quoteState}
             anchorRef={dockRef}

@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { rentalTimestamp } from "./rentalAvailability";
+import { firstPickupSlot, isPickupTooSoon, rentalTimestamp } from "./rentalAvailability";
 
 export const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -81,6 +81,7 @@ export function getFirstAvailableHour(date: Date, preferredHour: string, isUnava
 }
 
 export function getRangeError(startDate: string, endDate: string): string {
+  if (startDate && isPickupTooSoon(startDate)) return i18n.t("common:rentalPicker.pickupInFuture");
   if (startDate && endDate && rentalTimestamp(endDate) <= rentalTimestamp(startDate)) {
     return i18n.t("common:rentalPicker.endBeforeStart");
   }
@@ -88,13 +89,7 @@ export function getRangeError(startDate: string, endDate: string): string {
 }
 
 export function getDefaultRentalPeriod(now = new Date()): { startDate: string; endDate: string } {
-  const start = new Date(now);
-  start.setMinutes(0, 0, 0);
-  start.setHours(start.getHours() + 1);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const toLocal = (d: Date) =>
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
-  return { startDate: toLocal(start), endDate: toLocal(end) };
+  const start = firstPickupSlot(now.getTime());
+  const vietnamTime = (timestamp: number) => new Date(timestamp + 7 * 3600000).toISOString().slice(0, 16);
+  return { startDate: vietnamTime(start), endDate: vietnamTime(start + MILLISECONDS_PER_DAY) };
 }

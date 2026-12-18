@@ -724,7 +724,7 @@ export default function TripDetailScreen({
               booking={booking}
               reports={reports}
               imageUri={booking.vehicleImage ?? null}
-              onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
+              onOpenVehicle={() => navigation.navigate("TripVehicleDetail", { vehicleId: booking.vehicleId })}
               onOpenUserProfile={(userId) => navigation.navigate("BookingUserProfile", { userId })}
             />
           </View>

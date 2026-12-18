@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BusyPeriod } from "../src/features/vehicles/types";
 import { isPeriodUnavailable, isPickupUnavailable, rentalTimestamp } from "../src/features/vehicles/utils/rentalAvailability";
-import { getFirstAvailableHour, withDateAndHour } from "../src/features/vehicles/utils/rentalPeriod";
+import { getDefaultRentalPeriod, getFirstAvailableHour, withDateAndHour } from "../src/features/vehicles/utils/rentalPeriod";
 
 const busy: BusyPeriod[] = [{
   type: "booking",
@@ -16,6 +16,20 @@ const busy: BusyPeriod[] = [{
 afterEach(() => vi.useRealTimers());
 
 describe("rental calendar availability", () => {
+  it("requires a full hour from now even for an idle vehicle", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2030-05-15T21:55:00+07:00"));
+    expect(isPickupUnavailable("2030-05-15T22:00", [])).toBe(true);
+    expect(isPickupUnavailable("2030-05-15T22:55", [])).toBe(false);
+    expect(getDefaultRentalPeriod()).toEqual({ startDate: "2030-05-15T23:00", endDate: "2030-05-16T23:00" });
+    const date = new Date(2030, 4, 15);
+    const unavailable = (hour: string) => isPickupUnavailable(withDateAndHour(date, hour), []);
+    expect(getFirstAvailableHour(date, "22:00", unavailable)).toBe("23:00");
+    vi.setSystemTime(new Date("2030-05-15T22:01:00+07:00"));
+    expect(getFirstAvailableHour(date, "23:00", unavailable)).toBeNull();
+    expect(getDefaultRentalPeriod().startDate).toBe("2030-05-16T00:00");
+  });
+
   it("allows another rental on the same day after the preparation hour", () => {
     expect(isPeriodUnavailable("2030-05-15T11:00", "2030-05-15T13:00", busy)).toBe(false);
     expect(isPeriodUnavailable("2030-05-15T10:59", "2030-05-15T13:00", busy)).toBe(true);
