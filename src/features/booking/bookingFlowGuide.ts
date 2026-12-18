@@ -118,15 +118,17 @@ export function bookingFlowGuide(
             ? "waitReturnFinish"
             : "renting";
     } else {
-      key = actions.confirmCheckOut
-        ? "confirmCheckOut"
-        : actions.disputeCheckOut
-          ? "disputeCheckOut"
-          : checkOut?.isCustomerConfirmed
-            ? "waitOwnerReceipt"
-            : !checkOut
-              ? "waitReturnReport"
-              : "renting";
+      key = checkOut?.activeDispute
+        ? "checkoutDisputeActive"
+        : actions.confirmCheckOut
+          ? "confirmCheckOut"
+          : actions.disputeCheckOut
+            ? "disputeCheckOut"
+            : checkOut?.isCustomerConfirmed
+              ? "waitOwnerReceipt"
+              : !checkOut
+                ? "waitReturnReport"
+                : "renting";
     }
   } else if (status === "Returned") {
     if (owner) {

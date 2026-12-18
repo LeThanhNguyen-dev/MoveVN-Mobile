@@ -64,7 +64,7 @@ export default function DisputesScreen({
         do {
           const result = await getMyDisputes({ keyword: booking.bookingCode, page, pageSize: 50 });
           if (cancelled) return;
-          matches.push(...result.items.filter(item => item.bookingId === entry.bookingId && (!fromCheckout || (item.status !== "Resolved" && item.reportType !== "TrafficFine"))));
+          matches.push(...result.items.filter(item => item.bookingId === entry.bookingId && item.status !== "Resolved" && (!fromCheckout || item.reportType !== "TrafficFine")));
           totalPages = result.totalPages;
           page++;
         } while (page <= totalPages && matches.length < 2);

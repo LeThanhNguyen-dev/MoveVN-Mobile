@@ -37,6 +37,8 @@ import {
 import { showAppAlert } from "@/components/appDialog/dialogStore";
 import AppText from "@/components/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getToken } from "@/features/auth/hooks/useAuth";
+import { getApiBaseUrl } from "@/services/apiClient";
 import type { BusyPeriod, VehicleResponse } from "@/features/vehicles/types";
 import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
@@ -87,6 +89,15 @@ const DOC_STATUS_LABEL: Record<string, string> = translatedLabels("mobile", {
   Rejected: "ownerVehicle.docStatus.rejected",
   Failed: "ownerVehicle.docStatus.failed",
 });
+
+function buildDocumentImageSource(fileUrl: string) {
+  const apiBase = getApiBaseUrl();
+  const isRelativeApiPath = fileUrl.startsWith("/");
+  const uri = isRelativeApiPath ? `${apiBase}${fileUrl}` : fileUrl;
+  const isProtectedApi = isRelativeApiPath || uri.startsWith(`${apiBase}/`);
+  const token = isProtectedApi ? getToken() : null;
+  return token ? { uri, headers: { Authorization: `Bearer ${token}` } } : { uri };
+}
 
 function toDateKey(value: string): string {
   return value.slice(0, 10);
@@ -891,10 +902,10 @@ export default function MyVehicleDetailScreen({ vehicleId, onBack, onEdit, onDel
           </View>
           {vehicle.documents[docViewerIndex] ? (
             <Image
-              source={{ uri: vehicle.documents[docViewerIndex].fileUrl }}
+              source={buildDocumentImageSource(vehicle.documents[docViewerIndex].fileUrl)}
               style={styles.viewerImage}
               contentFit="contain"
-              cachePolicy="memory-disk"
+              cachePolicy="none"
             />
           ) : null}
           {vehicle.documents.length > 1 ? (
