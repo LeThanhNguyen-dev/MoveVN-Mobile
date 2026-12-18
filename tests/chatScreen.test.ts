@@ -26,7 +26,9 @@ const mocks = vi.hoisted(() => ({
   back: vi.fn(),
   booking: vi.fn(),
   open: vi.fn(),
+  report: vi.fn(),
 }));
+vi.mock("@/features/violations/violationNavigation", () => ({ openViolations: mocks.report }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({
   getAuthUser: () => ({ userId: 1 }),
   getToken: () => "token",
@@ -138,6 +140,7 @@ vi.mock("lucide-react-native", () =>
       "ArrowDown",
       "ArrowLeft",
       "Camera",
+      "Flag",
       "ImagePlus",
       "Images",
       "Search",
@@ -262,6 +265,18 @@ async function type(label: string, value: string) {
   );
   await act(async () => field.props.onChangeText(value));
 }
+
+it("reports the selected counterparty message with its room and booking", async () => {
+  mocks.messages.mockResolvedValue(chatPage([chatMessage("message-1"), chatMessage("my-message", "room-a", 1)]));
+  await mount();
+  const buttons = tree!.root.findAll(node =>
+    (node.type as unknown) === "Pressable" && node.props.accessibilityLabel === "Báo cáo tin nhắn");
+  expect(buttons).toHaveLength(1);
+  await press("Báo cáo tin nhắn");
+  expect(mocks.report).toHaveBeenCalledWith({
+    target: { targetType: "Booking", targetId: 101, label: "Chủ Đặng", chat: { roomId: "room-a", messageId: "message-1" } },
+  });
+});
 
 it("opens the customer's booking room, reads it, replies and sends a scoped message", async () => {
   await mount();

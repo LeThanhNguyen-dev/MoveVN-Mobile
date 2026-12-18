@@ -198,6 +198,7 @@ export type VehicleResponse = {
   suggestedMaxPrice: number | null;
   status: string;
   rejectionReason: string | null;
+  isModerationHeld?: boolean;
   platformFeeType?: string;
   platformFeeValue?: number;
   platformFeeMinFee?: number;

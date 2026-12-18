@@ -50,6 +50,11 @@ export async function updateSupportTicketStatus(id: number, data: UpdateSupportT
   return required(res.data);
 }
 
+export async function requestTicketReopen(id: number, reason: string): Promise<SupportTicketDetailResponse> {
+  const res = await apiClient.post<ApiResponse<SupportTicketDetailResponse>>(endpoints.supportTickets.byId(id) + "/reopen", { reason });
+  return required(res.data);
+}
+
 export async function uploadSupportTicketAttachment(file: UploadFileInput): Promise<string> {
   const formData = new FormData();
   appendUploadFile(formData, "file", file);
