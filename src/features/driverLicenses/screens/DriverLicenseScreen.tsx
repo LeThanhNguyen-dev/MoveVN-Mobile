@@ -142,7 +142,9 @@ export default function DriverLicenseScreen({ onBack, initialVehicleType = "Car"
 
   const showPendingNotice = tabRequest?.status === "Pending" || tabRequest?.status === "Processing";
   const latestDecision = !showPendingNotice
-    ? tabRequest?.decisionReason || tabRequest?.rejectionReason || null
+    ? tabRequest?.status === "Revoked"
+      ? tabRequest?.revocationReason || tabRequest?.rejectionReason || null
+      : tabRequest?.decisionReason || tabRequest?.rejectionReason || null
     : null;
 
   function handleTabChange(next: DriverLicenseVehicleType) {

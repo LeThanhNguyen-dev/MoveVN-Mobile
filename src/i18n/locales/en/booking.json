@@ -882,6 +882,7 @@
       "waitCheckOutConfirm": "Waiting for the customer to review and confirm the return report.",
       "confirmCheckOut": "Review the report, then tap “Agree to the report and return”.",
       "disputeCheckOut": "If the report is wrong, tap “Request revision” before confirming.",
+      "checkoutDisputeActive": "A return-report dispute is open. Follow the dispute or withdraw it if both sides agree.",
       "waitReturnReport": "Waiting for the owner to take photos and create the return report.",
       "waitReturnFinish": "Waiting for the system to close the return.",
       "waitOwnerReceipt": "Waiting for the owner to confirm receipt of the vehicle.",

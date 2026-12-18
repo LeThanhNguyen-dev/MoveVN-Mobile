@@ -637,6 +637,7 @@ export default function TripDetailScreen({
         {t("mobile:bookingDetail.inspection.checkoutRevisionRequested", { reason: checkOutReport.revisionReason })}
       </DetailNotice>
     ) : null}
+    {!handover ? checkOutRevision : null}
     {!handover ? checkOutDispute : null}
 
     <ReturnProgress booking={booking} report={checkOutReport} role="Customer" />

@@ -11,6 +11,7 @@ export const driverLicenseStatusLabel: Record<string, string> = translatedLabels
   Verified: "driverStatus.Verified",
   NeedMoreInfo: "driverStatus.NeedMoreInfo",
   Rejected: "driverStatus.Rejected",
+  Revoked: "driverStatus.Revoked",
   Failed: "driverStatus.Failed",
   Pass: "driverStatus.Pass",
   ManualReview: "driverStatus.ManualReview",
