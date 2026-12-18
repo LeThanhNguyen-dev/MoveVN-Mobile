@@ -65,6 +65,18 @@ function shouldAttemptRefresh(error: AxiosError) {
   );
 }
 
+function isInvalidRefreshError(error: unknown) {
+  if (error instanceof AxiosError) {
+    if (!error.response) return false;
+    return [400, 401, 403].includes(error.response.status);
+  }
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && ["AUTH_1020", "AUTH_1021", "401", "403"].includes(code)) {
+    return true;
+  }
+  return error instanceof Error && (error.message === "Missing refresh token." || error.message === "Invalid refresh response.");
+}
+
 export async function refreshAuthSession() {
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
@@ -164,7 +176,7 @@ apiClient.interceptors.response.use(
       originalRequest.headers = headers;
       return apiClient(originalRequest);
     } catch (refreshError) {
-      if (originalRequest._generation === getSessionGeneration()) {
+      if (originalRequest._generation === getSessionGeneration() && isInvalidRefreshError(refreshError)) {
         await clearSession();
         unauthorizedHandler?.();
       }
