@@ -44,6 +44,7 @@ import {
   calculateRentalDays,
   formatPeriodSummary,
   getDefaultRentalPeriod,
+  getRangeError,
 } from "@/features/vehicles/utils/rentalPeriod";
 import { loadSearchPrefs, saveSearchPrefs } from "@/features/vehicles/utils/searchPrefs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -546,8 +547,9 @@ export default function CustomerExploreScreen({
       setError(t("mobile:explore.errors.pickPeriod"));
       return;
     }
-    if (rentalDays <= 0) {
-      setError(t("common:rentalPicker.endBeforeStart"));
+    const rangeError = getRangeError(startDate, endDate);
+    if (rangeError || rentalDays <= 0) {
+      setError(rangeError || t("common:rentalPicker.endBeforeStart"));
       return;
     }
     setError("");

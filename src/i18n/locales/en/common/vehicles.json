@@ -46,7 +46,7 @@
     "turnaround": "There is a 60-minute inspection and cleaning window between rentals; this time is not charged.",
     "turnaroundShort": "Vehicles need 60 minutes for inspection and cleaning between rentals. Please choose a time at least 1 hour away from other bookings.",
     "endBeforeStart": "Return time must be after pick-up time.",
-    "pickupInFuture": "Pick-up time must be in the future.",
+    "pickupInFuture": "Choose a pickup time at least 60 minutes from now so the owner can prepare the vehicle.",
     "selectedPeriod": "Selected period",
     "pickup": "Pick-up",
     "return": "Return",
