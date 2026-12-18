@@ -24,6 +24,7 @@ export default function DisputesScreen({
   initialDetailId,
   onConsumedInitial,
   onBack,
+  onOpenBooking,
   onRouteChange,
   onExit,
 }: {
@@ -32,6 +33,7 @@ export default function DisputesScreen({
   initialDetailId?: number | null;
   onConsumedInitial?: () => void;
   onBack: () => void;
+  onOpenBooking?: (bookingId: number) => void;
   onRouteChange?: (view: DisputeView["name"]) => void;
   onExit?: () => void;
 }) {
@@ -108,6 +110,7 @@ export default function DisputesScreen({
       <DisputeDetailScreen
         disputeId={view.id}
         role={role}
+        onOpenBooking={onOpenBooking}
         onBack={() => {
           // Vừa tạo từ chi tiết booking xong mà back thì về lại booking đó.
           if (isDeepLink && onExit) exitToOrigin();
@@ -138,5 +141,5 @@ export default function DisputesScreen({
     );
   }
 
-  return <DisputeListScreen initialKeyword={bookingKeyword} onBack={isDeepLink ? exitToOrigin : onBack} onOpenDetail={(id) => setView({ name: "detail", id })} onCreate={() => openCreate(isDeepLink ? entry ?? undefined : undefined)} />;
+  return <DisputeListScreen initialKeyword={bookingKeyword} onBack={isDeepLink ? exitToOrigin : onBack} onOpenDetail={(id) => setView({ name: "detail", id })} onOpenBooking={onOpenBooking} onCreate={() => openCreate(isDeepLink ? entry ?? undefined : undefined)} />;
 }

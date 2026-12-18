@@ -1,6 +1,7 @@
 {
   "startup": {
     "opening": "Đang mở MoveVN...",
+    "offlineTitle": "Không có kết nối mạng",
     "sessionError": "Chưa thể kiểm tra phiên đăng nhập. Hãy kiểm tra kết nối và thử lại.",
     "retry": "Thử lại"
   },

@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react-native";
 import { getEvidenceRounds } from "@/features/disputes/evidenceRounds";
 import { MAX_EVIDENCE_IMAGES, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
 import { useDisputePhotoPicker } from "../useDisputePhotoPicker";
@@ -40,6 +41,7 @@ import TrafficFinePanel from "@/features/disputes/components/TrafficFinePanel";
 import OwnerPaymentCard from "@/features/disputes/components/OwnerPaymentCard";
 import DisputeWorkflowSummary from "@/features/disputes/components/DisputeWorkflowSummary";
 import DisputePdfButton from "@/features/disputes/components/DisputePdfButton";
+import DisputeDetailSkeleton from "@/features/disputes/components/DisputeDetailSkeleton";
 import DisputeBookingDocuments from "@/features/disputes/components/DisputeBookingDocuments";
 import { canParticipantEscalate, getDisputeEvidenceProgress, canRequestAdminReview, isAdminDispute } from "@/features/disputes/disputeWorkflow";
 import {
@@ -59,15 +61,17 @@ type PendingSection = "decision" | "settlement" | "evidenceRequest" | "trafficFi
 export default function DisputeDetailScreen({
   disputeId,
   onBack,
+  onOpenBooking,
   role = "Customer",
 }: {
   disputeId: number;
   onBack: () => void;
+  onOpenBooking?: (bookingId: number) => void;
   role?: "Customer" | "Owner";
 }) {
   const { theme, mode } = useTheme();
   const { t } = useTranslation();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme, mode), [theme, mode]);
   const userId = useAuthStore((state) => state.user?.userId);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -85,6 +89,16 @@ export default function DisputeDetailScreen({
   const [openSections, setOpenSections] = useState<Set<string>>(
     () => new Set(["settlement", "evidenceRequest", "resolution"]),
   );
+  const [activeTab, setActiveTab] = useState<"all" | "action" | "record" | "history">("all");
+
+  const selectTab = (next: "all" | "action" | "record" | "history") => {
+    setActiveTab(next);
+    if (next === "record") {
+      setOpenSections(prev => new Set([...prev, "info", "evidence", "documents"]));
+    } else if (next === "history") {
+      setOpenSections(prev => new Set([...prev, "audit"]));
+    }
+  };
   const [evidenceMessage, setEvidenceMessage] = useState("");
   const [referenceReportId, setReferenceReportId] = useState<number | null>(null);
   const [evidenceFiles, setEvidenceFiles] = useState<DisputeEvidence[]>([]);
@@ -251,9 +265,11 @@ export default function DisputeDetailScreen({
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={theme.brand} size="large" />
-      </View>
+      <DisputeDetailSkeleton
+        onBack={onBack}
+        title={t("disputes:detail.title")}
+        backLabel={t("mobile:dispute.a11y.back")}
+      />
     );
   }
 
@@ -311,6 +327,9 @@ export default function DisputeDetailScreen({
   }
 
   function showPendingAction(section: PendingSection) {
+    if (activeTab === "record" || activeTab === "history") {
+      setActiveTab("action");
+    }
     if (section !== "trafficFine") {
       const expandedSection = section === "decision" ? "resolution" : section;
       setOpenSections(previous => new Set([...previous, expandedSection]));
@@ -358,7 +377,9 @@ export default function DisputeDetailScreen({
           <Text style={styles.backText}>‹</Text>
         </Pressable>
         <Text style={styles.headerTitle}>{t("disputes:detail.title")}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("disputes:detail.refresh")} disabled={busy} onPress={() => void load(true)} style={styles.refreshButton}><Text style={styles.link}>{t("mobile:dispute.detail.refresh")}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("disputes:detail.refresh")} disabled={busy} onPress={() => void load(true)} style={({ pressed }) => [styles.refreshButton, pressed && styles.pressed]}>
+          <RefreshCw size={17} color={theme.text} />
+        </Pressable>
       </View>
        <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollBody} keyboardShouldPersistTaps="handled">
       <View style={styles.headerCard}>
@@ -379,9 +400,29 @@ export default function DisputeDetailScreen({
           })()}
         </View>
         <View style={styles.tagRow}>
-          <View style={styles.typeChip}>
-            <Text style={styles.typeChipText}>{detail.bookingCode} · #{detail.id}</Text>
-          </View>
+          {onOpenBooking ? (
+            <>
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => onOpenBooking(detail.bookingId)}
+                style={({ pressed }) => [styles.bookingLinkChip, pressed && styles.pressed]}
+              >
+                <Text style={styles.bookingLinkText}>{detail.bookingCode} ↗</Text>
+              </Pressable>
+              <View style={styles.typeChip}>
+                <Text style={styles.typeChipText}>#{detail.id}</Text>
+              </View>
+            </>
+          ) : (
+            <View style={styles.typeChip}>
+              <Text style={styles.typeChipText}>{detail.bookingCode} · #{detail.id}</Text>
+            </View>
+          )}
+          {detail.vehicleName || detail.vehicleLicensePlate ? (
+            <View style={styles.typeChip}>
+              <Text style={styles.typeChipText}>{[detail.vehicleName, detail.vehicleLicensePlate].filter(Boolean).join(" · ")}</Text>
+            </View>
+          ) : null}
           {isAdminDispute(detail) ? (
             <View style={styles.adminChip}>
               <Text style={styles.adminChipText}>{t("disputes:detail.adminManaged")}</Text>
@@ -396,9 +437,30 @@ export default function DisputeDetailScreen({
          {!openSections.has("info") && <Text numberOfLines={2} style={styles.descriptionPreview}>{detail.description}</Text>}
        </View>
        <DisputeWorkflowSummary dispute={detail} role={role} userId={userId} />
+      <View style={styles.tabBar} accessibilityRole="tablist">
+        {([
+          { key: "all", label: t("disputes:mobileTabs.all") },
+          { key: "action", label: t("disputes:mobileTabs.action") },
+          { key: "record", label: t("disputes:mobileTabs.record") },
+          { key: "history", label: t("disputes:mobileTabs.history") },
+        ] as const).map(tabItem => {
+          const isActive = activeTab === tabItem.key;
+          return (
+            <Pressable
+              key={tabItem.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              onPress={() => selectTab(tabItem.key)}
+              style={[styles.tabBtn, isActive && styles.tabBtnActive]}
+            >
+              <Text numberOfLines={1} style={[styles.tabText, isActive && styles.tabTextActive]}>{tabItem.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       {error ? <View accessibilityRole="alert" style={styles.errorBox}><Text style={styles.error}>{error}</Text><Text style={styles.muted}>{t("disputes:handoff.draftPreserved")}</Text></View> : null}
 
-      {detail.resolution || awaitingDecision ? (
+      {(activeTab === "all" || activeTab === "action") && (detail.resolution || awaitingDecision) ? (
         <View onLayout={event => { actionOffsets.current.decision = event.nativeEvent.layout.y; }}
           style={isPending("decision") ? styles.pendingOutline : undefined}>
           <Collapsible
@@ -417,40 +479,53 @@ export default function DisputeDetailScreen({
               ) : null}
               {detail.reportType !== "TrafficFine" ? (
                 <>
-                  <Text style={styles.resultLabel}>{compensationDirectionLabels[detail.compensationDirection]}</Text>
-                  {detail.compensationDirection !== "NoCompensation" && <Text style={styles.resultLabel}>{t("disputes:detail.referenceCompensation")} {formatDisputeMoney(detail.finalCompensationAmount)}</Text>}
+                  <View style={styles.directionRow}>
+                    <View style={styles.directionPill}>
+                      <Text style={styles.directionPillText}>{compensationDirectionLabels[detail.compensationDirection]}</Text>
+                    </View>
+                    {detail.compensationDirection !== "NoCompensation" ? (
+                      <Text style={styles.resultAmountInline}>{t("disputes:detail.referenceCompensation")} {formatDisputeMoney(detail.finalCompensationAmount)}</Text>
+                    ) : null}
+                  </View>
                    {allocation && detail.compensationTotalAmount != null && detail.customerResponsibilityPercent != null && detail.ownerResponsibilityPercent != null ? <View style={styles.allocation}>
                      {detail.customerResponsibilityPercent > 0 && detail.ownerResponsibilityPercent > 0 ? <Text style={styles.resultLabel}>{t("disputes:allocation.bothParties")}</Text> : null}
-                    <Text style={styles.resultLabel}>{t("disputes:allocation.total")}</Text><Text style={styles.amount}>{formatDisputeMoney(detail.compensationTotalAmount)}</Text>
-                    <View style={styles.partyRow}><View style={styles.partyBox}><Text style={styles.resultLabel}>{t("disputes:allocation.customerShare", { percent: detail.customerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.customerAmount)}</Text></View>
-                      <View style={styles.partyBox}><Text style={styles.resultLabel}>{t("disputes:allocation.ownerShare", { percent: detail.ownerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.ownerAmount)}</Text></View></View>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.muted}>{t("disputes:allocation.total")}</Text>
+                      <Text style={styles.amount}>{formatDisputeMoney(detail.compensationTotalAmount)}</Text>
+                    </View>
+                    <View style={{ height: 6, borderRadius: 999, backgroundColor: theme.surfaceAlt, flexDirection: "row", overflow: "hidden" }}>
+                      <View style={{ width: `${Math.min(100, Math.max(0, detail.customerResponsibilityPercent))}%`, backgroundColor: theme.brand }} />
+                      <View style={{ width: `${Math.min(100, Math.max(0, detail.ownerResponsibilityPercent))}%`, backgroundColor: theme.success }} />
+                    </View>
+                    <View style={styles.partyRow}><View style={styles.partyBox}><Text style={styles.partyLabel}>{t("disputes:allocation.customerShare", { percent: detail.customerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.customerAmount)}</Text></View>
+                      <View style={styles.partyBox}><Text style={styles.partyLabel}>{t("disputes:allocation.ownerShare", { percent: detail.ownerResponsibilityPercent })}</Text><Text style={styles.value}>{formatDisputeMoney(allocation.ownerAmount)}</Text></View></View>
                   </View> : null}
-                  {detail.contactAuthoritiesIfUnresolved ? <View style={styles.notice}><Text style={styles.value}>{t("disputes:authorities.label")}</Text><Text style={styles.body}>{t("disputes:authorities.savedHint")}</Text></View> : null}
-                  <Text style={styles.body}>{t("disputes:detail.proposalOnly")}</Text>
+                  {detail.contactAuthoritiesIfUnresolved ? <View style={styles.notice}><Text style={styles.noticeTitle}>{t("disputes:authorities.label")}</Text><Text style={styles.noticeBody}>{t("disputes:authorities.savedHint")}</Text></View> : null}
+                  <Text style={styles.footnote}>{t("disputes:detail.proposalOnly")}</Text>
                 </>
               ) : null}
             </> : null}
             {awaitingDecision ? (
               <View style={styles.decisionBlock}>
-                {detail.resolution ? <Text style={styles.sectionTitle}>{t("disputes:decision.title")}</Text> : null}
-                <Text style={styles.body}>{t(myAccepted ? "disputes:guide.done" : "disputes:decision.reviewHint")}</Text>
+                {detail.resolution ? <Text style={styles.decisionTitle}>{t("disputes:decision.title")}</Text> : null}
+                <Text style={styles.muted}>{t(myAccepted ? "disputes:guide.done" : "disputes:decision.reviewHint")}</Text>
                 {detail.externalSettlementAmount > 0 ? <View style={styles.resultBox}>
-                  <Text style={styles.label}>{t(payer ? "disputes:guide.paid" : "disputes:guide.received")}</Text>
+                  <Text style={styles.muted}>{t(payer ? "disputes:guide.paid" : "disputes:guide.received")}</Text>
                   <Text style={styles.amount}>{formatDisputeMoney(detail.externalSettlementAmount)}</Text>
-                </View> : <Text style={styles.body}>{t("disputes:guide.noTransfer")}</Text>}
-                {feedback}
+                </View> : <Text style={styles.muted}>{t("disputes:guide.noTransfer")}</Text>}
                 {partyRole && !myAccepted && !disagreeing ? (
                   <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || myAccepted, busy }} disabled={busy || myAccepted} onPress={() => void acceptResult()} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, (busy || myAccepted) && styles.disabled]}>
-                    {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:decision.accept")}</Text>}
+                    {busy ? <ActivityIndicator color={theme.onBrand} size="small" /> : <Text style={styles.primaryText}>{t("disputes:decision.accept")}</Text>}
                   </Pressable>
                 ) : null}
+                {feedback}
               </View>
             ) : null}
           </Collapsible>
         </View>
       ) : null}
 
-      {detail.reportType !== "TrafficFine" && detail.status === "AwaitingExternalSettlement" ? (
+      {(activeTab === "all" || activeTab === "action") && detail.reportType !== "TrafficFine" && detail.status === "AwaitingExternalSettlement" ? (
         <View onLayout={event => { actionOffsets.current.settlement = event.nativeEvent.layout.y; }}
           style={isPending("settlement") ? styles.pendingOutline : undefined}>
           <Collapsible
@@ -486,16 +561,16 @@ export default function DisputeDetailScreen({
         </View>
       ) : null}
 
-      {detail.reportType === "TrafficFine" ? (
+      {(activeTab === "all" || activeTab === "action") && detail.reportType === "TrafficFine" ? (
         <View onLayout={event => { actionOffsets.current.trafficFine = event.nativeEvent.layout.y; }}
           style={isPending("trafficFine") ? styles.pendingOutline : undefined}>
         <TrafficFinePanel dispute={detail} disabled={busy} onActionLayout={y => { fineActionOffset.current = y; }} onBusyChange={pending => { actionLock.current = pending; if (pending) requestId.current++; setBusy(pending); }} onChange={updated => { requestId.current++; setDetail(updated); }} />
         </View>
       ) : null}
 
-      {detail.reportType === "TrafficFine" ? feedback : null}
+      {(activeTab === "all" || activeTab === "action") && detail.reportType === "TrafficFine" ? feedback : null}
 
-      {requestedParty && detail.status === "NeedMoreEvidence" ? (
+      {(activeTab === "all" || activeTab === "action") && requestedParty && detail.status === "NeedMoreEvidence" ? (
         <View onLayout={event => { actionOffsets.current.evidenceRequest = event.nativeEvent.layout.y; }}
           style={isPending("evidenceRequest") ? styles.pendingOutline : undefined}>
           <Collapsible
@@ -533,7 +608,7 @@ export default function DisputeDetailScreen({
         </View>
       ) : null}
 
-      {evidenceRounds.length > 0 ? (
+      {(activeTab === "all" || activeTab === "record") && evidenceRounds.length > 0 ? (
         <View style={styles.stack}>
           <Text accessibilityRole="header" style={styles.resultLabel}>{t("disputes:detail.submissionsTitle")}</Text>
           {evidenceRounds.map((round, index) => {
@@ -575,7 +650,7 @@ export default function DisputeDetailScreen({
         </View>
       ) : null}
 
-      {evidenceList(detail.evidenceUrls).length > 0 ? (
+      {(activeTab === "all" || activeTab === "record") && evidenceList(detail.evidenceUrls).length > 0 ? (
         <Collapsible
           title={`${t("disputes:detail.initialEvidence")} · ${evidenceList(detail.evidenceUrls).length}`}
           icon="▣"
@@ -593,6 +668,7 @@ export default function DisputeDetailScreen({
         </Collapsible>
       ) : null}
 
+      {(activeTab === "all" || activeTab === "record") ? (
       <Collapsible
         title={t("mobile:dispute.detail.infoTitle")}
         icon="◉"
@@ -615,13 +691,16 @@ export default function DisputeDetailScreen({
         </View>
         <Text style={styles.muted}>{t("mobile:dispute.detail.openedAt", { date: formatDisputeDateTime(detail.createdAt) })}</Text>
       </Collapsible>
+      ) : null}
 
+      {(activeTab === "all" || activeTab === "record") ? (
        <Collapsible title={t("disputes:guide.documents")} icon="▤" open={openSections.has("documents")} onToggle={() => toggleSection("documents")}>
          <DisputeBookingDocuments bookingId={detail.bookingId} userId={userId} reports={detail.inspectionReports} />
        </Collapsible>
-       {partyRole ? <BookingAssistance key={detail.bookingId} bookingId={detail.bookingId} bookingCode={detail.bookingCode} /> : null}
+      ) : null}
+       {(activeTab === "all" || activeTab === "record") && partyRole ? <BookingAssistance key={detail.bookingId} bookingId={detail.bookingId} bookingCode={detail.bookingCode} /> : null}
 
-      {detail.auditLogs.length > 0 ? (
+      {(activeTab === "all" || activeTab === "history") && detail.auditLogs.length > 0 ? (
         <Collapsible
           title={`${t("disputes:audit.title")} · ${detail.auditLogs.length}`}
           icon="◷"
@@ -631,7 +710,8 @@ export default function DisputeDetailScreen({
         >
           <View style={styles.timeline}>
             {detail.auditLogs.map((log, index) => {
-              const entries = parseAuditDetailEntries(log.newValue, "Dispute");
+              const entries = parseAuditDetailEntries(log.newValue, "Dispute")
+                .filter(entry => entry.value && entry.value.trim() !== "" && entry.value !== "—");
               const isLast = index === detail.auditLogs.length - 1;
               return (
                 <View key={log.id} style={styles.timelineRow}>
@@ -701,8 +781,8 @@ function Collapsible({
   onToggle: () => void;
   children: ReactNode;
 }) {
-  const { theme } = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { theme, mode } = useTheme();
+  const styles = useMemo(() => createStyles(theme, mode), [theme, mode]);
   const tint = accent ?? theme.brand;
   return (
     <View style={styles.section}>
@@ -720,119 +800,181 @@ function Collapsible({
   );
 }
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, mode: "light" | "dark" = "light") =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: theme.background },
-    pendingBox: { backgroundColor: theme.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingVertical: 8, paddingHorizontal: 16, gap: 5 },
-    pendingTitle: { color: theme.muted, fontSize: 12, fontWeight: "700" },
-    pendingLabel: { color: theme.onBrand, fontSize: 14, fontWeight: "600", flex: 1, textAlign: "center" },
-    pendingLink: { minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.brand, flexDirection: "row", alignItems: "center" },
-    pendingOutline: { borderRadius: 14 },
+    pendingBox: { backgroundColor: theme.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingVertical: 8, paddingHorizontal: 12, gap: 5 },
+    pendingTitle: { color: theme.muted, fontSize: 11, fontWeight: "700" },
+    pendingLabel: { color: theme.onBrand, fontSize: 13, fontWeight: "600", flex: 1, textAlign: "center" },
+    pendingLink: { minHeight: 38, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.brand, flexDirection: "row", alignItems: "center" },
+    pendingOutline: { borderRadius: 12, borderLeftWidth: 3.5, borderLeftColor: theme.brand },
+    tabBar: {
+      flexDirection: "row",
+      backgroundColor: theme.surfaceAlt,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: 10,
+      padding: 3,
+      gap: 3,
+    },
+    tabBtn: {
+      flex: 1,
+      paddingVertical: 7,
+      paddingHorizontal: 4,
+      borderRadius: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tabBtnActive: {
+      backgroundColor: theme.surface,
+    },
+    tabText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: theme.muted,
+    },
+    tabTextActive: {
+      color: theme.brand,
+      fontWeight: "700",
+    },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingTop: 2,
+      paddingHorizontal: 12,
+      paddingTop: 4,
       paddingBottom: 8,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.border,
     },
     backButton: {
-      width: 44,
-      height: 44,
-      borderRadius: 12,
+      width: 36,
+      height: 36,
+      borderRadius: 10,
       backgroundColor: theme.surfaceAlt,
       alignItems: "center",
       justifyContent: "center",
     },
     backButtonPlaceholder: { width: 32, height: 32 },
-    refreshButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-    backText: { color: theme.text, fontSize: 22, fontWeight: "600", marginTop: -2 },
-    headerTitle: { color: theme.text, fontSize: 16, fontWeight: "700" },
-    scrollBody: { padding: 16, gap: 12, paddingBottom: 40, backgroundColor: theme.background },
-    body: { color: theme.text, fontSize: 14, lineHeight: 22 },
-    resultLabel: { color: theme.text, fontSize: 14, lineHeight: 22, fontWeight: "700" },
+    refreshButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: theme.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    backText: { color: theme.text, fontSize: 20, fontWeight: "600", marginTop: -2 },
+    headerTitle: { color: theme.text, fontSize: 15, fontWeight: "700" },
+    scrollBody: { padding: 12, gap: 10, paddingBottom: 28, backgroundColor: theme.background },
+    body: { color: theme.text, fontSize: 12.5, lineHeight: 18 },
+    resultLabel: { color: theme.text, fontSize: 12.5, lineHeight: 18, fontWeight: "700" },
+    directionRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+    directionPill: { backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+    directionPillText: { color: theme.brand, fontSize: 11.5, fontWeight: "700" },
+    resultAmountInline: { color: theme.text, fontSize: 12.5, fontWeight: "700", fontVariant: ["tabular-nums"] },
+    footnote: { color: theme.muted, fontSize: 11, lineHeight: 15.5 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 20 },
     link: { color: theme.brand, fontSize: 13, fontWeight: "600" },
-    descriptionPreview: { color: theme.muted, fontSize: 13, lineHeight: 20 },
+    descriptionPreview: { color: theme.muted, fontSize: 12.5, lineHeight: 18 },
     headerCard: { gap: 6, paddingHorizontal: 2 },
     title: { color: theme.text, fontSize: 15, fontWeight: "700", flex: 1, lineHeight: 20 },
-    titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
-    badge: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5, flexShrink: 1 },
-    dot: { width: 7, height: 7, borderRadius: 4 },
+    titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    badge: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, flexShrink: 1 },
+    dot: { width: 6, height: 6, borderRadius: 3 },
     badgeText: { fontSize: 11, fontWeight: "600" },
     tagRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-    typeChip: { backgroundColor: theme.surfaceAlt, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    typeChipText: { color: theme.text, fontSize: 12, fontWeight: "700" },
-    adminChip: { backgroundColor: theme.brandSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    adminChipText: { color: theme.brand, fontSize: 12, fontWeight: "600" },
-    overdueChip: { backgroundColor: theme.dangerSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    overdueChipText: { color: theme.danger, fontSize: 12, fontWeight: "600" },
+    typeChip: { backgroundColor: theme.surfaceAlt, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+    typeChipText: { color: theme.text, fontSize: 11.5, fontWeight: "700" },
+    bookingLinkChip: { backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+    bookingLinkText: { color: theme.brand, fontSize: 11.5, fontWeight: "700" },
+    adminChip: { backgroundColor: theme.brandSoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+    adminChipText: { color: theme.brand, fontSize: 11.5, fontWeight: "600" },
+    overdueChip: { backgroundColor: theme.dangerSoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+    overdueChipText: { color: theme.danger, fontSize: 11.5, fontWeight: "600" },
     status: { color: theme.brand, fontSize: 12, fontWeight: "600" },
-    problem: { color: theme.text, fontSize: 14, fontWeight: "700" },
-    muted: { color: theme.muted, fontSize: 12 },
-    value: { color: theme.text, fontSize: 13, fontWeight: "600" },
-    error: { color: theme.danger, fontSize: 13, fontWeight: "600" },
-    warn: { color: theme.text, backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 12, fontSize: 13, lineHeight: 21 },
-    errorBox: { gap: 6, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.dangerBorder, backgroundColor: theme.dangerSoft },
-    retryButton: { borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
-    retryText: { color: theme.brand, fontSize: 14, fontWeight: "600" },
-    ghostButton: { borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, alignItems: "center" },
-    ghostText: { color: theme.muted, fontSize: 14, fontWeight: "600" },
-    stack: { gap: 10 },
+    problem: { color: theme.text, fontSize: 13.5, fontWeight: "700" },
+    muted: { color: theme.muted, fontSize: 11.5, lineHeight: 16.5 },
+    value: { color: theme.text, fontSize: 12.5, fontWeight: "600" },
+    error: { color: theme.danger, fontSize: 12.5, fontWeight: "600" },
+    warn: { color: theme.text, backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 10, fontSize: 12.5, lineHeight: 18 },
+    errorBox: { gap: 4, padding: 11, borderRadius: 10, borderWidth: 1, borderColor: theme.dangerBorder, backgroundColor: theme.dangerSoft },
+    retryButton: { borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
+    retryText: { color: theme.brand, fontSize: 13, fontWeight: "600" },
+    ghostButton: { borderRadius: 10, borderWidth: 1, borderColor: theme.border, paddingVertical: 10, alignItems: "center" },
+    ghostText: { color: theme.muted, fontSize: 13, fontWeight: "600" },
+    stack: { gap: 8 },
     partyRow: { flexDirection: "row", gap: 8 },
-    partyBox: { flex: 1, gap: 4, borderRadius: 12, backgroundColor: theme.surfaceAlt, padding: 12 },
-    partyLabel: { color: theme.muted, fontSize: 11, fontWeight: "600", letterSpacing: 0.5 },
-    descBox: { borderLeftWidth: 3, borderLeftColor: theme.brandBorder, backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 12 },
-    decisionBlock: { gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
-    resultBox: { borderRadius: 12, backgroundColor: theme.surfaceAlt, padding: 14 },
-    allocation: { gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
-    amount: { color: theme.text, fontSize: 22, fontWeight: "600", fontVariant: ["tabular-nums"] },
-    notice: { gap: 8, padding: 14, borderWidth: 1, borderColor: theme.border, borderRadius: 12, backgroundColor: theme.surface },
+    partyBox: { flex: 1, gap: 3, borderRadius: 10, backgroundColor: theme.surfaceAlt, padding: 10 },
+    partyLabel: { color: theme.muted, fontSize: 10.5, fontWeight: "600", letterSpacing: 0.3 },
+    descBox: { borderLeftWidth: 3, borderLeftColor: theme.brandBorder, backgroundColor: theme.surfaceAlt, borderRadius: 8, padding: 10 },
+    decisionBlock: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+    decisionTitle: { color: theme.text, fontSize: 13, fontWeight: "700" },
+    resultBox: { borderRadius: 10, backgroundColor: theme.surfaceAlt, padding: 10 },
+    allocation: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+    amount: { color: theme.text, fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] },
+    notice: {
+      gap: 4,
+      padding: 10,
+      borderWidth: 1,
+      borderColor: mode === "dark" ? "#78350F" : "#FDE68A",
+      borderRadius: 10,
+      backgroundColor: mode === "dark" ? "#3D1A05" : "#FFFBEB",
+    },
+    noticeTitle: {
+      color: mode === "dark" ? "#FDE68A" : "#92400E",
+      fontSize: 12,
+      lineHeight: 16.5,
+      fontWeight: "700",
+    },
+    noticeBody: {
+      color: mode === "dark" ? "#FEF3C7" : "#78350F",
+      fontSize: 11.5,
+      lineHeight: 16.5,
+    },
     section: { borderWidth: 1, borderColor: theme.border, borderRadius: 12, overflow: "hidden", backgroundColor: theme.surface },
-    sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 13, backgroundColor: "transparent" },
-    sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-    sectionIcon: { fontSize: 14, fontWeight: "600" },
-    sectionTitle: { color: theme.text, fontSize: 14, fontWeight: "700", flex: 1 },
-    chevronCircle: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.surfaceAlt, alignItems: "center", justifyContent: "center" },
-    sectionChevron: { color: theme.muted, fontSize: 10 },
-    sectionBody: { gap: 10, padding: 14, paddingTop: 4 },
-    grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-    thumb: { width: 104, height: 104, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
-    label: { color: theme.text, fontSize: 13, fontWeight: "600" },
+    sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "transparent" },
+    sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 7, flex: 1 },
+    sectionIcon: { fontSize: 13, fontWeight: "600" },
+    sectionTitle: { color: theme.text, fontSize: 13.5, fontWeight: "700", flex: 1 },
+    chevronCircle: { width: 22, height: 22, borderRadius: 11, backgroundColor: theme.surfaceAlt, alignItems: "center", justifyContent: "center" },
+    sectionChevron: { color: theme.muted, fontSize: 9 },
+    sectionBody: { gap: 8, padding: 12, paddingTop: 2 },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    thumb: { width: 96, height: 96, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
+    label: { color: theme.text, fontSize: 12.5, fontWeight: "600" },
     input: {
       backgroundColor: theme.input,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
       borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      paddingHorizontal: 11,
+      paddingVertical: 9,
       color: theme.text,
-      fontSize: 14,
+      fontSize: 13,
     },
-    multiline: { minHeight: 80, textAlignVertical: "top" },
+    multiline: { minHeight: 72, textAlignVertical: "top" },
     fileRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
     fileName: { color: theme.text, fontSize: 12, flex: 1 },
     removeText: { color: theme.danger, fontSize: 12, fontWeight: "600" },
-    actionBox: { gap: 14, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 16, backgroundColor: theme.surface },
-    primaryButton: { minHeight: 48, borderRadius: 10, backgroundColor: theme.brand, paddingHorizontal: 16, paddingVertical: 13, alignItems: "center", justifyContent: "center" },
-    primaryText: { color: theme.onBrand, fontSize: 14, fontWeight: "600", textAlign: "center", lineHeight: 20 },
-    secondaryButton: { minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.surface, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
-    secondaryText: { color: theme.brand, fontSize: 14, fontWeight: "600", textAlign: "center", lineHeight: 20 },
+    actionBox: { gap: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface },
+    primaryButton: { minHeight: 42, borderRadius: 10, backgroundColor: theme.brand, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
+    primaryText: { color: theme.onBrand, fontSize: 13, fontWeight: "600", textAlign: "center", lineHeight: 18 },
+    secondaryButton: { minHeight: 42, borderRadius: 10, borderWidth: 1, borderColor: theme.brandBorder, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
+    secondaryText: { color: theme.brand, fontSize: 13, fontWeight: "600", textAlign: "center", lineHeight: 18 },
     pressed: { opacity: 0.8, transform: [{ scale: 0.99 }] },
     disabled: { opacity: 0.4 },
     rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-    submission: { gap: 6, borderRadius: 12, backgroundColor: theme.surfaceAlt, padding: 12 },
+    submission: { gap: 5, borderRadius: 10, backgroundColor: theme.surfaceAlt, padding: 10 },
     auditRow: { gap: 2, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: theme.brandBorder },
     timeline: { gap: 0 },
-    timelineRow: { flexDirection: "row", gap: 10 },
-    timelineRail: { alignItems: "center", width: 14 },
-    timelineDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: theme.brand, marginTop: 4 },
-    timelineLine: { width: 2, flex: 1, backgroundColor: theme.border, borderRadius: 1, marginVertical: 4 },
-    timelineContent: { flex: 1, gap: 3, paddingBottom: 16 },
-    auditDetailBox: { gap: 3, borderRadius: 10, backgroundColor: theme.surfaceAlt, padding: 10, marginTop: 4 },
-    auditDetailText: { color: theme.text, fontSize: 12, lineHeight: 17 },
+    timelineRow: { flexDirection: "row", gap: 9 },
+    timelineRail: { alignItems: "center", width: 12 },
+    timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.brand, marginTop: 4 },
+    timelineLine: { width: 1.5, flex: 1, backgroundColor: theme.border, borderRadius: 1, marginVertical: 4 },
+    timelineContent: { flex: 1, gap: 2, paddingBottom: 12 },
+    auditDetailBox: { gap: 2, borderRadius: 8, backgroundColor: theme.surfaceAlt, padding: 8, marginTop: 3 },
+    auditDetailText: { color: theme.text, fontSize: 11.5, lineHeight: 16 },
     auditDetailLabel: { fontWeight: "700" },
     viewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", alignItems: "center", justifyContent: "center", padding: 16 },
     fullImage: { width: "100%", height: "80%" },

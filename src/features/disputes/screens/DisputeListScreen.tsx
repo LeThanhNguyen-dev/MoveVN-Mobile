@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   FlatList,
+  Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -38,11 +40,13 @@ const PAGE_SIZE = 10;
 export default function DisputeListScreen({
   onBack,
   onOpenDetail,
+  onOpenBooking,
   onCreate,
   initialKeyword = "",
 }: {
   onBack: () => void;
   onOpenDetail: (id: number) => void;
+  onOpenBooking?: (bookingId: number) => void;
   onCreate: () => void;
   initialKeyword?: string;
 }) {
@@ -58,6 +62,7 @@ export default function DisputeListScreen({
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [fineStatusFilter, setFineStatusFilter] = useState("");
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [keywordDraft, setKeywordDraft] = useState(initialKeyword);
   const [keyword, setKeyword] = useState(initialKeyword);
   const [loading, setLoading] = useState(true);
@@ -149,14 +154,6 @@ export default function DisputeListScreen({
         </View>
       </View>
 
-      <View style={[styles.filterHeadRow, styles.padded]}>
-        <Text style={styles.sectionLabel}>{t("disputes:list.colStatus")}</Text>
-        {activeFilterCount > 0 ? (
-          <Pressable onPress={resetFilters}>
-            <Text style={styles.resetText}>{t("mobile:dispute.list.resetCount", { count: activeFilterCount })}</Text>
-          </Pressable>
-        ) : null}
-      </View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -180,65 +177,23 @@ export default function DisputeListScreen({
         })}
       </ScrollView>
 
-      <Text style={[styles.sectionLabel, styles.padded]}>{t("disputes:create.typeLabel")}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipScroll}
-        contentContainerStyle={styles.chips}
-      >
-        {TYPE_FILTERS.map((t) => {
-          const active = typeFilter === t;
-          return (
-            <Pressable
-              key={t || "all"}
-              onPress={() => {
-                setTypeFilter(t);
-                // Đổi loại khác phạt nguội thì xóa lọc trạng thái phạt nguội.
-                if (t !== "TrafficFine") setFineStatusFilter("");
-                setPage(1);
-              }}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{typeFilterLabel(t)}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      {typeFilter === "TrafficFine" ? (
-        <>
-          <Text style={[styles.sectionLabel, styles.padded]}>{t("mobile:dispute.list.sectionFine")}</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipScroll}
-            contentContainerStyle={styles.chips}
-          >
-            {FINE_STATUS_FILTERS.map((f) => {
-              const active = fineStatusFilter === f;
-              return (
-                <Pressable
-                  key={f || "all"}
-                  onPress={() => {
-                    setFineStatusFilter(f);
-                    setPage(1);
-                  }}
-                  style={[styles.chip, active && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                    {fineStatusFilterLabel(f)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      ) : null}
-
       <View style={[styles.countRow, styles.padded]}>
         <Text style={styles.countBadge}>{t("disputes:list.count", { count: totalCount })}</Text>
-        {keyword ? <Text style={styles.muted}>{t("mobile:dispute.list.activeKeyword", { keyword })}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setFilterSheetOpen(true)}
+          style={[styles.filterPill, (typeFilter || fineStatusFilter) ? styles.chipActive : undefined]}
+        >
+          <Text style={[styles.chipText, (typeFilter || fineStatusFilter) ? styles.chipTextActive : undefined]}>
+            {typeFilter ? typeFilterLabel(typeFilter) : t("disputes:create.typeLabel")}
+            {fineStatusFilter ? ` · ${fineStatusFilterLabel(fineStatusFilter)}` : ""} ▾
+          </Text>
+        </Pressable>
+        {activeFilterCount > 0 ? (
+          <Pressable onPress={resetFilters}>
+            <Text style={styles.resetText}>{t("mobile:dispute.list.resetCount", { count: activeFilterCount })}</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -293,28 +248,64 @@ export default function DisputeListScreen({
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
           ListHeaderComponent={header}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load(1)} tintColor={theme.brand} />}
           renderItem={({ item }) => {
-            const st = getDisputeStatusStyle(item.status, mode);
+            const st = item.trafficFineStatus
+              ? getFineStatusStyle(item.trafficFineStatus, mode)
+              : getDisputeStatusStyle(item.status, mode);
+            const vehicleInfo = [item.vehicleName, item.vehicleLicensePlate].filter(Boolean).join(" · ");
+            const actionNeeded =
+              item.status !== "Resolved" &&
+              (item.status === "NeedMoreEvidence" ||
+                item.status === "DecisionIssued" ||
+                item.status === "AwaitingExternalSettlement" ||
+                item.trafficFineStatus === "AwaitingCustomerResponse" ||
+                item.trafficFineStatus === "AwaitingPayment" ||
+                item.trafficFineStatus === "PaymentProofSubmitted");
             return (
-              <Pressable onPress={() => onOpenDetail(item.id)} style={styles.card}>
+              <Pressable onPress={() => onOpenDetail(item.id)} style={[styles.card, actionNeeded && styles.cardActionNeeded]}>
                 <View style={styles.cardHeader}>
-                  <Text numberOfLines={1} style={styles.bookingCode}>
-                    {item.bookingCode}
-                  </Text>
+                  <View style={styles.idRow}>
+                    <Text style={styles.caseId}>#TC-{item.id}</Text>
+                    {onOpenBooking ? (
+                      <Pressable
+                        accessibilityRole="link"
+                        onPress={(e) => {
+                          e.stopPropagation?.();
+                          onOpenBooking(item.bookingId);
+                        }}
+                        style={styles.bookingLinkPill}
+                      >
+                        <Text numberOfLines={1} style={styles.bookingLinkText}>{item.bookingCode} ↗</Text>
+                      </Pressable>
+                    ) : (
+                      <Text numberOfLines={1} style={styles.bookingCode}>· {item.bookingCode}</Text>
+                    )}
+                  </View>
                   <View style={[styles.badge, { backgroundColor: st.bg, borderColor: st.border }]}>
                     <View style={[styles.dot, { backgroundColor: st.dot }]} />
                     <Text style={[styles.badgeText, { color: st.text }]}>
-                      {disputeStatusLabels[item.status] ?? item.status}
+                      {item.trafficFineStatus
+                        ? fineStatusFilterLabel(item.trafficFineStatus)
+                        : disputeStatusLabels[item.status] ?? item.status}
                     </Text>
                   </View>
                 </View>
+                {vehicleInfo ? (
+                  <Text numberOfLines={1} style={styles.vehicleLine}>{vehicleInfo}</Text>
+                ) : null}
                 <Text style={styles.muted}>
-                  #{item.id} · {formatDisputeDateTime(item.createdAt)} · {item.openedByName}
+                  {formatDisputeDateTime(item.createdAt)} · {item.openedByName}
                 </Text>
                 <View style={styles.tagRow}>
                   <View style={styles.typeChip}>
                     <Text style={styles.typeChipText}>{problemLabels[item.reportType] ?? item.reportType}</Text>
                   </View>
+                  {actionNeeded ? (
+                    <View style={styles.actionChip}>
+                      <Text style={styles.actionChipText}>● {t("disputes:workflow.nextAction")}</Text>
+                    </View>
+                  ) : null}
                   {item.adminManaged ? (
                     <View style={styles.adminChip}>
                       <Text style={styles.adminChipText}>{t("mobile:dispute.list.adminManaged")}</Text>
@@ -361,6 +352,59 @@ export default function DisputeListScreen({
       <Pressable onPress={onCreate} style={styles.createButton}>
         <Text style={styles.createText}>{`+ ${t("disputes:hero.create")}`}</Text>
       </Pressable>
+
+      <Modal visible={filterSheetOpen} transparent animationType="slide" onRequestClose={() => setFilterSheetOpen(false)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setFilterSheetOpen(false)}>
+          <Pressable style={styles.sheetCard} onPress={() => undefined}>
+            <View style={styles.filterHeadRow}>
+              <Text style={styles.title}>{t("disputes:create.typeLabel")}</Text>
+              <Pressable onPress={() => setFilterSheetOpen(false)}>
+                <Text style={styles.resetText}>{t("common:close")}</Text>
+              </Pressable>
+            </View>
+            <View style={styles.sheetChips}>
+              {TYPE_FILTERS.map((typeKey) => {
+                const active = typeFilter === typeKey;
+                return (
+                  <Pressable
+                    key={typeKey || "all"}
+                    onPress={() => {
+                      setTypeFilter(typeKey);
+                      if (typeKey !== "TrafficFine") setFineStatusFilter("");
+                      setPage(1);
+                    }}
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{typeFilterLabel(typeKey)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {typeFilter === "TrafficFine" ? (
+              <>
+                <Text style={styles.sectionLabel}>{t("mobile:dispute.list.sectionFine")}</Text>
+                <View style={styles.sheetChips}>
+                  {FINE_STATUS_FILTERS.map((f) => {
+                    const active = fineStatusFilter === f;
+                    return (
+                      <Pressable
+                        key={f || "all"}
+                        onPress={() => {
+                          setFineStatusFilter(f);
+                          setPage(1);
+                        }}
+                        style={[styles.chip, active && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>{fineStatusFilterLabel(f)}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -473,7 +517,18 @@ const createStyles = (theme: Theme) =>
     chipActive: { borderColor: theme.brand, backgroundColor: theme.brandSoft },
     chipText: { color: theme.text, fontSize: 12.5, fontWeight: "600" },
     chipTextActive: { color: theme.brand },
-    countRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 2 },
+    countRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, paddingVertical: 2 },
+    filterPill: {
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
+      borderRadius: 999,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+    },
+    sheetBackdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.48)", justifyContent: "flex-end" },
+    sheetCard: { backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, gap: 12 },
+    sheetChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     countBadge: {
       color: theme.text,
       backgroundColor: theme.surface,
@@ -502,16 +557,25 @@ const createStyles = (theme: Theme) =>
     retryText: { color: theme.brand, fontSize: 14, fontWeight: "600" },
     list: { gap: 4, paddingHorizontal: 16, paddingBottom: 100 },
     card: {
-      gap: 7,
+      gap: 6,
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.surface,
-      borderRadius: 18,
-      padding: 16,
+      borderRadius: 14,
+      padding: 14,
       marginTop: 10,
     },
-    cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-    bookingCode: { color: theme.text, fontSize: 15, fontWeight: "700", flex: 1 },
+    cardActionNeeded: {
+      borderLeftWidth: 4,
+      borderLeftColor: theme.brand,
+    },
+    cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    idRow: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 },
+    caseId: { color: theme.text, fontSize: 13.5, fontWeight: "700" },
+    bookingCode: { color: theme.muted, fontSize: 12.5, fontWeight: "600", flexShrink: 1 },
+    bookingLinkPill: { backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, flexShrink: 1 },
+    bookingLinkText: { color: theme.brand, fontSize: 11.5, fontWeight: "700" },
+    vehicleLine: { color: theme.text, fontSize: 12.5, fontWeight: "600" },
     badge: {
       flexDirection: "row",
       alignItems: "center",
@@ -519,16 +583,18 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderRadius: 999,
       paddingHorizontal: 9,
-      paddingVertical: 4,
+      paddingVertical: 3,
       flexShrink: 0,
     },
-    dot: { width: 7, height: 7, borderRadius: 4 },
+    dot: { width: 6, height: 6, borderRadius: 3 },
     badgeText: { fontSize: 11, fontWeight: "700" },
     tagRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-    typeChip: { backgroundColor: theme.surfaceAlt, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    typeChipText: { color: theme.text, fontSize: 12, fontWeight: "700" },
-    adminChip: { backgroundColor: theme.brandSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-    adminChipText: { color: theme.brand, fontSize: 12, fontWeight: "600" },
+    typeChip: { backgroundColor: theme.surfaceAlt, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+    typeChipText: { color: theme.text, fontSize: 11.5, fontWeight: "700" },
+    actionChip: { backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.brandBorder, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+    actionChipText: { color: theme.brand, fontSize: 11, fontWeight: "700" },
+    adminChip: { backgroundColor: theme.brandSoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+    adminChipText: { color: theme.brand, fontSize: 11.5, fontWeight: "600" },
     body: { color: theme.muted, fontSize: 13.5, lineHeight: 20 },
     fineRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
     fineMoney: { color: theme.text, fontSize: 13, fontWeight: "700" },

@@ -260,6 +260,7 @@ export default function CustomerNavigator({ user, initialQuickBook }: { user: Au
                 onConsumedDisputes={consumeDisputes}
                 onDisputesVisibilityChange={setDisputesVisible}
                 onExitDisputes={disputeOrigin ? exitDisputesToOrigin : undefined}
+                onOpenBooking={goToTrip}
               />
             )}
           </View>

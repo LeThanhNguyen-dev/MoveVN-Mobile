@@ -33,6 +33,7 @@ export function useAssistantSync(options: Options) {
   useEffect(() => {
     if (!id) return;
     let connected = false;
+    let projecting = false;
     let serverOffset = 0;
     let refreshFailure: RefreshFailure | undefined;
     const current = () => active.current?.sync === sync && latest.current.conversation?.id === id;
@@ -41,7 +42,11 @@ export function useAssistantSync(options: Options) {
         const { conversation, pending } = latest.current;
         if (conversation?.id !== id) return null;
         if (conversation.status === "WaitingForStaff" || conversation.status === "StaffActive") return 3000;
-        return pending.size ? (connected ? 5000 : 1200) : null;
+        if (!pending.size) {
+          projecting = false;
+          return null;
+        }
+        return projecting ? 600 : connected ? 2000 : 1200;
       },
       async poll(signal) {
         const { pending } = latest.current;
@@ -96,7 +101,13 @@ export function useAssistantSync(options: Options) {
     const stop = subscribeAssistant(event => {
       if (!current() || event.conversationId !== id) return;
       latest.current.onProgress(assistantText(progressLabels[event.status] ?? "MoveVN đang xử lý…", latest.current.locale));
-      if (["Completed", "Failed", "Cancelled", "DraftUpdated", "Finishing"].includes(event.status)) sync.requestRefresh(true, true);
+      if (event.status === "Projecting") {
+        projecting = true;
+        sync.wake(true);
+      } else if (["Completed", "Failed", "Cancelled", "DraftUpdated", "Finishing"].includes(event.status)) {
+        if (["Completed", "Failed", "Cancelled"].includes(event.status)) projecting = false;
+        sync.requestRefresh(true, true);
+      }
     }, online => {
       if (!current()) return;
       connected = online;
