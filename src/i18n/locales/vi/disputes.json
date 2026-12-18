@@ -1,4 +1,6 @@
 {
+  "viewActive": "Xem tranh chấp đang mở",
+  "withdraw": {"unavailable": "Máy chủ chưa hỗ trợ hủy tranh chấp. Hồ sơ vẫn đang mở.", "button": "Hủy tranh chấp", "hint": "Bạn muốn hủy tranh chấp này? Hồ sơ sẽ đóng và lịch sử vẫn được lưu.", "keep": "Giữ tranh chấp", "confirm": "Xác nhận hủy", "done": "Đã hủy tranh chấp", "error": "Không thể hủy tranh chấp. Vui lòng tải lại hồ sơ."},
   "bookingAction": "Tranh chấp",
   "pdf": {
     "unavailable": "Thiết bị chưa hỗ trợ lưu hoặc chia sẻ PDF hồ sơ.",

@@ -18,7 +18,7 @@ export default function InspectionPdfButton({ booking, report }: { booking: Book
   async function download() {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError("");
-    try { await downloadPdf(`${endpoints.bookings.byId(booking.id)}/inspection-reports/${report.id}/pdf`, `MoveVN-${booking.id}-${report.type}-v${report.version ?? 1}.pdf`); }
+    try { await downloadPdf(`${endpoints.bookings.byId(booking.id)}/inspection-reports/${report.id}/pdf`, `MoveVN-${booking.id}-${report.type}-v${report.displayVersion ?? report.version ?? 1}.pdf`); }
     catch (e) { setError(getApiErrorMessage(e, e instanceof Error ? e.message : t("mobile:inspection.pdf.error"))); }
     finally { lock.current = false; setBusy(false); }
   }

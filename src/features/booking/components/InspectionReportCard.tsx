@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Camera, Fuel, Gauge, ShieldCheck, TriangleAlert } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
@@ -7,18 +8,19 @@ import { formatVietnamDateTime } from "../bookingDisplay";
 import CheckoutSummary from "./CheckoutSummary";
 import InspectionFinancialSummary from "./InspectionFinancialSummary";
 import InspectionPdfButton from "./InspectionPdfButton";
-import { DetailDivider, DetailNotice, DetailPill, DetailStat } from "./detail/BookingDetailUI";
+import { DetailButton, DetailDivider, DetailNotice, DetailPill, DetailStat } from "./detail/BookingDetailUI";
 import { HandoverCard } from "./HandoverUI";
 import { handoverStyles as s } from "./handoverTheme";
 import InspectionImageGallery from "./InspectionImageGallery";
 import CheckoutInspectionPhotos from "./CheckoutInspectionPhotos";
 
-export default function InspectionReportCard({ booking, report, checkInReport, hidePhotos = false }: { hidePhotos?: boolean; booking?: BookingResponse; report: InspectionReportResponse; checkInReport?: InspectionReportResponse }) {
+export default function InspectionReportCard({ booking, report, checkInReport, hidePhotos = false, canRequestRevision = false, onRequestRevision }: { hidePhotos?: boolean; booking?: BookingResponse; report: InspectionReportResponse; checkInReport?: InspectionReportResponse; canRequestRevision?: boolean; onRequestRevision?: () => void }) {
   const { t } = useTranslation();
   const { theme } = useTheme();
+  const [expanded, setExpanded] = useState<number>();
   const tone = report.requiresRevision ? "danger" : report.isCustomerConfirmed ? "mint" : "warn";
   const statusLabel = report.requiresRevision ? t("mobile:inspection.report.statusRevision") : report.isCustomerConfirmed ? t("booking:inspection.statusConfirmed") : t("booking:inspection.statusAwaiting");
-  return <HandoverCard title={t(report.type === "CheckIn" ? "mobile:inspection.report.titleCheckIn" : "mobile:inspection.report.titleCheckOut")} hint={t("mobile:inspection.report.subtitle", { time: formatVietnamDateTime(report.createdAt) })} tag={`v${report.version ?? 1}`}>
+  return <HandoverCard title={t(report.type === "CheckIn" ? "mobile:inspection.report.titleCheckIn" : "mobile:inspection.report.titleCheckOut")} hint={t("mobile:inspection.report.subtitle", { time: formatVietnamDateTime(report.createdAt) })} tag={`v${report.displayVersion ?? report.version ?? 1}`}>
     <View style={s.body}>
 
     <View style={styles.statusRow}>
@@ -30,6 +32,26 @@ export default function InspectionReportCard({ booking, report, checkInReport, h
         {report.revisionReason || t("mobile:inspection.report.revisionFallback")}
       </DetailNotice>
     ) : null}
+    {canRequestRevision && report.type === "CheckOut" && onRequestRevision ? <DetailButton variant="secondary" icon={TriangleAlert} label={t("mobile:bookingDetail.inspection.checkoutRevisionAction")} onPress={onRequestRevision} /> : null}
+
+    {report.type === "CheckIn" && !!report.previousCheckIns?.length && (
+      <View style={{ gap: 8 }}>
+        <Text style={{ color: theme.text, fontWeight: "600" }}>{t("booking:inspection.checkInHistory", { count: report.previousCheckIns.length })}</Text>
+        {report.previousCheckIns.map(old => {
+          const open = expanded === old.displayVersion;
+          return <View key={old.displayVersion} style={{ gap: 8 }}>
+            <DetailButton variant="secondary" label={t("booking:detail.reportVersion", { version: old.displayVersion }) + " · " + formatVietnamDateTime(old.createdAt)}
+              onPress={() => setExpanded(open ? undefined : old.displayVersion)} />
+            {open && <>
+              <Text style={{ color: theme.text }}>{old.odometerKm == null ? "—" : `${old.odometerKm} km`} · {t("booking:inspection.fuel")} {old.fuelLevel || "—"}</Text>
+              <Text style={{ color: theme.text }}>{old.damageNoted ? old.damageDescription || t("booking:inspection.damageRecorded") : t("booking:inspection.noDamage")}</Text>
+              {!!old.revisionReason && <Text style={{ color: theme.text }}>{t("booking:inspection.changeRequested", { reason: old.revisionReason })}</Text>}
+              {!hidePhotos && <InspectionImageGallery images={old.images} />}
+            </>}
+          </View>;
+        })}
+      </View>
+    )}
 
     <View style={styles.stats}>
       <DetailStat icon={Gauge} label={t("mobile:inspection.report.odometer")} value={report.odometerKm != null ? t("mobile:inspection.report.odometerValue", { km: report.odometerKm.toLocaleString("vi-VN") }) : t("mobile:inspection.report.missing")} />

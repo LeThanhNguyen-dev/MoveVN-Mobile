@@ -62,6 +62,7 @@ import {
   cancelBooking,
   confirmCheckIn,
   requestCheckInRevision,
+  requestCheckOutRevision,
   confirmCheckOut,
   getBookingById,
   getBookingCancellationQuote,
@@ -88,6 +89,7 @@ import BookingPricingDetails from "@/features/booking/components/BookingPricingD
 import PayOsQrSheet, { payOsReturnUrl, type PayOsSheetData } from "@/features/payments/components/PayOsQrSheet";
 import RiskScoreBadge from "@/features/booking/components/RiskScoreBadge";
 import type { DisputeCreatePrefill } from "@/features/disputes/screens/DisputesScreen";
+import CheckoutDisputeActions from "../components/CheckoutDisputeActions";
 import DisputesScreen from "@/features/disputes/screens/DisputesScreen";
 import BookingHelpActions from "../components/BookingHelpActions";
 import { createCustomerReview, getBookingReviews, hasReviewed, type ReviewResponse } from "@/features/review/reviewService";
@@ -176,8 +178,8 @@ export default function TripDetailScreen({
   const [cancelQuote, setCancelQuote] = useState<BookingCancellationQuote | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [autoCancelHours, setAutoCancelHours] = useState<number | null>(null);
-  const [revisionOpen, setRevisionOpen] = useState(false);
   const [revisionReason, setRevisionReason] = useState("");
+  const [revisionReport, setRevisionReport] = useState<InspectionReportResponse | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -369,7 +371,7 @@ export default function TripDetailScreen({
       const message = getApiErrorMessage(err, t("mobile:trip.dialogs.tryAgain"));
       setActionError(key === "checkout" ? t("mobile:trip.dialogs.checkoutErrorSuffix", { message }) : message);
       showAppAlert(t("mobile:trip.dialogs.failedTitle"), message);
-      if (key === "checkout") { setCheckoutToConfirm(null); await load(); }
+      if (key === "checkout" || key === "revision") { setCheckoutToConfirm(null); await load(); }
       return false;
     } finally {
       actionLock.current = false;
@@ -524,7 +526,7 @@ export default function TripDetailScreen({
   }
 
 
-  if (disputeOpen) return <DisputesScreen role="Customer" initialCreate={{ bookingId, reportType: "Other", description: t("mobile:trip.detail.disputePrefill") }} onBack={() => setDisputeOpen(false)} onExit={() => { setDisputeOpen(false); void load(); }} />;
+  if (disputeOpen) return <DisputesScreen fromCheckout={handover === "CheckOut"} initialDetailId={reports.find(r => r.type === "CheckOut")?.activeDispute?.id} role="Customer" initialCreate={{ bookingId, reportType: "Other", description: t("mobile:trip.detail.disputePrefill") }} onBack={() => setDisputeOpen(false)} onExit={() => { setDisputeOpen(false); void load(); }} />;
 
   const status = booking.status;
   const actions = bookingActions(booking, reports, "Customer", now);
@@ -555,7 +557,10 @@ export default function TripDetailScreen({
           disabled={!dataReady || actionBusy !== null}
         />
   ) : null;
-  const checkOutDispute = actions.disputeCheckOut ? (
+  const checkOutDispute = checkOutReport?.activeDispute ? (
+    <CheckoutDisputeActions dispute={checkOutReport.activeDispute} disabled={!dataReady || actionBusy !== null}
+      onView={() => setDisputeOpen(true)} onRefresh={load} />
+  ) : actions.disputeCheckOut ? (
 
       <DetailButton
         variant={handover ? "danger" : "ghost"}
@@ -567,6 +572,9 @@ export default function TripDetailScreen({
         disabled={actionBusy !== null}
       />
 
+  ) : null;
+  const checkOutRevision = actions.requestCheckOutRevision && checkOutReport ? (
+    <DetailButton variant="secondary" icon={RotateCcw} label={t("mobile:bookingDetail.inspection.checkoutRevisionAction")} onPress={() => { setRevisionReport(checkOutReport); setRevisionReason(""); setActionError(""); }} disabled={!dataReady || actionBusy !== null} />
   ) : null;
   const checkInActions = <>
     {(status === "DepositPaid" || status === "Confirmed") && (
@@ -591,7 +599,7 @@ export default function TripDetailScreen({
             icon={TriangleAlert}
             label={t("mobile:trip.detail.disagreeRequestRevision")}
             disabled={!dataReady || actionBusy !== null}
-            onPress={() => { setRevisionReason(""); setRevisionOpen(true); }}
+            onPress={() => { setRevisionReport(checkInReport); setRevisionReason(""); setActionError(""); }}
           />
         ) : null}
         {actions.reportNoShow ? (
@@ -624,6 +632,11 @@ export default function TripDetailScreen({
         {!handover ? checkOutConfirm : null}
       </>
     )}
+    {checkOutReport?.requiresRevision ? (
+      <DetailNotice icon={TriangleAlert} title={t("mobile:trip.detail.revisionRequestedTitle")} tone="warn">
+        {t("mobile:bookingDetail.inspection.checkoutRevisionRequested", { reason: checkOutReport.revisionReason })}
+      </DetailNotice>
+    ) : null}
     {!handover ? checkOutDispute : null}
 
     <ReturnProgress booking={booking} report={checkOutReport} role="Customer" />
@@ -677,8 +690,8 @@ export default function TripDetailScreen({
               {handover === "CheckIn" ? checkInActions : checkOutActions}
             </HandoverCard>
           </ScrollView>
-          {(handover === "CheckIn" ? !!checkInConfirm : !!checkOutConfirm || !!checkOutDispute) ? <HandoverActionBar>
-            {handover === "CheckIn" ? checkInConfirm : <>{checkOutDispute}{checkOutConfirm}</>}
+          {(handover === "CheckIn" ? !!checkInConfirm : !!checkOutConfirm || !!checkOutDispute || !!checkOutRevision) ? <HandoverActionBar>
+            {handover === "CheckIn" ? checkInConfirm : <>{checkOutRevision}{checkOutDispute}{checkOutConfirm}</>}
           </HandoverActionBar> : null}
         </>
       ) : (
@@ -1072,7 +1085,7 @@ export default function TripDetailScreen({
 
       {!handover && tourStep === "tripDetail" ? <TourOverlay step="tripDetail" anchorRef={summaryCardRef} /> : null}
 
-      <CheckoutConfirmation booking={booking} report={checkoutToConfirm} busy={actionBusy !== null} onClose={() => setCheckoutToConfirm(null)} onConfirm={(report, paymentMethod) => {
+      <CheckoutConfirmation booking={booking} report={actions.confirmCheckOut && checkoutToConfirm?.version === checkOutReport?.version ? checkoutToConfirm : null} busy={actionBusy !== null} onClose={() => setCheckoutToConfirm(null)} onConfirm={(report, paymentMethod) => {
         void runAction("checkout", () => confirmCheckOut(bookingId, report.version ?? 1, paymentMethod).then(() => undefined), t("mobile:trip.dialogs.checkoutConfirmed")).then(ok => { if (ok) setCheckoutToConfirm(null); });
       }} />
 
@@ -1190,22 +1203,25 @@ export default function TripDetailScreen({
         </View>
       </Modal>
 
-      <Modal visible={revisionOpen} transparent animationType="fade" onRequestClose={() => { if (!actionBusy) setRevisionOpen(false); }}>
+      <Modal visible={revisionReport !== null} transparent animationType="fade" onRequestClose={() => { if (!actionBusy) setRevisionReport(null); }}>
         <View style={styles.modalBackdrop}><View style={styles.modal}>
           <View style={styles.modalHead}>
             <View style={styles.modalIcon}><RotateCcw color={p.brand} size={18} strokeWidth={2.1} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.modalTitle}>{t("mobile:trip.dialogs.revisionTitle")}</Text>
-              <Text style={styles.modalHint}>{t("mobile:trip.dialogs.revisionSubtitle")}</Text>
+              <Text style={styles.modalTitle}>{revisionReport?.type === "CheckOut" ? t("booking:inspection.checkoutRevisionModalTitle") : t("mobile:trip.dialogs.revisionTitle")}</Text>
+              <Text style={styles.modalHint}>{t(revisionReport?.type === "CheckOut" ? "mobile:trip.dialogs.checkoutRevisionSubtitle" : "mobile:trip.dialogs.revisionSubtitle")}</Text>
             </View>
           </View>
-          <Text style={styles.muted}>{t("mobile:trip.dialogs.revisionBody")}</Text>
+          <Text style={styles.muted}>{t(revisionReport?.type === "CheckOut" ? "mobile:trip.dialogs.checkoutRevisionBody" : "mobile:trip.dialogs.revisionBody")}</Text>
+          {!!actionError && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{actionError}</Text>}
           <TextInput accessibilityLabel={t("mobile:trip.dialogs.revisionReasonAria")} value={revisionReason} onChangeText={setRevisionReason} maxLength={1000} editable={!actionBusy} placeholder={t("booking:inspection.revisionReasonPlaceholder")} placeholderTextColor={theme.placeholder} multiline style={[styles.input, styles.multiline]} />
           <DetailButton label={t("booking:inspection.revisionSubmit")} disabled={!revisionReason.trim() || !dataReady || actionBusy !== null} onPress={() => {
-            if (!checkInReport) return;
-            void runAction("revision", () => requestCheckInRevision(bookingId, checkInReport.version ?? 1, revisionReason.trim()).then(() => undefined), t("mobile:trip.dialogs.revisionSent")).then(ok => { if (ok) setRevisionOpen(false); });
+            const report = revisionReport;
+            if (!report) return;
+            const submit = report.type === "CheckOut" ? requestCheckOutRevision : requestCheckInRevision;
+            void runAction("revision", () => submit(bookingId, report.version ?? 1, revisionReason.trim()).then(() => undefined), t("mobile:trip.dialogs.revisionSent")).then(ok => { if (ok) { setRevisionReport(null); } });
           }} />
-          <DetailButton variant="secondary" label={t("common:closeAction")} disabled={actionBusy !== null} onPress={() => setRevisionOpen(false)} />
+          <DetailButton variant="secondary" label={t("common:closeAction")} disabled={actionBusy !== null} onPress={() => setRevisionReport(null)} />
         </View></View>
       </Modal>
       <PayOsQrSheet

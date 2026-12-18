@@ -24,7 +24,7 @@ export default function CheckoutEditor({ booking, report, initialKm, onSaved }: 
   const [applyPolicy, setApplyPolicy] = useState(false);
   const [editingVersion, setEditingVersion] = useState(1);
   const saveLock = useRef(false);
-  if (booking.status !== "Returning" || report.isCustomerConfirmed) return null;
+  if ((booking.status !== "Returning" && !(booking.status === "InProgress" && report.requiresRevision)) || report.isCustomerConfirmed) return null;
   async function save() {
     if (saveLock.current) return;
     saveLock.current = true;
@@ -32,13 +32,13 @@ export default function CheckoutEditor({ booking, report, initialKm, onSaved }: 
     try {
       if (!reason.trim() || (damage && !description.trim())) throw new Error(t("mobile:checkout.editor.reasonRequired"));
       validateSurchargeSelection(booking, additionalSurcharges);
-      await amendCheckout(booking.id, { additionalSurcharges, applyCurrentLateReturnPolicy: applyPolicy, expectedVersion: editingVersion, actualReturnAt: returnTimeISO(at, checkoutStartDate(booking)), odometerKm: validateCheckoutKm(km, initialKm), fuelLevel: fuel, reason: reason.trim(), damageNoted: damage, damageDescription: description });
+      await amendCheckout(booking.id, { additionalSurcharges, applyCurrentLateReturnPolicy: applyPolicy, expectedVersion: editingVersion, actualReturnAt: report.actualReturnAt && at === vietnamInput(report.actualReturnAt) ? report.actualReturnAt : returnTimeISO(at, checkoutStartDate(booking)), odometerKm: validateCheckoutKm(km, initialKm), fuelLevel: fuel, reason: reason.trim(), damageNoted: damage, damageDescription: description });
       await onSaved(); setOpen(false);
     } catch (e) { setError(getApiErrorMessage(e, e instanceof Error ? e.message : t("mobile:checkout.editor.saveFallback"))); }
     finally { saveLock.current = false; setBusy(false); }
   }
   return <View style={{ gap: 8 }}>
-    <BookingButton secondary title={t("booking:checkout.editButton")} disabled={busy} onPress={() => { setAdditionalSurcharges((report.additionalSurcharges ?? []).map(s => ({ termId: s.termId, quantity: s.quantity, note: s.note ?? "" }))); setApplyPolicy(false); setEditingVersion(report.version ?? 1); setAt(report.actualReturnAt ? vietnamInput(report.actualReturnAt) : vietnamInput()); setKm(report.odometerKm == null ? "" : String(report.odometerKm)); setFuel(report.fuelLevel ?? ""); setDamage(report.damageNoted); setDescription(report.damageDescription ?? ""); setReason(""); setError(""); setOpen(!open); }} />
+    <BookingButton secondary={!report.requiresRevision} title={t(report.requiresRevision ? "booking:checkout.revisionEditButton" : "booking:checkout.editButton")} disabled={busy} onPress={() => { setAdditionalSurcharges((report.additionalSurcharges ?? []).map(s => ({ termId: s.termId, quantity: s.quantity, note: s.note ?? "" }))); setApplyPolicy(false); setEditingVersion(report.version ?? 1); setAt(report.actualReturnAt ? vietnamInput(report.actualReturnAt) : vietnamInput()); setKm(report.odometerKm == null ? "" : String(report.odometerKm)); setFuel(report.fuelLevel ?? ""); setDamage(report.damageNoted); setDescription(report.damageDescription ?? ""); setReason(""); setError(""); setOpen(!open); }} />
     {open ? <>
       <ReturnTimeField value={at} onChange={setAt} startDate={checkoutStartDate(booking)} disabled={busy} />
       <BookingField label={t("booking:checkout.editOdometer")} value={km} onChangeText={setKm} numeric editable={!busy} />
@@ -50,7 +50,7 @@ export default function CheckoutEditor({ booking, report, initialKm, onSaved }: 
       {report.lateReturnFeeStatus === "MissingPolicy" && report.proposedLateReturnFee != null ? <View style={{ gap: 6 }}><Text style={{ color: theme.text }}>{t("mobile:checkout.editor.applyPolicyBody", { fee: report.proposedLateReturnFee.toLocaleString("vi-VN") })}</Text><Switch accessibilityLabel={t("booking:checkout.editApplyPolicyAria")} value={applyPolicy} onValueChange={setApplyPolicy} disabled={busy} /></View> : null}
       <BookingField label={t("booking:checkout.editReason")} value={reason} onChangeText={setReason} editable={!busy} multiline />
       {error ? <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error}</Text> : null}
-      <BookingButton title={t("booking:checkout.editSave")} busy={busy} onPress={() => void save()} />
+      <BookingButton title={t(report.requiresRevision ? "booking:inspection.resendRevised" : "booking:checkout.editSave")} busy={busy} onPress={() => void save()} />
       <BookingButton secondary title={t("mobile:checkout.editor.reloadVersion")} disabled={busy} onPress={() => void onSaved()} />
     </> : null}
   </View>;

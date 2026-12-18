@@ -1,5 +1,6 @@
 import i18n from "@/i18n";
-import { apiClient } from "@/services/apiClient";
+import { isAxiosError } from "axios";
+import { apiClient, getApiErrorMessage } from "@/services/apiClient";
 import { endpoints } from "@/services/endpoints";
 import type { ApiResponse } from "@/features/auth/types";
 import type { PagedResult } from "@/features/admin/types";
@@ -106,6 +107,17 @@ export async function adminOverrideDispute(id: number, data: ResolveDisputeReque
 
 export async function confirmExternalSettlement(id: number, updatedAt?: string | null) {
   const res = await apiClient.put<ApiResponse<DisputeDetailResponse>>(endpoints.disputes.confirmExternalSettlement(id), { updatedAt });
+  return res.data.data!;
+}
+
+export function withdrawalErrorMessage(error: unknown) {
+  const response = isAxiosError(error) ? error.response : undefined;
+  const unavailable = response?.status === 405 || (response?.status === 404 && !response.data);
+  return getApiErrorMessage(error, i18n.t(unavailable ? "disputes:withdraw.unavailable" : "disputes:withdraw.error"));
+}
+
+export async function withdrawDispute(id: number, updatedAt: string) {
+  const res = await apiClient.put<ApiResponse<DisputeDetailResponse>>(`${endpoints.disputes.byId(id)}/withdraw`, { updatedAt });
   return res.data.data!;
 }
 

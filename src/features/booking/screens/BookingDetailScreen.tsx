@@ -1,6 +1,7 @@
 import BookedVehicleDetails from "../components/detail/BookedVehicleDetails";
 import ScooterLoading from "@/components/ScooterLoading";
 import BookingHelpActions from "../components/BookingHelpActions";
+import CheckoutDisputeActions from "../components/CheckoutDisputeActions";
 import DisputesScreen from "@/features/disputes/screens/DisputesScreen";
 import CheckoutConfirmation from "../components/CheckoutConfirmation";
 import BookingPaymentSummary from "../components/BookingPaymentSummary";
@@ -16,7 +17,7 @@ import type { Theme } from "@/theme/tokens";
 import { detailFont as font } from "@/features/vehicles/components/detail/detailTheme";
 import { getApiErrorMessage } from "@/services/apiClient";
 import { checkPaymentStatus, createPaymentLink } from "@/features/payments/services/paymentService";
-import { approveBooking, cancelBooking, confirmCheckIn, confirmCheckOut, getBookingById, getBookingCancellationQuote, getInspectionReports, rejectBooking, requestCheckInRevision } from "../bookingService";
+import { approveBooking, cancelBooking, confirmCheckIn, confirmCheckOut, getBookingById, getBookingCancellationQuote, getInspectionReports, rejectBooking, requestCheckInRevision, requestCheckOutRevision } from "../bookingService";
 import type { BookingResponse, InspectionReportResponse } from "../types";
 import { BOOKING_STATUS_LABELS, isDepositExpired, formatMoney, formatVietnamDateTime, inspectionAvailability, inspectionLabel, type BookingRole, type InspectionType } from "../bookingDisplay";
 import { BookingField } from "../components/BookingControls";
@@ -121,7 +122,8 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
     if (lock.current || !revisionReport || !revisionReason.trim()) return;
     lock.current = true; requestId.current++; setBusy(true); setError(""); setMessage("");
     try {
-      await requestCheckInRevision(bookingId, revisionReport.version ?? 1, revisionReason.trim());
+      const submitRevision = revisionReport.type === "CheckOut" ? requestCheckOutRevision : requestCheckInRevision;
+      await submitRevision(bookingId, revisionReport.version ?? 1, revisionReason.trim());
       if (mounted.current) { setRevisionReport(null); setMessage(t("mobile:bookingDetail.alerts.revisionRequested")); await load(); }
     } catch (err) {
       if (mounted.current) { await load(); setError(getApiErrorMessage(err, t("mobile:bookingDetail.errors.revisionFailed"))); }
@@ -172,7 +174,7 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
 
-  if (disputeOpen) return <DisputesScreen role={role} initialCreate={{ bookingId }} onBack={() => setDisputeOpen(false)} onExit={() => { setDisputeOpen(false); void load(); }} />;
+  if (disputeOpen) return <DisputesScreen initialDetailId={reports.find(r => r.type === "CheckOut")?.activeDispute?.id} role={role} initialCreate={{ bookingId }} onBack={() => setDisputeOpen(false)} onExit={() => { setDisputeOpen(false); void load(); }} />;
   if (form && booking) return <InspectionFormScreen booking={booking} reports={reports} type={form} onBack={() => setForm(null)} onSaved={(report) => {
     setReports((items) => [...items.filter((item) => item.type !== report.type), report]); setForm(null);
     setMessage(t("mobile:bookingDetail.alerts.reportSent")); void load();
@@ -290,15 +292,16 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
 
           {(["CheckIn", "CheckOut"] as const).map((type) => {
             const state = inspectionAvailability(booking, viewerRole ?? role, type, reports, now);
-            const revisionCase = !booking.restrictionCode && type === "CheckIn" && role === "Customer" && booking.status === "DepositPaid" && !!state.report && !state.report.isCustomerConfirmed && !state.report.requiresRevision;
-            const editorCase = type === "CheckOut" && role === "Owner" && !!state.report;
+            const dispute = type === "CheckOut" && viewerRole === "Customer" ? state.report?.activeDispute : null;
+            const revisionCase = !dispute && !booking.restrictionCode && viewerRole === "Customer" && !!state.report && !state.report.requiresRevision && (type === "CheckIn" ? !state.report.isCustomerConfirmed && booking.status === "DepositPaid" : ["InProgress", "Returning"].includes(booking.status) && !state.report.isCustomerConfirmed);
+            const editorCase = type === "CheckOut" && viewerRole === "Owner" && !!state.report;
             const noteCase = type === "CheckIn" && !state.pickupReached && booking.status === "DepositPaid";
             const waitingCase = (type === "CheckIn" && viewerRole === "Customer" && !state.report && booking.status === "DepositPaid")
               || (type === "CheckOut" && viewerRole === "Customer" && !state.report && booking.status === "InProgress");
-            const hasActions = state.canCreate || state.canConfirm || revisionCase || editorCase || noteCase || waitingCase;
+            const hasActions = !!dispute || state.canCreate || state.canConfirm || revisionCase || editorCase || noteCase || waitingCase;
 
             return <BookingStepFrame key={type} phase={phases![type === "CheckIn" ? 1 : 2]}><View style={styles.sectionGroup}>
-              {state.report ? <InspectionReportCard checkInReport={reports.find(report => report.type === "CheckIn")} booking={booking} report={state.report} /> : <DetailCard>
+              {state.report ? <InspectionReportCard checkInReport={reports.find(report => report.type === "CheckIn")} booking={booking} report={state.report} canRequestRevision={type === "CheckOut" && revisionCase && !busy && !loading && !error} onRequestRevision={() => { setRevisionReport(state.report!); setRevisionReason(""); }} /> : <DetailCard>
                 <DetailSectionHeader
                   icon={type === "CheckIn" ? KeyRound : PackageCheck}
                   title={inspectionLabel(type)}
@@ -316,15 +319,17 @@ export default function BookingDetailScreen({ bookingId, role, onBack }: { booki
                 />
                 {editorCase && state.report ? <CheckoutEditor booking={booking} report={state.report} initialKm={reports.find(r => r.type === "CheckIn")?.odometerKm} onSaved={load} /> : null}
                 {state.canCreate && state.report ? <DetailButton icon={ClipboardCheck} label={type === "CheckIn" ? t("mobile:bookingDetail.inspection.createCheckIn") : t("mobile:bookingDetail.inspection.createCheckOut")} disabled={busy || loading || !!error} onPress={() => setForm(type)} /> : null}
-                {state.canConfirm ? <>
+                {dispute && <CheckoutDisputeActions dispute={dispute} disabled={busy || loading} onView={() => setDisputeOpen(true)} onRefresh={load} />}
+                {state.canConfirm && !dispute ? <>
                   {type === "CheckIn" ? <Text style={styles.muted}>{t("mobile:bookingDetail.inspection.contractNote")}</Text> : null}
                   <DetailButton icon={type === "CheckIn" ? KeyRound : PackageCheck} label={type === "CheckIn" ? t("mobile:bookingDetail.inspection.acceptCheckIn") : t("mobile:bookingDetail.inspection.acceptCheckOut")} busy={busy} disabled={loading || !!error} onPress={() => confirmReport(type)} />
                   {type === "CheckOut" ? <Text style={styles.muted}>{t("mobile:bookingDetail.inspection.checkoutDisagreeHint")}</Text> : null}
                 </> : null}
+                {type === "CheckOut" && state.report?.requiresRevision ? <Text style={styles.muted}>{t("mobile:bookingDetail.inspection.checkoutRevisionRequested", { reason: state.report.revisionReason })}</Text> : null}
                 {revisionCase ? <>
-                  <DetailButton variant="secondary" icon={RotateCcw} label={t("mobile:bookingDetail.inspection.revisionAction")} disabled={busy || loading || !!error} onPress={() => { setRevisionReport(state.report!); setRevisionReason(""); }} />
-                  {revisionReport ? <>
-                    <Text style={styles.muted}>{t("mobile:bookingDetail.inspection.revisionHint")}</Text>
+                  {type === "CheckIn" ? <DetailButton variant="secondary" icon={RotateCcw} label={t("mobile:bookingDetail.inspection.revisionAction")} disabled={busy || loading || !!error} onPress={() => { setRevisionReport(state.report!); setRevisionReason(""); }} /> : null}
+                  {revisionReport?.type === type ? <>
+                    <Text style={styles.muted}>{t(type === "CheckOut" ? "mobile:trip.dialogs.checkoutRevisionBody" : "mobile:bookingDetail.inspection.revisionHint")}</Text>
                     <BookingField label={t("mobile:bookingDetail.inspection.revisionReason")} value={revisionReason} onChangeText={value => setRevisionReason(value.slice(0, 1000))} multiline editable={!busy} />
                     <DetailButton icon={Send} label={t("mobile:bookingDetail.inspection.revisionSend")} busy={busy} disabled={!revisionReason.trim() || loading || !!error} onPress={() => void requestRevision()} />
                     <DetailButton variant="ghost" label={t("mobile:bookingDetail.inspection.close")} disabled={busy} onPress={() => setRevisionReport(null)} />

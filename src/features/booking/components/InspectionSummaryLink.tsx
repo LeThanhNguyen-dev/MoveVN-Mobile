@@ -74,7 +74,7 @@ export default function InspectionSummaryLink({ booking, type, report, onPress, 
           {awaitingContract ? t("booking:phases.checkinContractHint") : progress.guidance}
         </Text>
         <Text style={{ color: p.brand, fontFamily: font.semibold, fontSize: 10.5 }}>
-          {report ? t("mobile:inspection.summaryLink.version", { version: report.version ?? 1 }) : t("booking:detail.viewReport")}
+          {report ? t("mobile:inspection.summaryLink.version", { version: report.displayVersion ?? report.version ?? 1 }) : t("booking:detail.viewReport")}
         </Text>
       </View>
 
