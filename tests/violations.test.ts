@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), generation: 1, us
 vi.mock("@/services/apiClient", () => ({ apiClient: mocks, getApiErrorMessage: (e: { response?: { data?: { message?: string } } }, fallback: string) => e.response?.data?.message ?? fallback }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({ getAuthUser: () => mocks.user, getToken: () => mocks.token, getSessionGeneration: () => mocks.generation, useAuthStore: { getState: () => ({ activeRole: mocks.role }) } }));
 import { getMyViolations, getViolation, createViolation, getViolationReasons, uploadViolationEvidence } from "@/features/violations/violationService";
-import { validReportId, safeEvidence, validateViolation, violationFromNotification, violationError } from "@/features/violations/violationModel";
+import { validReportId, safeEvidence, validateViolation, violationFromNotification, vehicleRestrictionFromNotification, violationError } from "@/features/violations/violationModel";
 import { canReport, closeViolations, openViolations, useViolationNavigation } from "@/features/violations/violationNavigation";
 
 beforeEach(() => { vi.clearAllMocks(); mocks.generation = 1; mocks.user = { userId: 10, roles: ["Customer"] }; mocks.role = "Customer"; mocks.token = "test"; closeViolations(); });
@@ -38,6 +38,13 @@ it("rejects unsafe evidence and non-report notification paths", () => {
   expect(validReportId(report.id)).toBe(true); expect(validReportId("41")).toBe(false);
   expect(violationFromNotification(JSON.stringify({ targetPath: `/my-violations/${report.id}` }))).toBe(report.id);
   for (const targetPath of [`/moderation/violations/${report.id}`, `/admin/violations/${report.id}`, "https://evil.test", "/my-violations/41"]) expect(violationFromNotification(JSON.stringify({ targetPath }))).toBeNull();
+});
+it("only opens vehicle restrictions from a scoped moderation notification", () => {
+  const payload = (targetPath: string) => JSON.stringify({ targetPath });
+  expect(vehicleRestrictionFromNotification("ViolationReport", payload("/owner/vehicles/7"))).toBe(7);
+  expect(vehicleRestrictionFromNotification("Broadcast", payload("/owner/vehicles/7"))).toBeNull();
+  for (const path of ["https://evil.test/owner/vehicles/7", "/owner/vehicles/0", "/owner/vehicles/7/edit", "/owner/vehicles/99999999999999999"])
+    expect(vehicleRestrictionFromNotification("ViolationReport", payload(path))).toBeNull();
 });
 it("does not allow self/own-vehicle reports or staff accounts in the user submission flow", () => {
   expect(canReport({ targetType: "User", targetId: 10, label: "Tôi" })).toBe(false);

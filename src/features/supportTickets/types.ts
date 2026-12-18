@@ -41,6 +41,8 @@ export interface SupportTicketListItem {
   messageCount: number;
   lastMessageAt?: string | null;
   resolvedAt?: string | null;
+  closedAt?: string | null;
+  reopenRequestedAt?: string | null;
   createdAt: string;
 }
 

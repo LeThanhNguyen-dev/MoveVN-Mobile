@@ -10,7 +10,7 @@ import { TicketButton, TicketChoice, TicketHeader, TicketSearchField, TicketNoti
 import { TicketGallery, TicketImageInput, useTicketImages } from "@/features/supportTickets/TicketAttachments";
 import { useTicketData } from "@/features/supportTickets/useTicketData";
 import { ticketDate } from "@/features/supportTickets/ticketModel";
-import { createViolation, getMyViolations, getViolation, getViolationReasons, uploadViolationEvidence } from "./violationService";
+import { createViolation, getMyViolations, getViolation, getViolationReasons, reportChatMessage, uploadViolationEvidence } from "./violationService";
 import { actionLabels, safeEvidence, statusLabels, targetLabels, validateViolation, violationError } from "./violationModel";
 import type { ViolationEntry, ViolationQuery, ViolationStatus, ViolationTarget } from "./types";
 
@@ -117,10 +117,11 @@ function CreateReport({ target, onBack, onCreated, onList, registerBack }: { tar
     const validation = validateViolation(request, reasons.data); if (validation) { setError(validation); return; }
     lock.current = true; setBusy(true); setError(""); const generation = getSessionGeneration();
     try {
-      request.evidenceUrls = await images.uploadUrls();
+      if (!target.chat) request.evidenceUrls = await images.uploadUrls();
       if (!alive.current || generation !== getSessionGeneration()) return;
       const evidenceError = validateViolation(request, reasons.data); if (evidenceError) throw new Error(evidenceError);
-      const report = await createViolation(request);
+      const report = target.chat ? await reportChatMessage({ ...target.chat, reason, description: request.description })
+        : await createViolation(request);
       if (alive.current && generation === getSessionGeneration()) onCreated(report.id);
     } catch (e) { if (alive.current && generation === getSessionGeneration()) setError(violationError(e, t("mobile:violation.create.sendError"))); }
     finally { lock.current = false; if (alive.current) setBusy(false); }
@@ -131,7 +132,9 @@ function CreateReport({ target, onBack, onCreated, onList, registerBack }: { tar
       {reasons.loading && <ActivityIndicator color={theme.brand} />}{reasons.error && <TicketNotice message={reasons.error} onRetry={reasons.refresh} />}
       {reasons.data?.filter(r => r.targetTypes.includes(target.targetType)).map(r => <TicketChoice key={r.code} title={r.label} selected={reason === r.code} disabled={busy} onPress={() => setReason(r.code)} />)}
       <AppText style={styles.label}>{t("mobile:violation.create.descriptionLabel")}</AppText><TextInput accessibilityLabel={t("mobile:violation.create.descriptionAria")} editable={!busy} value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder={t("mobile:violation.create.descriptionPlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.textarea]} /><AppText style={styles.count}>{t("mobile:violation.create.charCount", { total: String(description.trim().length) })}</AppText>
-      <TicketImageInput images={images} disabled={busy} title={t("mobile:violation.create.evidenceTitle")} /><AppText style={styles.muted}>{t("mobile:violation.create.evidenceHint")}</AppText>
+      {target.chat ? <AppText style={styles.muted}>{t("violations:chat.hint")}</AppText>
+        : <><TicketImageInput images={images} disabled={busy} title={t("mobile:violation.create.evidenceTitle")} />
+          <AppText style={styles.muted}>{t("mobile:violation.create.evidenceHint")}</AppText></>}
     </View>
     {error && <TicketNotice message={error} />}
     <TicketButton title={t("mobile:violation.create.submit")} busy={busy} disabled={reasons.loading || Boolean(reasons.error) || images.picking} icon={<Send color={theme.onBrand} size={18} />} onPress={() => { void send(); }} />

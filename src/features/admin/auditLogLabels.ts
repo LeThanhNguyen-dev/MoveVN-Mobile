@@ -18,8 +18,16 @@ function translateAction(code: string) {
   return translate(`auditLabels.action.${actionKey(code)}`, code);
 }
 
+const FIELD_FALLBACKS: Record<string, string> = {
+  compensationtotalamount: "Tổng chi phí",
+  customerresponsibilitypercent: "Khách thuê chịu",
+  ownerresponsibilitypercent: "Chủ xe chịu",
+  contactauthoritiesifunresolved: "Đóng gói gửi cơ quan chức năng",
+};
+
 function translateField(field: string) {
-  return translate(`auditLabels.field.${field.toLowerCase()}`, field);
+  const lower = field.toLowerCase();
+  return translate(`auditLabels.field.${lower}`, FIELD_FALLBACKS[lower] ?? field);
 }
 
 function hasRoleLabel(value: string) {
@@ -79,6 +87,7 @@ function formatValue(value: unknown, entityType: string, key = ""): string {
       ? translate("auditLabels.special.booleanTrue", "Có")
       : translate("auditLabels.special.booleanFalse", "Không");
   }
+  if (typeof value === "number" && key.endsWith("percent")) return `${value}%`;
   if (typeof value === "number" && (key.includes("amount") || ["balance", "oldbalance", "newbalance", "balanceafter", "balancebefore", "totalearned", "totalspent", "platformfee"].includes(key))) {
     return `${value.toLocaleString(getFormatLocale())}đ`;
   }

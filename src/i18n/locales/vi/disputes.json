@@ -3,12 +3,13 @@
   "pdf": {
     "unavailable": "Thiết bị chưa hỗ trợ lưu hoặc chia sẻ PDF hồ sơ.",
     "download": "Tải PDF hồ sơ",
-    "failed": "Chưa tải được PDF hồ sơ tranh chấp. Vui lòng thử lại."
+    "downloadPackage": "Tải bộ hồ sơ (.ZIP)",
+    "failed": "Chưa tải được bộ hồ sơ tranh chấp. Vui lòng thử lại."
   },
   "authorities": {
-    "label": "Liên hệ cơ quan chức năng nếu không đạt thỏa thuận",
-    "hint": "Ghi nhận hướng xử lý tiếp theo trong phương án. Bên có nhu cầu chủ động liên hệ cơ quan có thẩm quyền.",
-    "savedHint": "Phương án đã ghi nhận lựa chọn này. Nếu hai bên không thống nhất, bên có nhu cầu chủ động liên hệ cơ quan có thẩm quyền."
+    "label": "Hỗ trợ đóng gói hồ sơ gửi cơ quan chức năng nếu không đạt thỏa thuận",
+    "hint": "Ghi nhận cảnh báo trong phương án: MoveVN sẽ hỗ trợ tổng hợp hợp đồng, biên bản nhận–trả xe, bằng chứng và lịch sử đối soát để làm việc với cơ quan có thẩm quyền.",
+    "savedHint": "Trường hợp hai bên không đạt thỏa thuận hoặc không thực hiện nghĩa vụ, hệ thống MoveVN sẽ hỗ trợ đóng gói đầy đủ hồ sơ liên quan (hợp đồng điện tử, biên bản nhận–trả xe, hình ảnh bằng chứng và lịch sử đối soát) để gửi lên cơ quan chức năng có thẩm quyền xử lý theo quy định pháp luật."
   },
   "workspace": {
     "record": "Hồ sơ đối chiếu",
@@ -57,7 +58,15 @@
     "missingReport": "Chưa có biên bản ở bước này.",
     "noPhotos": "Chưa có ảnh kiểm tra xe để đối chiếu.",
     "distance": "Quãng đường đã đi: {{km}} km",
-    "fees": "Chi tiết phụ phí khi trả xe"
+    "fees": "Chi tiết phụ phí khi trả xe",
+    "filterAll": "Tất cả góc",
+    "filterExterior": "Ngoại thất",
+    "filterInterior": "Nội thất & Khác",
+    "viewFocus": "So sánh từng góc",
+    "viewGrid": "Lưới {{count}} góc",
+    "prevAngle": "Góc trước",
+    "nextAngle": "Góc sau",
+    "angleCounter": "Góc {{current}}/{{total}}"
   },
   "documents": {
     "loading": "Đang tải hợp đồng của đơn thuê",
@@ -78,7 +87,9 @@
     "qrAlt": "Mã QR chuyển khoản cho chủ xe",
     "hint": "Thông tin lấy từ tài khoản ngân hàng hiện tại của chủ xe. Kiểm tra tên người nhận trong ứng dụng ngân hàng trước khi chuyển. Sau khi chuyển, hãy gửi chứng từ hoặc xác nhận thanh toán tại hồ sơ này.",
     "missing": "Chủ xe chưa có đủ thông tin ngân hàng. Vui lòng liên hệ chủ xe để nhận thông tin chuyển khoản.",
-    "noQr": "Chưa tạo được mã QR cho tài khoản này. Bạn có thể chuyển khoản bằng thông tin bên trên."
+    "noQr": "Chưa tạo được mã QR cho tài khoản này. Bạn có thể chuyển khoản bằng thông tin bên trên.",
+    "copy": "Sao chép",
+    "copied": "Đã chép"
   },
   "title": {
     "admin": "Quản lý tranh chấp",
@@ -138,6 +149,7 @@
     "emptyTitle": "Chưa có tranh chấp",
     "emptyDescription": "Các hồ sơ phù hợp bộ lọc sẽ xuất hiện tại đây.",
     "colBooking": "Mã đặt xe",
+    "colVehicle": "Xe",
     "colOpenedBy": "Người mở",
     "colContent": "Nội dung",
     "colCreatedAt": "Ngày, giờ tạo",
@@ -275,6 +287,7 @@
       "completeReview": "Đã đủ phản hồi. Đối chiếu bằng chứng để đưa ra phương án."
     },
     "title": "Tiến trình xử lý",
+    "nextAction": "Cần thao tác",
     "handler": "Phụ trách",
     "admin": "Admin",
     "staff": "Nhân viên phụ trách",
@@ -578,5 +591,11 @@
     "closedMessage": "Admin đã đóng hồ sơ kèm lý do.",
     "invalidImagesLimitTitle": "Ảnh không hợp lệ",
     "invalidImagesLimitMessage": "Tối đa 6 ảnh JPG, PNG, WebP; mỗi ảnh tối đa 5MB."
+  },
+  "mobileTabs": {
+    "all": "Tất cả",
+    "action": "Xử lý",
+    "record": "Hồ sơ",
+    "history": "Lịch sử"
   }
 }

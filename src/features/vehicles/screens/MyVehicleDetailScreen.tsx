@@ -42,6 +42,7 @@ import type { Theme } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 import BlockedDateSheet from "@/features/vehicles/components/BlockedDateSheet";
 import MyVehicleDetailSkeleton from "@/features/vehicles/components/MyVehicleDetailSkeleton";
+import VehicleAppealPanel from "@/features/violations/VehicleAppealPanel";
 import OwnerVehicleMap from "@/features/vehicles/components/OwnerVehicleMap";
 import SurchargePolicySummary from "@/features/vehicles/components/SurchargePolicySummary";
 import {
@@ -278,7 +279,7 @@ export default function MyVehicleDetailScreen({ vehicleId, onBack, onEdit, onDel
   const rentalPrice = getMinPrice(vehicle);
   const images = vehicle.images.length > 0 ? vehicle.images : [];
   const currentDoc = vehicle.documents.find((d) => d.isCurrent) ?? vehicle.documents[0];
-  const showToggle = canToggleStatus(vehicle.status);
+  const showToggle = !vehicle.isModerationHeld && canToggleStatus(vehicle.status);
   const showDelete = canDeleteVehicle(vehicle.status);
   const showDocUpload = canUploadReplacementDocument(currentDoc?.verificationStatus);
 
@@ -391,6 +392,7 @@ export default function MyVehicleDetailScreen({ vehicleId, onBack, onEdit, onDel
           </View>
         ) : null}
 
+        <VehicleAppealPanel key={vehicle.id} vehicleId={vehicle.id} held={Boolean(vehicle.isModerationHeld)} />
         <View style={styles.card}>
           <AppText display style={styles.cardTitle}>{t("mobile:ownerVehicle.detail.rentalPrice")}</AppText>
           <AppText style={styles.bigPrice}>

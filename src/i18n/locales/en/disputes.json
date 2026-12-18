@@ -3,12 +3,13 @@
   "pdf": {
     "unavailable": "This device cannot save or share the case PDF.",
     "download": "Download case PDF",
-    "failed": "Could not download the dispute case PDF. Please try again."
+    "downloadPackage": "Download dossier (.ZIP)",
+    "failed": "Could not download the dispute dossier. Please try again."
   },
   "authorities": {
-    "label": "Contact the authorities if no agreement is reached",
-    "hint": "Record a possible next step in the proposal. The party seeking assistance contacts the relevant authority directly.",
-    "savedHint": "This option is included in the recorded proposal. If no agreement is reached, the party seeking assistance contacts the relevant authority directly."
+    "label": "Support packaging the case dossier for authorities if unresolved",
+    "hint": "Record a legal notice in the proposal: MoveVN will support packaging the contract, handover reports, evidence, and audit trail for submission to competent authorities.",
+    "savedHint": "If no agreement is reached or obligations remain unfulfilled, MoveVN will support packaging the full dispute dossier (electronic contract, check-in/check-out reports, evidence photos, and audit history) for submission to the relevant authorities."
   },
   "workspace": {
     "record": "Case record",
@@ -57,7 +58,15 @@
     "missingReport": "No inspection report for this step yet.",
     "noPhotos": "No inspection photos available for comparison.",
     "distance": "Distance travelled: {{km}} km",
-    "fees": "Return surcharge details"
+    "fees": "Return surcharge details",
+    "filterAll": "All angles",
+    "filterExterior": "Exterior",
+    "filterInterior": "Interior & Other",
+    "viewFocus": "Compare by angle",
+    "viewGrid": "Grid ({{count}})",
+    "prevAngle": "Previous",
+    "nextAngle": "Next",
+    "angleCounter": "Angle {{current}}/{{total}}"
   },
   "documents": {
     "loading": "Loading rental contracts",
@@ -78,7 +87,9 @@
     "qrAlt": "QR code for transfer to the owner",
     "hint": "These are the owner's current bank details. Check the recipient name in your banking app before transferring. After transferring, submit proof or confirm payment in this case.",
     "missing": "The owner's bank details are incomplete. Please contact the owner for transfer details.",
-    "noQr": "A QR code is unavailable for this account. You can transfer using the details above."
+    "noQr": "A QR code is unavailable for this account. You can transfer using the details above.",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "title": {
     "admin": "Manage disputes",
@@ -138,6 +149,7 @@
     "emptyTitle": "No disputes yet",
     "emptyDescription": "Cases matching your filters will appear here.",
     "colBooking": "Booking code",
+    "colVehicle": "Vehicle",
     "colOpenedBy": "Opened by",
     "colContent": "Content",
     "colCreatedAt": "Created at",
@@ -275,6 +287,7 @@
       "completeReview": "All replies received. Review the evidence and propose a resolution."
     },
     "title": "Handling progress",
+    "nextAction": "Action needed",
     "handler": "Responsible team / person",
     "admin": "Admin",
     "staff": "Assigned staff member",
@@ -578,5 +591,11 @@
     "closedMessage": "Admin closed the case with a reason.",
     "invalidImagesLimitTitle": "Invalid photo",
     "invalidImagesLimitMessage": "At most 6 JPG, PNG, WebP photos; max 5MB each."
+  },
+  "mobileTabs": {
+    "all": "All",
+    "action": "Actions",
+    "record": "Record",
+    "history": "History"
   }
 }

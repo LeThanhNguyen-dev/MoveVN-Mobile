@@ -38,6 +38,7 @@ import { useTheme } from "@/theme/useTheme";
 import FormDropdownSheet from "@/features/vehicles/components/FormDropdownSheet";
 import PricingModeHelp from "@/features/vehicles/components/PricingModeHelp";
 import VehicleDescriptionField from "@/features/vehicles/components/VehicleDescriptionField";
+import VehicleDescriptionEnField from "@/features/vehicles/components/VehicleDescriptionEnField";
 import AddressAutocomplete from "@/features/locations/components/AddressAutocomplete";
 import SurchargePolicyEditor, {
   isSurchargePoliciesValid,
@@ -177,6 +178,7 @@ export default function MyVehicleWizardScreen({ mode, vehicleId, onBack, onDone 
   const [licensePlate, setLicensePlate] = useState("");
   const [odometerKm, setOdometerKm] = useState("");
   const [description, setDescription] = useState("");
+  const [descriptionEn, setDescriptionEn] = useState("");
   const [address, setAddress] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
@@ -259,6 +261,7 @@ export default function MyVehicleWizardScreen({ mode, vehicleId, onBack, onDone 
         setLicensePlate(v.licensePlate);
         setOdometerKm(v.odometerKm != null ? String(v.odometerKm) : "");
         setDescription(v.description ?? "");
+        setDescriptionEn(v.descriptionEn ?? "");
         setAddress(v.address);
         setLatitude(v.latitude ?? null);
         setLongitude(v.longitude ?? null);
@@ -551,6 +554,7 @@ export default function MyVehicleWizardScreen({ mode, vehicleId, onBack, onDone 
           licensePlate: licensePlate.trim(),
           odometerKm: odometerKm ? Number(odometerKm) : null,
           description: description.trim() || null,
+          descriptionEn: descriptionEn.trim() || null,
           address: address.trim(),
           areaId,
           latitude,
@@ -590,6 +594,7 @@ export default function MyVehicleWizardScreen({ mode, vehicleId, onBack, onDone 
         licensePlate: licensePlate.trim(),
         odometerKm: odometerKm ? Number(odometerKm) : null,
         description: description.trim() || null,
+        descriptionEn: descriptionEn.trim() || null,
         address: address.trim(),
         areaId,
         latitude,
@@ -1111,6 +1116,13 @@ export default function MyVehicleWizardScreen({ mode, vehicleId, onBack, onDone 
               value={description}
               onChange={setDescription}
               request={descriptionSuggestionRequest}
+              onFocus={handleDescriptionFocus}
+              onBlur={handleDescriptionBlur}
+            />
+            <VehicleDescriptionEnField
+              value={descriptionEn}
+              onChange={setDescriptionEn}
+              viText={description}
               onFocus={handleDescriptionFocus}
               onBlur={handleDescriptionBlur}
             />

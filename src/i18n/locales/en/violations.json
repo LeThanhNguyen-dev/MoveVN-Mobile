@@ -1,4 +1,34 @@
 {
+  "appeal": {
+    "title": "Request a review of the vehicle restriction",
+    "Pending": "Awaiting review",
+    "Accepted": "Review approved",
+    "Declined": "Restriction upheld",
+    "open": "Request a review",
+    "reason": "Reason for the request",
+    "evidence": "Evidence photos (up to 5)",
+    "invalidFiles": "Choose up to 5 JPG, PNG or WebP images, each no larger than 5 MB.",
+    "submit": "Submit for review"
+  },
+  "chat": {
+    "report": "Report message",
+    "received": "Your message report was received.",
+    "track": "Track report",
+    "hint": "The moderation team will receive this message and its images as evidence.",
+    "reason": "Reason for reporting",
+    "description": "Describe what happened (at least 20 characters)",
+    "submit": "Submit report",
+    "imageUnavailable": "Evidence image unavailable.",
+    "evidenceTitle": "Reported message",
+    "sender": "Sender #{{id}}",
+    "reasons": {
+      "Harassment": "Harassment or abusive language",
+      "Fraud": "Suspected fraud",
+      "OffPlatform": "Request to transact off the platform",
+      "Other": "Other reason"
+    }
+  },
+  "pendingAppeal": "Pending restriction review",
   "status": {
     "Open": "Pending intake",
     "InReview": "Under verification",
@@ -11,6 +41,8 @@
     "Booking": "Booking"
   },
   "action": {
+    "UpholdVehicleRestriction": "Uphold restriction",
+    "VehicleAppealSubmitted": "Owner submitted a review request",
     "Claim": "Claim case",
     "Takeover": "Take over case",
     "Release": "Return to queue",

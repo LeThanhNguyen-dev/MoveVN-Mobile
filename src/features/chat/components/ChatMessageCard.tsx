@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native"
 import AppText from "@/components/AppText";
-import { Reply } from "lucide-react-native";
+import { Flag, Reply } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/theme/useTheme";
 import { chatTime } from "../chatPresentation";
@@ -20,6 +20,7 @@ export default function ChatMessageCard({
   userId,
   senderAvatarUrl,
   onReply,
+  onReport,
   onQuote,
   onPhoto,
 }: {
@@ -27,6 +28,7 @@ export default function ChatMessageCard({
   userId: number;
   senderAvatarUrl?: string | null;
   onReply?: (message: ChatMessage) => void;
+  onReport?: (message: ChatMessage) => void;
   onQuote?: (id: string) => void;
   onPhoto: (photo: ChatPhoto) => void;
 }) {
@@ -146,6 +148,11 @@ export default function ChatMessageCard({
               : t("mobile:chat.message.sent")
             : ""}
         </AppText>
+        {!own && onReport ? <Pressable accessibilityRole="button" accessibilityLabel={t("violations:chat.report")} onPress={() => onReport(message)}
+          style={{ flexDirection: "row", gap: 4, paddingVertical: 8 }}>
+          <Flag size={14} color={theme.muted} />
+          <AppText style={{ color: theme.muted, fontSize: 11 }}>{t("violations:chat.report")}</AppText>
+        </Pressable> : null}
         {onReply ? (
           <Pressable
             accessibilityRole="button"

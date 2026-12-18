@@ -64,6 +64,7 @@ export const endpoints = {
     pricing: (id: number) => `/api/vehicles/${id}/pricing`,
     pricingSuggestion: "/api/vehicles/pricing/suggestion",
     descriptionSuggestion: "/api/vehicles/description-suggestion",
+    descriptionTranslate: "/api/vehicles/description-translate",
     toggleStatus: (id: number) => `/api/vehicles/${id}/toggle-status`,
     deleteVehicle: (id: number) => `/api/vehicles/${id}`,
     blockedDates: (id: number) => `/api/vehicles/${id}/blocked-dates`,

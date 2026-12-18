@@ -68,3 +68,14 @@ export function violationFromNotification(dataJson?: string | null) {
   try { const data = JSON.parse(dataJson || "{}"); const match = typeof data.targetPath === "string" && data.targetPath.match(/^\/my-violations\/([\da-f-]+)\/?$/i); return match && validReportId(match[1]) ? String(match[1]) : null; }
   catch { return null; }
 }
+export function vehicleRestrictionFromNotification(type?: string | null, dataJson?: string | null) {
+  if (type !== "ViolationReport") return null;
+  try {
+    const { targetPath } = JSON.parse(dataJson || "{}");
+    const match = typeof targetPath === "string" ? targetPath.match(/^\/owner\/vehicles\/(\d+)\/?$/) : null;
+    const id = Number(match?.[1]);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}

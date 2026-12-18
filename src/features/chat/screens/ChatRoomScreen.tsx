@@ -46,6 +46,7 @@ import { chatCounterpart } from "../chatPresentation";
 import { pickChatImages } from "../chatImagePicker";
 import { emptyDraft, emptyHistory, useChatStore as store } from "../useChat";
 import ChatMessageCard, { type ChatPhoto } from "../components/ChatMessageCard";
+import { openViolations } from "@/features/violations/violationNavigation";
 import ChatImage from "../components/ChatImage";
 import ChatTools from "../components/ChatTools";
 import ChatAvatar from "../components/ChatAvatar";
@@ -408,6 +409,10 @@ export default function ChatRoomScreen({
                   void openQuote(id);
                 }}
                 onReply={room.isActive && !sending ? replyTo : undefined}
+                onReport={message => openViolations({ target: {
+                  targetType: "Booking", targetId: room.bookingId, label: message.senderName,
+                  chat: { roomId: message.roomId, messageId: message.id },
+                } })}
               />
             )}
             ListEmptyComponent={

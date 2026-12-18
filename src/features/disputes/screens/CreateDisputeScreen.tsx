@@ -267,30 +267,22 @@ export default function CreateDisputeScreen({
               </Text>
               <BookingStatusBadge status={selectedBooking.status} />
             </View>
-            {selectedBooking.vehicleName ? (
-              <Text numberOfLines={1} style={styles.vehicleName}>{selectedBooking.vehicleName}</Text>
-            ) : null}
+            <Text numberOfLines={1} style={styles.vehicleName}>
+              {selectedBooking.vehicleName || t("disputes:create.vehicleFallback")}
+              {selectedBooking.vehicleDetails?.licensePlate ? ` · ${selectedBooking.vehicleDetails.licensePlate}` : ""}
+            </Text>
             <Text style={styles.muted}>
               {formatDateTime(selectedBooking.startDate)} → {formatDateTime(selectedBooking.endDate)} · {formatMoney(selectedBooking.totalAmount)}
             </Text>
+            {selectedBooking.pickupAddress ? (
+              <Text numberOfLines={1} style={styles.muted}>{selectedBooking.pickupAddress}</Text>
+            ) : null}
           </View>
         </View>
       ) : (
         <Text style={styles.muted}>{t("mobile:dispute.create.bookingEmpty")}</Text>
       )}
       {selectedBooking && !bookingEligible && !windowExpired ? <Text style={styles.error}>{t("mobile:dispute.selectBooking.hintCompleted")}</Text> : null}
-      {selectedBooking ? <View style={styles.bookingFacts}>
-        <Text style={styles.factTitle}>{t("disputes:create.vehicleLabel")}</Text>
-        <Text style={styles.factValue}>{selectedBooking.vehicleName || t("disputes:create.vehicleFallback")}{selectedBooking.vehicleDetails?.licensePlate ? ` · ${selectedBooking.vehicleDetails.licensePlate}` : ""}</Text>
-        <View style={styles.factRow}>
-          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.pickupAt")}</Text><Text style={styles.factValue}>{formatDateTime(selectedBooking.startDate)}</Text></View>
-          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.returnAt")}</Text><Text style={styles.factValue}>{formatDateTime(selectedBooking.endDate)}</Text></View>
-        </View>
-        <View style={styles.factRow}>
-          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.bookedAt")}</Text><Text style={styles.factValue}>{formatDateTime(selectedBooking.createdAt)}</Text></View>
-          <View style={styles.factCell}><Text style={styles.muted}>{t("disputes:create.pickupAddress")}</Text><Text style={styles.factValue}>{selectedBooking.pickupAddress || "—"}</Text></View>
-        </View>
-      </View> : null}
       <Pressable disabled={submitting} onPress={() => setPicking(true)} style={styles.pickButton}>
         <Text style={styles.pickText}>
           {selectedBooking ? t("mobile:dispute.create.changeBooking") : t("mobile:dispute.create.pickBooking")}
@@ -429,7 +421,7 @@ const createStyles = (theme: Theme) =>
     },
     multiline: { minHeight: 90, textAlignVertical: "top" },
     muted: { color: theme.muted, fontSize: 13 },
-    warn: { color: "#92400e", fontSize: 12, fontWeight: "600" },
+    warn: { color: theme.danger, fontSize: 12, fontWeight: "600" },
     error: { color: theme.danger, fontSize: 13, fontWeight: "600" },
     bookingRow: {
       flexDirection: "row",

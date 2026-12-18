@@ -22,6 +22,7 @@ import type {
   VehicleModerationOverviewResponse,
   VehicleDescriptionSuggestionRequest,
   VehicleDescriptionSuggestionResponse,
+  VehicleDescriptionTranslationResponse,
 } from "@/features/vehicles/types";
 
 export async function getMyVehicles(params: Record<string, string | number | boolean | undefined>) {
@@ -126,6 +127,14 @@ export async function generateVehicleDescription(data: VehicleDescriptionSuggest
   const res = await apiClient.post<ApiResponse<VehicleDescriptionSuggestionResponse>>(
     endpoints.vehicles.descriptionSuggestion,
     data,
+  );
+  return res.data.data;
+}
+
+export async function translateVehicleDescription(text: string) {
+  const res = await apiClient.post<ApiResponse<VehicleDescriptionTranslationResponse>>(
+    endpoints.vehicles.descriptionTranslate,
+    { text },
   );
   return res.data.data;
 }

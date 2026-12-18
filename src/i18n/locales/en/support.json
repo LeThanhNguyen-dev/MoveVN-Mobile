@@ -1,4 +1,17 @@
 {
+  "reopen": {
+    "title": "Reopen support request",
+    "pending": "Reopen request submitted. You’ll receive a notification after review.",
+    "failed": "Could not update the reopen request.",
+    "staffHint": "The customer asked to reopen this ticket. See the conversation for their reason.",
+    "declineReason": "Reason for declining",
+    "requestReason": "What still needs to be resolved?",
+    "request": "Request reopening",
+    "accept": "Accept and reopen",
+    "decline": "Decline reopening",
+    "resolvedAt": "Resolved at",
+    "closedAt": "Closed at"
+  },
   "refresh": "Refresh",
   "retry": "Try again",
   "loadingAria": "Loading requests",

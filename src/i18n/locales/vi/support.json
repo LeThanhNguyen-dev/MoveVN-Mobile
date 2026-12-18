@@ -1,4 +1,17 @@
 {
+  "reopen": {
+    "title": "Mở lại yêu cầu hỗ trợ",
+    "pending": "Đã gửi yêu cầu mở lại. Bạn sẽ nhận thông báo khi nhân viên xem xét.",
+    "failed": "Không thể cập nhật yêu cầu mở lại.",
+    "staffHint": "Khách yêu cầu mở lại ticket. Lý do nằm trong phần trao đổi.",
+    "declineReason": "Lý do từ chối",
+    "requestReason": "Vấn đề nào vẫn chưa được giải quyết?",
+    "request": "Yêu cầu mở lại",
+    "accept": "Tiếp nhận và mở lại",
+    "decline": "Từ chối mở lại",
+    "resolvedAt": "Đã giải quyết",
+    "closedAt": "Đã đóng"
+  },
   "refresh": "Làm mới",
   "retry": "Thử lại",
   "loadingAria": "Đang tải yêu cầu",

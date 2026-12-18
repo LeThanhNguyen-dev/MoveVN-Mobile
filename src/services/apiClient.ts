@@ -178,10 +178,29 @@ export async function requestJson<T>(path: string) {
   return res.data;
 }
 
+function getNetworkErrorMessage(isTimeout: boolean) {
+  const isEn = i18n.resolvedLanguage === "en";
+  if (isTimeout) {
+    return isEn
+      ? "The request timed out. Please check your connection and try again."
+      : "Kết nối máy chủ quá thời gian chờ. Vui lòng kiểm tra mạng và thử lại.";
+  }
+  return isEn
+    ? "No internet connection or server unreachable. Please check your Wi-Fi/4G and try again."
+    : "Không có kết nối mạng hoặc máy chủ không phản hồi. Vui lòng kiểm tra Wi-Fi/4G và thử lại.";
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string) {
   if (error instanceof AxiosError) {
-    const payload = error.response?.data as Partial<ApiResponse<unknown>> | undefined;
+    if (!error.response) {
+      const isTimeout = error.code === "ECONNABORTED" || /timeout/i.test(error.message ?? "");
+      return getNetworkErrorMessage(isTimeout);
+    }
+    const payload = error.response.data as Partial<ApiResponse<unknown>> | undefined;
     return payload?.errors?.filter(Boolean).join(" ") || payload?.message || fallback;
+  }
+  if (error instanceof Error && /network error|failed to fetch|load failed|network request failed/i.test(error.message)) {
+    return getNetworkErrorMessage(false);
   }
   return fallback;
 }

@@ -98,6 +98,7 @@ export default function AccountTabScreen({
   onConsumedDisputes,
   onDisputesVisibilityChange,
   onExitDisputes,
+  onOpenBooking,
 }: {
   onProfilePress: () => void;
   onReviewsPress?: () => void;
@@ -111,6 +112,7 @@ export default function AccountTabScreen({
   onConsumedDisputes?: () => void;
   onDisputesVisibilityChange?: (visible: boolean) => void;
   onExitDisputes?: () => void;
+  onOpenBooking?: (bookingId: number) => void;
 }) {
   const unreadCount = useNotificationStore((state) => state.userId === user.userId ? state.unreadCount : 0);
   const fabHidden = useAssistantUi((state) => state.fabHidden);
@@ -438,6 +440,16 @@ export default function AccountTabScreen({
           onConsumedDisputes?.();
         }}
         onExit={isDeepLink ? onExitDisputes : undefined}
+        onOpenBooking={
+          onOpenBooking
+            ? (bookingId) => {
+                setShowDisputes(false);
+                onConsumedDisputes?.();
+                onDisputesVisibilityChange?.(false);
+                onOpenBooking(bookingId);
+              }
+            : undefined
+        }
         onRouteChange={() => onDisputesVisibilityChange?.(true)}
         key={showDisputes ? "menu" : "deep-link"}
       />

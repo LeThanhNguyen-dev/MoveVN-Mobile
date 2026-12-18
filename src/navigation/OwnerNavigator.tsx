@@ -199,6 +199,11 @@ export default function OwnerNavigator({ user }: { user: AuthUser }) {
                 onConsumedDisputes={consumeDisputes}
                 onDisputesVisibilityChange={setDisputesVisible}
                 onExitDisputes={disputeOrigin ? exitDisputesToOrigin : undefined}
+                onOpenBooking={(bookingId) => {
+                  setTrackingEntry(null);
+                  setPushBooking({ bookingId, requestId: `dispute-${bookingId}-${Date.now()}` });
+                  setActiveTab("bookings");
+                }}
               />
             )}
           </View>

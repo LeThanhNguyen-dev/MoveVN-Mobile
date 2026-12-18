@@ -86,9 +86,13 @@
       "admin": "Admin"
     },
     "result": {
-      "done": "Sent!",
+      "skipped": "Recipients skipped",
+      "inAppCreated": "In-app notifications created",
+      "emailSkipped": "Emails skipped",
+      "queuedCount": "Emails queued",
+      "done": "Broadcast request processed",
       "totalTargeted": "Total recipients",
-      "success": "Succeeded",
+      "success": "Accepted for sending",
       "failed": "Failed",
       "viewErrors": "View error details ({{value}})",
       "emailQueued": "Queued {{count}} emails from {{email}}.",
@@ -102,6 +106,7 @@
       "sendFailed": "Failed to send the notification. Please try again."
     },
     "log": {
+      "legacyCounts": "Older broadcast with no per-channel counts.",
       "title": "Broadcast history",
       "count": "{{value}} sends recorded in MongoDB.",
       "refresh": "Refresh",
@@ -117,10 +122,10 @@
       "fromEmail": "Sending account",
       "result": "Result",
       "time": "Time",
-      "successRatio": "{{success}}/{{total}} succeeded",
+      "successRatio": "{{success}}/{{total}} accepted",
       "details": "Details",
       "total": "Total",
-      "success": "Succeeded",
+      "success": "Accepted for sending",
       "failed": "Failed",
       "errorsTitle": "Error details",
       "channels": {

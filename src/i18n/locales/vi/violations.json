@@ -1,4 +1,34 @@
 {
+  "appeal": {
+    "title": "Giải trình về hạn chế của tin xe",
+    "Pending": "Đang chờ xem xét",
+    "Accepted": "Đã chấp nhận giải trình",
+    "Declined": "Giữ nguyên hạn chế",
+    "open": "Gửi giải trình",
+    "reason": "Nội dung giải trình",
+    "evidence": "Ảnh bằng chứng (tối đa 5 ảnh)",
+    "invalidFiles": "Chọn tối đa 5 ảnh JPG, PNG hoặc WebP, mỗi ảnh không quá 5 MB.",
+    "submit": "Gửi xem xét"
+  },
+  "chat": {
+    "report": "Báo cáo tin nhắn",
+    "received": "Đã tiếp nhận báo cáo tin nhắn.",
+    "track": "Theo dõi báo cáo",
+    "hint": "Bộ phận kiểm duyệt sẽ nhận được nội dung và ảnh của tin nhắn này để đối chiếu.",
+    "reason": "Lý do báo cáo",
+    "description": "Mô tả sự việc (ít nhất 20 ký tự)",
+    "submit": "Gửi báo cáo",
+    "imageUnavailable": "Không tải được ảnh bằng chứng.",
+    "evidenceTitle": "Tin nhắn được báo cáo",
+    "sender": "Người gửi #{{id}}",
+    "reasons": {
+      "Harassment": "Quấy rối / ngôn từ không phù hợp",
+      "Fraud": "Có dấu hiệu lừa đảo",
+      "OffPlatform": "Yêu cầu giao dịch ngoài nền tảng",
+      "Other": "Lý do khác"
+    }
+  },
+  "pendingAppeal": "Chờ xem xét giải trình",
   "status": {
     "Open": "Chờ tiếp nhận",
     "InReview": "Đang xác minh",
@@ -11,6 +41,8 @@
     "Booking": "Booking"
   },
   "action": {
+    "UpholdVehicleRestriction": "Giữ nguyên hạn chế",
+    "VehicleAppealSubmitted": "Chủ xe đã gửi giải trình",
     "Claim": "Nhận xử lý",
     "Takeover": "Tiếp quản hồ sơ",
     "Release": "Trả về hàng đợi",
