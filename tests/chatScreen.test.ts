@@ -131,7 +131,7 @@ vi.mock("react-native", () => ({
   ),
 }));
 vi.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: "SafeAreaView",
+  useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }), SafeAreaView: "SafeAreaView",
   SafeAreaProvider: "SafeAreaProvider",
 }));
 vi.mock("lucide-react-native", () =>
@@ -245,6 +245,16 @@ async function mount(roomId = "room-a") {
     );
   });
 }
+
+it("uses padding to keep the Android composer above the keyboard and accounts for the top safe area", async () => {
+  await mount();
+  const layout = tree!.root.find(
+    (node) => (node.type as unknown) === "KeyboardAvoidingView",
+  );
+  expect(layout.props.behavior).toBe("padding");
+  expect(layout.props.keyboardVerticalOffset).toBe(24);
+});
+
 async function press(label: string) {
   const button = tree!.root.findAll(
     (node) =>

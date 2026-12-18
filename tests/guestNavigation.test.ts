@@ -157,12 +157,15 @@ it("registers only public explore screens for guests and sends the exact booking
 });
 
 it("keeps authenticated booking navigation available", async () => {
-  const navigate = vi.fn();
-  const tree = await mount(React.createElement(ExploreNavigator, { user: session.user, onAvatarPress: vi.fn() }));
+  const navigate = vi.fn(), onBookingCreated = vi.fn();
+  const tree = await mount(React.createElement(ExploreNavigator, { user: session.user, onAvatarPress: vi.fn(), onBookingCreated }));
   expect(screen(tree, "CreateBooking")).toBeDefined();
   const detail = await mount(screen(tree, "VehicleDetail").props.render({ navigation: { navigate }, route: { params: booking } }));
   await act(async () => host(detail, "VehicleDetailScreen").props.onBookPress(booking));
   expect(navigate).toHaveBeenCalledWith("CreateBooking", booking);
+  const checkout = await mount(screen(tree, "CreateBooking").props.render({ navigation: { navigate }, route: { params: booking } }));
+  await act(async () => host(checkout, "CreateBookingScreen").props.onCreated(42));
+  expect(onBookingCreated).toHaveBeenCalledExactlyOnceWith(42);
 });
 
 it("requests login only after booking and clears the saved intent when returning to Guest", async () => {

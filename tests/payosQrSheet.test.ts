@@ -24,6 +24,8 @@ vi.mock("@/services/deviceStorage", () => ({
   deleteItemAsync: vi.fn(async () => {}),
 }));
 vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaProvider: "SafeAreaProvider",
+  SafeAreaView: "SafeAreaView",
   useSafeAreaInsets: () => ({ top: 44, bottom: 34, left: 0, right: 0 }),
 }));
 vi.mock("react-native-qrcode-svg", () => ({ default: "QRCode" }));
@@ -77,6 +79,15 @@ beforeEach(() => {
 afterEach(async () => {
   if (tree) await act(async () => tree!.unmount());
   tree = undefined;
+});
+
+it("keeps the payment title and close button in the modal's top safe area", async () => {
+  await render(vi.fn());
+  const provider = tree!.root.find((node) => (node.type as unknown) === "SafeAreaProvider");
+  const header = provider.find((node) => (node.type as unknown) === "SafeAreaView");
+  expect(header.props.edges).toContain("top");
+  expect(header.findAll((node) => node.children.includes(sheet.title))).not.toHaveLength(0);
+  expect(header.findAll((node) => (node.type as unknown) === "X")).toHaveLength(1);
 });
 
 it("mở confirm ngay trong Modal của sheet, không dựng popup toàn cục", async () => {

@@ -11,7 +11,6 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
-import { showToast } from "@/features/notifications/toastStore";
 import { ChevronLeft, ShieldCheck } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import type { RouteProp } from "@react-navigation/native";
@@ -32,6 +31,8 @@ import { calculateRentalDays } from "@/features/vehicles/utils/rentalPeriod";
 import RentalPeriodSheet from "@/features/vehicles/components/RentalPeriodSheet";
 import type { SelectedAddress } from "@/features/locations/components/AddressAutocomplete";
 import { createBooking } from "@/features/booking/bookingService";
+import type { BookingResponse } from "@/features/booking/types";
+import { showToast } from "@/features/notifications/toastStore";
 import {
   fromRentalSheetValue,
   toRentalSheetValue,
@@ -70,8 +71,8 @@ export default function CreateBookingScreen({
   onCreated,
 }: {
   route: CreateRoute;
-  navigation: CreateNav;
-  onCreated?: (bookingId: number) => void;
+  navigation: Pick<CreateNav, "goBack">;
+  onCreated: (bookingId: number) => void;
 }) {
   const { p } = useCheckoutTheme();
   const { t } = useTranslation();
@@ -128,6 +129,7 @@ export default function CreateBookingScreen({
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitLocked = useRef(false);
   const [voucherModal, setVoucherModal] = useState(false);
   const [vouchers, setVouchers] = useState<EligibleVoucherForBooking[]>([]);
   const [vouchersLoading, setVouchersLoading] = useState(false);
@@ -348,6 +350,7 @@ export default function CreateBookingScreen({
   }
 
   async function handleSubmit() {
+    if (submitLocked.current) return;
     if (licenseExpired) {
       setSubmitError(licenseBookingError);
       return;
@@ -382,10 +385,12 @@ export default function CreateBookingScreen({
         return;
       }
     }
+    submitLocked.current = true;
     setSubmitting(true);
     setSubmitError(null);
+    let created: BookingResponse;
     try {
-      const created = await createBooking({
+      created = await createBooking({
         quoteId: quote?.quoteId,
         vehicleId,
         startDate: startDate ?? "",
@@ -400,12 +405,6 @@ export default function CreateBookingScreen({
         promotionCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
         voucherClaimId: selectedVoucherClaimId ?? undefined,
       });
-      showToast({
-        type: "success",
-        title: t("booking:create.submitSuccessTitle"),
-        message: t("mobile:checkout.create.successMessage", { code: created.bookingCode }),
-      });
-      onCreated?.(created.id);
     } catch (err) {
       const failure = (err as { response?: { data?: { code?: string; data?: { expiryDate?: string | null; reason?: string | null } } } })?.response?.data;
       if (failure?.code === "LICENSE_8312") {
@@ -424,9 +423,17 @@ export default function CreateBookingScreen({
       } else {
         setSubmitError(getApiErrorMessage(err, t("mobile:checkout.create.createError")));
       }
-    } finally {
+      submitLocked.current = false;
       setSubmitting(false);
+      return;
     }
+
+    onCreated(created.id);
+    showToast({
+      type: "success",
+      title: t("booking:create.submitSuccessTitle"),
+      message: t("mobile:checkout.create.successMessage", { code: created.bookingCode }),
+    });
   }
 
   return (

@@ -143,7 +143,10 @@ const createStyles = (theme: Theme) =>
     row: { flexDirection: "row", justifyContent: "center", gap: 8 },
     box: {
       width: 44,
+      flexShrink: 1,
+      minWidth: 0,
       height: 52,
+      paddingHorizontal: 0,
       borderRadius: 10,
       borderWidth: 1,
       borderColor: theme.border,
