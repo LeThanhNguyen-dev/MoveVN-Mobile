@@ -1,3 +1,4 @@
+import { showAppAlert } from "@/components/appDialog/dialogStore";
 import { RefreshCw } from "lucide-react-native";
 import { getEvidenceRounds } from "@/features/disputes/evidenceRounds";
 import { MAX_EVIDENCE_IMAGES, toDisputeUpload, type DisputeEvidence } from "../disputeEvidence";
@@ -45,6 +46,8 @@ import DisputeDetailSkeleton from "@/features/disputes/components/DisputeDetailS
 import DisputeBookingDocuments from "@/features/disputes/components/DisputeBookingDocuments";
 import { canParticipantEscalate, getDisputeEvidenceProgress, canRequestAdminReview, isAdminDispute } from "@/features/disputes/disputeWorkflow";
 import {
+  withdrawDispute,
+  withdrawalErrorMessage,
   acceptDisputeResolution,
   addDisputeEvidence,
   confirmExternalSettlement,
@@ -161,6 +164,24 @@ export default function DisputeDetailScreen({
       else next.add(id);
       return next;
     });
+  }
+
+  async function withdrawCase() {
+    if (!detail || actionLock.current) return;
+    actionLock.current = true;
+    requestId.current++;
+    setError("");
+    setBusy(true);
+    try {
+      setDetail(await withdrawDispute(detail.id, detail.updatedAt));
+      showAppAlert(t("disputes:withdraw.done"), detail.bookingCode);
+    } catch (err) {
+      setError(withdrawalErrorMessage(err));
+      await load(true);
+    } finally {
+      actionLock.current = false;
+      setBusy(false);
+    }
   }
 
   async function acceptResult() {
@@ -437,6 +458,16 @@ export default function DisputeDetailScreen({
          {!openSections.has("info") && <Text numberOfLines={2} style={styles.descriptionPreview}>{detail.description}</Text>}
        </View>
        <DisputeWorkflowSummary dispute={detail} role={role} userId={userId} />
+      {role === "Customer" && partyRole === "Customer" && detail.openedBy === userId &&
+        detail.status === "Open" && !detail.assignedStaffId && !detail.adminManaged && detail.reportType !== "TrafficFine" && (
+        <Pressable accessibilityRole="button" disabled={busy} style={[styles.secondaryButton, { borderColor: theme.dangerBorder }]}
+          onPress={() => showAppAlert(t("disputes:withdraw.button"), t("disputes:withdraw.hint"), [
+            { text: t("disputes:withdraw.keep"), style: "cancel" },
+            { text: t("disputes:withdraw.confirm"), style: "destructive", onPress: () => void withdrawCase() },
+          ])}>
+          <Text style={{ color: theme.danger, fontWeight: "600" }}>{t("disputes:withdraw.button")}</Text>
+        </Pressable>
+      )}
       <View style={styles.tabBar} accessibilityRole="tablist">
         {([
           { key: "all", label: t("disputes:mobileTabs.all") },

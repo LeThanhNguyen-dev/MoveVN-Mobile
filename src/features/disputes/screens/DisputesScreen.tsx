@@ -20,6 +20,7 @@ type DisputeView = { name: "list" } | { name: "detail"; id: number } | { name: "
 // truyền onExit để nút back quay về đúng trang gốc thay vì rớt vào danh sách.
 export default function DisputesScreen({
   role,
+  fromCheckout = false,
   initialCreate,
   initialDetailId,
   onConsumedInitial,
@@ -29,6 +30,7 @@ export default function DisputesScreen({
   onExit,
 }: {
   role: "Customer" | "Owner";
+  fromCheckout?: boolean;
   initialCreate?: DisputeCreatePrefill | null;
   initialDetailId?: number | null;
   onConsumedInitial?: () => void;
@@ -62,7 +64,7 @@ export default function DisputesScreen({
         do {
           const result = await getMyDisputes({ keyword: booking.bookingCode, page, pageSize: 50 });
           if (cancelled) return;
-          matches.push(...result.items.filter(item => item.bookingId === entry.bookingId));
+          matches.push(...result.items.filter(item => item.bookingId === entry.bookingId && (!fromCheckout || (item.status !== "Resolved" && item.reportType !== "TrafficFine"))));
           totalPages = result.totalPages;
           page++;
         } while (page <= totalPages && matches.length < 2);
@@ -76,7 +78,7 @@ export default function DisputesScreen({
       }
     })();
     return () => { cancelled = true; };
-  }, [entry, initialDetailId, retry, t]);
+  }, [entry, initialDetailId, retry, t, fromCheckout]);
   // Chốt chế độ deep-link lúc mount — tránh đổi luồng giữa chừng khi prefill được consume.
   const [isDeepLink] = useState(() => initialCreate != null);
 

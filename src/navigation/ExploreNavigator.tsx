@@ -46,6 +46,7 @@ export default function ExploreNavigator({
   onRequireLogin?: (params: ExploreStackParamList["CreateBooking"]) => void;
 }) {
   const { theme } = useTheme();
+  const canCreateBooking = user !== null && onBookingCreated !== undefined;
   // Giữ navigation của stack để điều hướng đặt xe nhanh từ chatbot
   // (handler phải ở ngoài Navigator — Navigator chỉ render Screen).
   const exploreNavRef = useRef<NativeStackNavigationProp<ExploreStackParamList> | null>(null);
@@ -56,7 +57,7 @@ export default function ExploreNavigator({
   }, [onRouteChange]);
   useEffect(() => () => useAssistantUi.getState().setVehicleDetailId(null), []);
   useEffect(() => {
-    if (!user || !quickBook || consumedQuickBookRef.current === quickBook || !exploreNavRef.current) return;
+    if (!canCreateBooking || !quickBook || consumedQuickBookRef.current === quickBook || !exploreNavRef.current) return;
     consumedQuickBookRef.current = quickBook;
     if (quickBook.vehicleId) {
       exploreNavRef.current.navigate("CreateBooking", {
@@ -70,7 +71,7 @@ export default function ExploreNavigator({
       });
     }
     onConsumedQuickBook?.();
-  }, [user, quickBook, onConsumedQuickBook]);
+  }, [canCreateBooking, quickBook, onConsumedQuickBook]);
 
   useEffect(() => {
     if (!pendingVehicleId || !exploreNavRef.current) return;
@@ -128,13 +129,13 @@ export default function ExploreNavigator({
         {(props) => (
           <VehicleDetailScreen
             {...props}
-            onBookPress={(p) => user ? props.navigation.navigate("CreateBooking", p) : onRequireLogin?.(p)}
+            onBookPress={(p) => canCreateBooking ? props.navigation.navigate("CreateBooking", p) : onRequireLogin?.(p)}
             onOpenUserProfile={onOpenUserProfile}
           />
         )}
       </Stack.Screen>
-      {user ? <Stack.Screen name="CreateBooking">
-        {(props) => <CreateBookingScreen {...props} onCreated={(bookingId) => onBookingCreated?.(bookingId)} />}
+      {canCreateBooking ? <Stack.Screen name="CreateBooking">
+        {(props) => <CreateBookingScreen {...props} onCreated={onBookingCreated} />}
       </Stack.Screen> : null}
     </Stack.Navigator>
   );

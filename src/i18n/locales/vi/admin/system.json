@@ -336,6 +336,7 @@
       "DisputeResultAccepted": "Chấp nhận kết quả xử lý",
       "DisputeReviewRequested": "Phản hồi về phương án của Admin",
       "DisputeEscalated": "Chuyển hồ sơ cho quản trị",
+      "DisputeWithdrawn": "Khách thuê hủy tranh chấp",
       "DisputeAdminClosed": "Quản trị đóng hồ sơ",
       "ExternalSettlementConfirmed": "Xác nhận quyết toán trực tiếp",
       "Contract__Create": "Tạo hợp đồng",

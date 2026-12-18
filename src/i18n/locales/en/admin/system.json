@@ -336,6 +336,7 @@
       "DisputeResultAccepted": "Dispute result accepted",
       "DisputeReviewRequested": "Feedback on the admin proposal",
       "DisputeEscalated": "Dispute escalated to admin",
+      "DisputeWithdrawn": "Dispute withdrawn by renter",
       "DisputeAdminClosed": "Dispute closed by admin",
       "ExternalSettlementConfirmed": "Direct settlement confirmed",
       "Contract__Create": "Contract created",

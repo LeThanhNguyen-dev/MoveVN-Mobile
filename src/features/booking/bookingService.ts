@@ -134,6 +134,11 @@ export async function requestCheckInRevision(id: number, expectedVersion: number
   return res.data.data!;
 }
 
+export async function requestCheckOutRevision(id: number, expectedVersion: number, reason: string): Promise<InspectionReportResponse> {
+  const res = await apiClient.post<ApiResponse<InspectionReportResponse>>("/api/bookings/" + id + "/check-out/revision-request", { expectedVersion, reason });
+  return res.data.data!;
+}
+
 export async function acceptLatePickup(id: number): Promise<BookingResponse> {
   const res = await apiClient.post<ApiResponse<BookingResponse>>(endpoints.bookings.acceptLatePickup(id));
   return res.data.data!;

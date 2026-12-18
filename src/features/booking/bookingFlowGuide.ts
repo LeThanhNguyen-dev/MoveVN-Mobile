@@ -14,6 +14,7 @@ const ACTIONABLE_KEYS = new Set([
   "requestCheckInRevision",
   "reportNoShow",
   "reportReturn",
+  "reviseCheckOut",
   "createCheckOut",
   "confirmCheckOut",
   "disputeCheckOut",
@@ -99,6 +100,8 @@ export function bookingFlowGuide(
                     ? "waitPickupReport"
                     : "waitPickup";
     }
+  } else if ((status === "Returning" || status === "InProgress") && checkOut?.requiresRevision) {
+    key = owner ? "reviseCheckOut" : "waitCheckoutRevision";
   } else if (status === "InProgress") {
     if (owner) {
       key = actions.createCheckOut ? "createCheckOut" : "renting";
