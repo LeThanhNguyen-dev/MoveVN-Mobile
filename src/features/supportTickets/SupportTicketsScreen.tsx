@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Headphones, MessageCircle, Plus, Send } from
 import AppText from "@/components/AppText";
 import { getSessionGeneration } from "@/features/auth/hooks/useAuth";
 import { useTheme } from "@/theme/useTheme";
-import { createSupportTicket, getMySupportTickets, getSupportTicketById, addSupportTicketMessage } from "./supportTicketService";
+import { createSupportTicket, getMySupportTickets, getSupportTicketById, addSupportTicketMessage, requestTicketReopen } from "./supportTicketService";
 import type { SupportTicketDetailResponse, SupportTicketListRequest, TicketEntry } from "./types";
 import { supportTicketCategoryOptions, supportTicketPriorityOptions, supportTicketPriorityLabels, supportTicketStatusOptions } from "./supportTicketConstants";
 import { isTicketClosed, ticketDate, ticketError, validateReply, validateTicket } from "./ticketModel";
@@ -140,6 +140,18 @@ function TicketDetail({ id, onBack, registerBack }: { id: number; onBack: () => 
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const images = useTicketImages(); const lock = useRef(false); const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const ticket = query.data; const closed = ticket ? isTicketClosed(ticket.status) : true;
+  const [reopenReason, setReopenReason] = useState("");
+  async function reopen() {
+    if (lock.current || !ticket || !closed || ticket.reopenRequestedAt || reopenReason.trim().length < 10) return;
+    lock.current = true; setBusy(true); setError("");
+    const generation = getSessionGeneration();
+    try {
+      const updated = await requestTicketReopen(id, reopenReason.trim());
+      if (alive.current && generation === getSessionGeneration()) { query.accept(updated); setReopenReason(""); }
+    } catch (err) {
+      if (alive.current && generation === getSessionGeneration()) setError(ticketError(err, t("support:reopen.failed")));
+    } finally { lock.current = false; if (alive.current) setBusy(false); }
+  }
   function back() { if (lock.current || images.picking) return; if (!message.trim() && !images.photos.length) return onBack(); showAppAlert(t("mobile:supportTicket.detail.discardReplyTitle"), t("mobile:supportTicket.detail.discardReplyMessage"), [{ text: t("mobile:supportTicket.create.keepDraft"), style: "cancel" }, { text: t("mobile:supportTicket.create.discardDraft"), style: "destructive", onPress: onBack }]); }
   useEffect(() => { const sub = BackHandler.addEventListener("hardwareBackPress", () => { back(); return true; }); return () => sub.remove(); });
   useEffect(() => { registerBack?.(back); });
@@ -167,6 +179,17 @@ function TicketDetail({ id, onBack, registerBack }: { id: number; onBack: () => 
           return <View key={item.id} style={[styles.card, { alignSelf: own ? "flex-end" : "flex-start", maxWidth: "94%", minWidth: "55%", backgroundColor: own ? theme.brandSoft : theme.surface, borderColor: own ? theme.brandBorder : theme.border }]}><AppText style={{ color: own ? theme.brand : theme.text, fontSize: 12, fontWeight: "700" }}>{own ? t("support:you") : `${item.senderName}${staff ? t("mobile:supportTicket.detail.staffSuffix") : ""}`}</AppText><AppText selectable style={styles.body}>{item.message}</AppText><TicketGallery value={item.attachmentUrls} /><AppText style={styles.muted}>{ticketDate(item.createdAt)}</AppText></View>;
         })}
         <View style={styles.card}>{closed ? <><AppText style={styles.label}>{t("mobile:supportTicket.detail.closedTitle")}</AppText><AppText style={styles.muted}>{t("mobile:supportTicket.detail.closedText")}</AppText></> : <><AppText style={styles.label}>{t("mobile:supportTicket.detail.replyTitle")}</AppText><TextInput accessibilityLabel={t("support:detail.replyLabel")} editable={!busy} multiline value={message} onChangeText={setMessage} maxLength={4000} placeholder={t("mobile:supportTicket.detail.replyPlaceholder")} placeholderTextColor={theme.placeholder} style={[styles.input, styles.textarea]} /><AppText style={styles.count}>{message.length}/4.000</AppText><TicketImageInput images={images} disabled={busy} />{error && <TicketNotice message={error} />}<TicketButton title={t("support:detail.replySubmit")} busy={busy} disabled={images.picking || Boolean(query.error)} icon={<Send size={18} color={theme.onBrand} />} onPress={() => { void reply(); }} /></>}</View>
+        {closed && <View style={styles.card}>
+          <AppText style={styles.label}>{t("support:reopen.title")}</AppText>
+          {ticket.closedAt && <AppText style={styles.muted}>{t("support:reopen.closedAt")}: {ticketDate(ticket.closedAt)}</AppText>}
+          {ticket.reopenRequestedAt ? <AppText style={styles.muted}>{t("support:reopen.pending")}</AppText> : <>
+            <TextInput accessibilityLabel={t("support:reopen.requestReason")} placeholder={t("support:reopen.requestReason")}
+              placeholderTextColor={theme.placeholder} value={reopenReason} onChangeText={setReopenReason}
+              multiline maxLength={2000} editable={!busy} style={[styles.input, styles.textarea]} />
+            {error ? <TicketNotice message={error} /> : null}
+            <TicketButton title={t("support:reopen.request")} busy={busy} disabled={reopenReason.trim().length < 10} onPress={() => void reopen()} />
+          </>}
+        </View>}
         <TicketQualityPanel id={id} closed={closed} revision={`${ticket.status}:${ticket.messages.length}:${Math.floor(Date.now() / 30000)}`} />
       </>}
     </ScrollView>

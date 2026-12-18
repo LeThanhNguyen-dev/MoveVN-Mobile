@@ -18,7 +18,8 @@ import { getAuthUser, getSessionGeneration } from "@/features/auth/hooks/useAuth
 import { openSupportTickets } from "@/features/supportTickets/ticketNavigation";
 import { ticketFromNotification } from "@/features/supportTickets/ticketModel";
 import { openViolations } from "@/features/violations/violationNavigation";
-import { violationFromNotification } from "@/features/violations/violationModel";
+import { vehicleRestrictionFromNotification, violationFromNotification } from "@/features/violations/violationModel";
+import type { ViolationEntry } from "@/features/violations/types";
 import { openDisputes } from "@/features/disputes/disputeNavigation";
 import { disputeFromNotification } from "@/features/disputes/disputeModel";
 import { availabilityTarget, openAvailabilityAlerts, type AlertVehicleTarget } from "@/features/availabilityAlerts/alertNavigation";
@@ -49,20 +50,21 @@ export default function NotificationCenter({ userId }: { userId: number }) {
   }, [state.items, now]);
   const busy = state.markingAll || state.pendingIds.length > 0;
   const pendingTicket = useRef<{ id: number; generation: number } | null>(null);
-  const pendingReport = useRef<{ id: string; generation: number } | null>(null);
+  const pendingReport = useRef<{ entry: ViolationEntry; generation: number } | null>(null);
   const pendingVehicle = useRef<{ target: AlertVehicleTarget; generation: number } | null>(null);
   const pendingDispute = useRef<{ id: number; generation: number } | null>(null);
   const pendingMember = useRef<{ destination: MemberDestination; generation: number } | null>(null);
   const vehicleTarget = availabilityTarget(detail?.dataJson);
   const ticketId = ticketFromNotification(detail?.dataJson);
   const reportId = violationFromNotification(detail?.dataJson);
+  const restrictionVehicleId = vehicleRestrictionFromNotification(detail?.type, detail?.dataJson);
   const disputeId = disputeFromNotification(detail?.dataJson);
-  const member = ticketId || reportId || vehicleTarget || disputeId ? null : memberDestination(detail);
+  const member = ticketId || reportId || restrictionVehicleId || vehicleTarget || disputeId ? null : memberDestination(detail);
   function launchPendingTicket() {
     const pending = pendingTicket.current; pendingTicket.current = null;
     if (pending && getAuthUser()?.userId === userId && pending.generation === getSessionGeneration()) openSupportTickets({ ticketId: pending.id });
     const report = pendingReport.current; pendingReport.current = null;
-    if (report && getAuthUser()?.userId === userId && report.generation === getSessionGeneration()) openViolations({ reportId: report.id });
+    if (report && getAuthUser()?.userId === userId && report.generation === getSessionGeneration()) openViolations(report.entry);
     const vehicle = pendingVehicle.current; pendingVehicle.current = null;
     if (vehicle && getAuthUser()?.userId === userId && vehicle.generation === getSessionGeneration()) openAvailabilityAlerts(vehicle.target);
     const dispute = pendingDispute.current; pendingDispute.current = null;
@@ -175,11 +177,11 @@ export default function NotificationCenter({ userId }: { userId: number }) {
               useNotificationStore.setState({ centerOpen: false });
               if (Platform.OS !== "ios") launchPendingTicket();
             }} style={styles.primaryButton}><CarFront color={theme.onBrand} size={19} /><AppText style={styles.primaryText}>{t("mobile:notification.viewVehicle")}</AppText></Pressable>}
-            {reportId && <Pressable accessibilityRole="button" onPress={() => {
-              pendingReport.current = { id: reportId, generation: getSessionGeneration() };
+            {(reportId || restrictionVehicleId) && <Pressable accessibilityRole="button" onPress={() => {
+              pendingReport.current = { entry: reportId ? { reportId } : { restrictionVehicleId: restrictionVehicleId! }, generation: getSessionGeneration() };
               useNotificationStore.setState({ centerOpen: false });
               if (Platform.OS !== "ios") launchPendingTicket();
-            }} style={styles.primaryButton}><Flag color={theme.onBrand} size={19} /><AppText style={styles.primaryText}>{t("mobile:notification.viewReport")}</AppText></Pressable>}
+            }} style={styles.primaryButton}><Flag color={theme.onBrand} size={19} /><AppText style={styles.primaryText}>{t(restrictionVehicleId ? "violations:appeal.title" : "mobile:notification.viewReport")}</AppText></Pressable>}
             {ticketId && <Pressable accessibilityRole="button" onPress={() => {
               pendingTicket.current = { id: ticketId, generation: getSessionGeneration() };
               useNotificationStore.setState({ centerOpen: false });

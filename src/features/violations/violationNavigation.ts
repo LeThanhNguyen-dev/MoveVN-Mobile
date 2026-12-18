@@ -14,6 +14,7 @@ export function canReport(target?: ViolationTarget) {
 }
 export function openViolations(entry: ViolationEntry = {}) {
   if (!canReport(entry.target) || (entry.reportId && !validReportId(entry.reportId))) return;
+  if (entry.restrictionVehicleId != null && (!Number.isSafeInteger(entry.restrictionVehicleId) || entry.restrictionVehicleId <= 0)) return;
   useViolationNavigation.setState(s => ({ entry, userId: getAuthUser()!.userId, generation: getSessionGeneration(), serial: s.serial + 1 }));
 }
 export function closeViolations() { useViolationNavigation.setState({ entry: null, userId: null, generation: -1 }); }

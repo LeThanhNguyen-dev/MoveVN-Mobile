@@ -86,9 +86,13 @@
       "admin": "Admin (Quản trị viên)"
     },
     "result": {
-      "done": "Gửi xong!",
+      "skipped": "Người được bỏ qua",
+      "inAppCreated": "Thông báo trong app đã tạo",
+      "emailSkipped": "Email bỏ qua",
+      "queuedCount": "Email xếp hàng",
+      "done": "Đã xử lý yêu cầu gửi",
       "totalTargeted": "Tổng đối tượng",
-      "success": "Thành công",
+      "success": "Đã tiếp nhận gửi",
       "failed": "Thất bại",
       "viewErrors": "Xem chi tiết lỗi ({{value}})",
       "emailQueued": "Đã xếp hàng {{count}} email từ {{email}}.",
@@ -102,6 +106,7 @@
       "sendFailed": "Gửi thông báo thất bại. Vui lòng thử lại."
     },
     "log": {
+      "legacyCounts": "Lượt gửi cũ, chưa có số liệu theo từng kênh.",
       "title": "Lịch sử gửi thông báo",
       "count": "{{value}} lần gửi được ghi nhận trong MongoDB.",
       "refresh": "Làm mới",
@@ -117,10 +122,10 @@
       "fromEmail": "Mail gửi",
       "result": "Kết quả",
       "time": "Thời gian",
-      "successRatio": "{{success}}/{{total}} thành công",
+      "successRatio": "{{success}}/{{total}} được tiếp nhận",
       "details": "Chi tiết",
       "total": "Tổng",
-      "success": "Thành công",
+      "success": "Đã tiếp nhận gửi",
       "failed": "Thất bại",
       "errorsTitle": "Chi tiết lỗi",
       "channels": {
