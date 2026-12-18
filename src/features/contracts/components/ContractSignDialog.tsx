@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import PinModal from "@/features/pin/components/PinModal";
 import { showAppAlert } from "@/components/appDialog/dialogStore";
 import { useTranslation } from "react-i18next";
 import CodeDigitInput from "@/components/CodeDigitInput";
@@ -74,74 +75,54 @@ export default function ContractSignDialog({
   }
 
   return (
-    <Modal visible={contract !== null} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.modal}>
-          <Text style={styles.title}>{t("contract:section.sign")}</Text>
-          <Text style={styles.muted}>
-            {preparing ? t("mobile:contract.signDialog.preparing") : t("mobile:contract.signDialog.sentHint")}
-          </Text>
-          {preparing ? (
-            <>
-              <ActivityIndicator color={p.brand} />
-              <Pressable onPress={onClose} accessibilityRole="button" style={styles.ghostButton}>
-                <Text style={styles.ghostText}>{t("contract:drawer.close")}</Text>
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <CodeDigitInput
-                label={t("mobile:contract.signDialog.otpPlaceholder")}
-                value={otp}
-                onChange={setOtp}
-                autoFocus
-              />
-              <View style={styles.actions}>
-                <Pressable onPress={onClose} accessibilityRole="button" style={styles.ghostButton}>
-                  <Text style={styles.ghostText}>{t("contract:drawer.close")}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void confirm()}
-                  disabled={busy}
-                  accessibilityRole="button"
-                  style={[styles.primaryButton, busy && styles.disabled]}
-                >
-                  {busy ? (
-                    <ActivityIndicator size="small" color={p.onBrand} />
-                  ) : (
-                    <Text style={styles.primaryText}>{t("mobile:contract.signDialog.confirm")}</Text>
-                  )}
-                </Pressable>
-              </View>
-            </>
+    <PinModal
+      visible={contract !== null}
+      onClose={onClose}
+      footer={
+        <View style={styles.actions}>
+          <Pressable onPress={onClose} accessibilityRole="button" style={styles.ghostButton}>
+            <Text style={styles.ghostText}>{t("contract:drawer.close")}</Text>
+          </Pressable>
+          {!preparing && (
+            <Pressable
+              onPress={() => void confirm()}
+              disabled={busy}
+              accessibilityRole="button"
+              style={[styles.primaryButton, busy && styles.disabled]}
+            >
+              {busy ? (
+                <ActivityIndicator size="small" color={p.onBrand} />
+              ) : (
+                <Text style={styles.primaryText}>{t("mobile:contract.signDialog.confirm")}</Text>
+              )}
+            </Pressable>
           )}
         </View>
-      </View>
-    </Modal>
+      }
+    >
+      <Text style={styles.title}>{t("contract:section.sign")}</Text>
+      <Text style={styles.muted}>
+        {preparing ? t("mobile:contract.signDialog.preparing") : t("mobile:contract.signDialog.sentHint")}
+      </Text>
+      {preparing ? (
+        <ActivityIndicator color={p.brand} />
+      ) : (
+        <CodeDigitInput
+          label={t("mobile:contract.signDialog.otpPlaceholder")}
+          value={otp}
+          onChange={setOtp}
+          autoFocus
+        />
+      )}
+    </PinModal>
   );
 }
 
 const createStyles = (p: DetailPalette) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: "rgba(9,7,15,0.5)",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 20,
-    },
-    modal: {
-      width: "100%",
-      backgroundColor: p.surface,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: p.line,
-      padding: 18,
-      gap: 10,
-    },
     title: { color: p.ink, fontFamily: font.display, fontSize: 17, lineHeight: 22, letterSpacing: -0.25 },
     muted: { color: p.muted, fontFamily: font.regular, fontSize: 11.5, lineHeight: 16 },
-    actions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 2 },
+    actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 8 },
     ghostButton: { alignSelf: "center", paddingHorizontal: 14, paddingVertical: 10 },
     ghostText: { color: p.muted, fontFamily: font.bold, fontSize: 12.5 },
     primaryButton: {
