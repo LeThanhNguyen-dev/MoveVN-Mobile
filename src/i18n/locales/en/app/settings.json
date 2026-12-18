@@ -1,6 +1,7 @@
 {
   "startup": {
     "opening": "Opening MoveVN...",
+    "offlineTitle": "No internet connection",
     "sessionError": "We couldn't check your session. Check your connection and try again.",
     "retry": "Try again"
   },

@@ -80,6 +80,8 @@ export type DisputeListItem = {
   id: number;
   bookingId: number;
   bookingCode: string;
+  vehicleName?: string | null;
+  vehicleLicensePlate?: string | null;
   openedBy: number;
   openedByName: string;
   customerId: number;

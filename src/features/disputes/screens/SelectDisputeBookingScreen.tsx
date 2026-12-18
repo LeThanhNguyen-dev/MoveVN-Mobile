@@ -90,9 +90,11 @@ export default function SelectDisputeBookingScreen({
         </Text>
       </View>
 
-      {error ? <View style={{ gap: 8, paddingHorizontal: 16 }}>
-        <Text accessibilityRole="alert" style={styles.muted}>{error}</Text>
-        <Pressable accessibilityRole="button" onPress={onRetry}><Text style={styles.muted}>{t("disputes:documents.retry")}</Text></Pressable>
+      {error ? <View style={{ gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
+        <Text accessibilityRole="alert" style={{ color: theme.danger, fontSize: 13 }}>{error}</Text>
+        <Pressable accessibilityRole="button" onPress={onRetry} style={{ alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: theme.dangerBorder, backgroundColor: theme.dangerSoft }}>
+          <Text style={{ color: theme.danger, fontSize: 13, fontWeight: "600" }}>{t("disputes:documents.retry")}</Text>
+        </Pressable>
       </View> : null}
       {loading ? (
         <ActivityIndicator color={theme.brand} style={styles.loader} />
@@ -101,12 +103,12 @@ export default function SelectDisputeBookingScreen({
           data={eligible}
           keyExtractor={(b) => String(b.id)}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.muted}>{t("create.bookingNoResults")}</Text>}
+          ListEmptyComponent={<Text style={styles.muted}>{t("disputes:create.bookingNoResults")}</Text>}
           renderItem={({ item }) => {
             const active = selectedId === String(item.id);
             const counterpart = role === "Owner"
-              ? item.customerName ? `${t("create.customerLabel")}: ${item.customerName}` : ""
-              : item.ownerName ? `${t("create.ownerLabel")}: ${item.ownerName}` : "";
+              ? item.customerName ? `${t("disputes:create.customerLabel")}: ${item.customerName}` : ""
+              : item.ownerName ? `${t("disputes:create.ownerLabel")}: ${item.ownerName}` : "";
             return (
               <Pressable
                 onPress={() => onSelect(item)}

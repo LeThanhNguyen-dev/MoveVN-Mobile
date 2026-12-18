@@ -11,7 +11,7 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
-import { showAppAlert } from "@/components/appDialog/dialogStore";
+import { showToast } from "@/features/notifications/toastStore";
 import { ChevronLeft, ShieldCheck } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import type { RouteProp } from "@react-navigation/native";
@@ -400,9 +400,12 @@ export default function CreateBookingScreen({
         promotionCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
         voucherClaimId: selectedVoucherClaimId ?? undefined,
       });
-      showAppAlert(t("booking:create.submitSuccessTitle"), t("mobile:checkout.create.successMessage", { code: created.bookingCode }), [
-        { text: t("mobile:checkout.create.viewTrip"), onPress: () => onCreated?.(created.id) },
-      ]);
+      showToast({
+        type: "success",
+        title: t("booking:create.submitSuccessTitle"),
+        message: t("mobile:checkout.create.successMessage", { code: created.bookingCode }),
+      });
+      onCreated?.(created.id);
     } catch (err) {
       const failure = (err as { response?: { data?: { code?: string; data?: { expiryDate?: string | null; reason?: string | null } } } })?.response?.data;
       if (failure?.code === "LICENSE_8312") {

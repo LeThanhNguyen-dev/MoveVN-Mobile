@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DarkTheme, DefaultTheme, NavigationContainer, type Theme as NavTheme } from "@react-navigation/native";
 import { StatusBar } from "expo-status-bar";
+import { RefreshCw, WifiOff } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import AppText from "@/components/AppText";
@@ -130,18 +131,77 @@ export default function RootNavigator() {
 function Startup({ label, onRetry }: { label: string; onRetry?: () => void }) {
   const { theme } = useTheme();
   const { t } = useTranslation("app");
-  const styles = createStyles(theme);
-  return <SafeAreaView style={styles.safe}><View style={styles.content}>
-    {!onRetry && <ActivityIndicator color={theme.brand} size="large" />}
-    <AppText accessibilityRole={onRetry ? "alert" : undefined} style={styles.label}>{label}</AppText>
-    {onRetry && <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><AppText style={styles.retryLabel}>{t("startup.retry")}</AppText></Pressable>}
-  </View></SafeAreaView>;
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.content}>
+        {onRetry ? (
+          <View style={styles.offlineCard}>
+            <View style={styles.iconBadge}>
+              <WifiOff color={theme.brand} size={28} />
+            </View>
+            <AppText display style={styles.offlineTitle}>{t("startup.offlineTitle")}</AppText>
+            <AppText accessibilityRole="alert" style={styles.label}>{label}</AppText>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onRetry}
+              style={({ pressed }) => [styles.retry, pressed && styles.retryPressed]}
+            >
+              <RefreshCw color={theme.onBrand} size={16} />
+              <AppText style={styles.retryLabel}>{t("startup.retry")}</AppText>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <ActivityIndicator color={theme.brand} size="large" />
+            <AppText style={styles.label}>{label}</AppText>
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
 }
 
 const createStyles = (theme: Theme) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.background },
-  content: { flex: 1, justifyContent: "center", alignItems: "center", gap: 16 },
-  label: { color: theme.muted, fontSize: 15, fontWeight: "600" },
-  retry: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12, backgroundColor: theme.brand },
-  retryLabel: { color: theme.surface, fontSize: 15, fontWeight: "600" },
+  content: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 28, gap: 16 },
+  offlineCard: {
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+    borderRadius: 20,
+    backgroundColor: theme.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.border,
+    gap: 12,
+  },
+  iconBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: theme.brandSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.brandBorder,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  offlineTitle: { color: theme.text, fontSize: 18, fontWeight: "700", textAlign: "center" },
+  label: { color: theme.muted, fontSize: 14, lineHeight: 21, fontWeight: "500", textAlign: "center" },
+  retry: {
+    marginTop: 8,
+    minHeight: 44,
+    paddingHorizontal: 24,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: theme.brand,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  retryPressed: { opacity: 0.8 },
+  retryLabel: { color: theme.onBrand, fontSize: 15, fontWeight: "700" },
 });

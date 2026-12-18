@@ -173,6 +173,7 @@ export type VehicleResponse = {
   licensePlate: string;
   odometerKm: number | null;
   description: string | null;
+  descriptionEn?: string | null;
   address: string;
   areaId: number | null;
   latitude: number | null;
@@ -221,6 +222,7 @@ export type CreateVehicleRequest = {
   licensePlate: string;
   odometerKm?: number | null;
   description?: string | null;
+  descriptionEn?: string | null;
   address: string;
   areaId?: number | null;
   latitude?: number | null;
@@ -249,6 +251,7 @@ export type UpdateVehicleRequest = {
   licensePlate: string;
   odometerKm?: number | null;
   description?: string | null;
+  descriptionEn?: string | null;
   address: string;
   areaId?: number | null;
   latitude?: number | null;
@@ -279,6 +282,10 @@ export type VehicleDescriptionSuggestionRequest = {
 
 export type VehicleDescriptionSuggestionResponse = {
   description: string;
+};
+
+export type VehicleDescriptionTranslationResponse = {
+  text: string;
 };
 
 export type CatalogBrand = {

@@ -6,13 +6,14 @@ import type { DisputeDetailResponse } from "@/features/disputes/types";
 vi.stubGlobal("React", React); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 const mocks = vi.hoisted(() => ({ userId: 1, get: vi.fn(), accept: vi.fn(), external: vi.fn(), evidence: vi.fn(), escalate: vi.fn(), pdf: vi.fn(), pick: vi.fn(), upload: vi.fn() }));
 vi.mock("react-native", () => ({
-  ActivityIndicator: "ActivityIndicator", Image: "Image", Modal: "Modal", Pressable: "Pressable",
+  ActivityIndicator: "ActivityIndicator", Animated: { Value: class { constructor(public v: number) {} }, loop: () => ({ start: vi.fn(), stop: vi.fn() }), sequence: vi.fn(), timing: vi.fn(), View: "View" },
+  Image: "Image", Modal: "Modal", Pressable: "Pressable",
   ScrollView: "ScrollView", Text: "Text", TextInput: "TextInput", View: "View",
   StyleSheet: { create: (styles: unknown) => styles },
   AppState: { currentState: "active", addEventListener: () => ({ remove: vi.fn() }) },
 }));
 vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: mocks.pick }));
-vi.mock("lucide-react-native", () => ({ X: "X" }));
+vi.mock("lucide-react-native", () => ({ X: "X", Download: "Download", Copy: "Copy", Check: "Check", RefreshCw: "RefreshCw" }));
 vi.mock("react-native-qrcode-svg", () => ({ default: "QRCode" }));
 vi.mock("@/theme/useTheme", () => ({ useTheme: () => ({ theme: themes.light, mode: "light" }) }));
 vi.mock("@/features/auth/hooks/useAuth", () => ({ useAuthStore: (select: (state: unknown) => unknown) => select({ user: { userId: mocks.userId } }) }));
@@ -21,7 +22,7 @@ vi.mock("@/features/booking/components/InspectionReportCard", () => ({ default: 
 vi.mock("@/features/booking/components/BookingAssistance", () => ({ default: () => null }));
 vi.mock("@/features/disputes/components/DisputeBookingDocuments", () => ({ default: () => null }));
 vi.mock("@/features/disputes/components/TrafficFinePanel", () => ({ default: () => null }));
-vi.mock("@/features/disputes/downloadDisputePdf", () => ({ downloadDisputePdf: mocks.pdf }));
+vi.mock("@/features/disputes/downloadDisputePdf", () => ({ downloadDisputePdf: mocks.pdf, downloadDisputePackage: mocks.pdf }));
 vi.mock("@/features/disputes/disputeService", () => ({
   getDisputeById: mocks.get, acceptDisputeResolution: mocks.accept, confirmExternalSettlement: mocks.external,
   addDisputeEvidence: mocks.evidence, escalateDispute: mocks.escalate, uploadDisputeEvidenceImages: mocks.upload,
@@ -328,16 +329,16 @@ it("shows the recorded allocation and authority option for both parties", async 
   expect(rendered).toContain("Khách thuê chịu 70%");
   expect(rendered).toContain("Chủ xe chịu 30%");
   expect(rendered).toContain("700.000đ");
-  expect(rendered).toContain("Liên hệ cơ quan chức năng nếu không đạt thỏa thuận");
+  expect(rendered).toContain("Hỗ trợ đóng gói hồ sơ gửi cơ quan chức năng nếu không đạt thỏa thuận");
 });
 
 it("downloads the case PDF and allows retry after a download error", async () => {
   await mount();
   mocks.pdf.mockRejectedValueOnce(new Error("Chưa tải được PDF"));
-  await act(async () => button("Tải PDF hồ sơ").props.onPress());
+  await act(async () => button("Tải bộ hồ sơ (.ZIP)").props.onPress());
   expect(JSON.stringify(tree.toJSON())).toContain("Chưa tải được PDF");
   mocks.pdf.mockResolvedValueOnce(undefined);
-  await act(async () => button("Tải PDF hồ sơ").props.onPress());
+  await act(async () => button("Tải bộ hồ sơ (.ZIP)").props.onPress());
   expect(mocks.pdf).toHaveBeenLastCalledWith(7);
   expect(mocks.pdf).toHaveBeenCalledTimes(2);
   expect(JSON.stringify(tree.toJSON())).not.toContain("Chưa tải được PDF");
