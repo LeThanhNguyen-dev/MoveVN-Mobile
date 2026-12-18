@@ -15,7 +15,7 @@ export default function ReturnProgress({ booking, report, role }: {
   const payment = checkoutPaymentState(booking, report);
   const steps = checkoutPhases(booking, report);
   const hint = booking.status === "Completed" && !payment.blocked ? "complete"
-    : !report ? "report" : !["Returned", "Completed"].includes(booking.status) ? "customer"
+    : !report || report.requiresRevision ? "report" : !["Returned", "Completed"].includes(booking.status) ? "customer"
       : payment.blocked ? role === "Owner" && payment.external > 0 ? "receiveMoney" : "payment" : "receipt";
   const guidance = t(`booking:phases.checkoutHint.${hint}`);
   const doneCount = steps.filter((step) => step.state === "done").length;

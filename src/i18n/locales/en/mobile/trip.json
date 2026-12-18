@@ -122,7 +122,7 @@
       "reportReturned": "Report that the vehicle was returned",
       "reportReturnedSuccess": "Return reported. Waiting for the owner to create the record.",
       "checkoutConsentTitle": "Confirmation commitment",
-      "checkoutConsent": "Check the handover time, photos and surcharges. By confirming, you agree to be charged all displayed surcharges (late return, excess kilometres and selected additional charges) by the chosen method; any amount the owner has not confirmed or the wallet could not collect must still be paid. If something is wrong, open a dispute before confirming.",
+      "checkoutConsent": "Check the handover time, photos and surcharges. By confirming, you agree to be charged all displayed surcharges (late return, excess kilometres and selected additional charges) by the chosen method; any amount the owner has not confirmed or the wallet could not collect must still be paid. If anything is incorrect, request a revision or open a dispute before confirming.",
       "disputeCheckout": "Disagree / Open a dispute",
       "reportStatusRevision": "Redo required",
       "reportStatusAwaiting": "Awaiting confirmation",
@@ -159,6 +159,8 @@
       "cancelReasonPlaceholder": "Cancellation reason...",
       "revisionTitle": "Request a new record",
       "revisionSubtitle": "Pickup record",
+      "checkoutRevisionSubtitle": "Return record",
+      "checkoutRevisionBody": "Describe the return time, odometer, surcharges or vehicle condition the owner should review and correct.",
       "revisionBody": "Describe the odometer, fuel, photos or vehicle condition that needs fixing. The trip does not start until you agree to the new record.",
       "revisionReasonAria": "Reason for requesting a redo",
       "revisionSent": "Request sent to the owner."

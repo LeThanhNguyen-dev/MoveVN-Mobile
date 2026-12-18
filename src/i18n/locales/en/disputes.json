@@ -1,4 +1,6 @@
 {
+  "viewActive": "View active dispute",
+  "withdraw": {"unavailable": "The server does not support withdrawing disputes yet. The case remains open.", "button": "Withdraw dispute", "hint": "Withdraw this dispute? The case will close and its history will be retained.", "keep": "Keep dispute", "confirm": "Confirm withdrawal", "done": "Dispute withdrawn", "error": "Unable to withdraw this dispute. Reload the case."},
   "bookingAction": "Disputes",
   "pdf": {
     "unavailable": "This device cannot save or share the case PDF.",

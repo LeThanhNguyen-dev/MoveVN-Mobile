@@ -39,12 +39,12 @@ export default function CheckoutSummary({ report }: { report: InspectionReportRe
         })}
       </Text>
     ) : null}
-    <Text style={{ color: theme.faint, fontFamily: font.regular, fontSize: 9.5 }}>{t("booking:detail.reportVersion", { version: report.version ?? 1 })}</Text>
-    {(report.revisions ?? []).map(r => {
+    <Text style={{ color: theme.faint, fontFamily: font.regular, fontSize: 9.5 }}>{t("booking:detail.reportVersion", { version: report.displayVersion ?? report.version ?? 1 })}</Text>
+    {(report.revisions ?? []).map((r, index) => {
       let s: { ActualReturnAt?: string; OdometerKm?: number; LateReturnFee?: number; ExcessMileageFee?: number; AdditionalSurcharges?: { TermId: number; Name: string; Amount: number; Note?: string }[] } = {};
       try { s = JSON.parse(r.snapshotJson ?? "{}"); } catch { /* Preserve revision metadata. */ }
       return <View key={r.version} style={{ padding: 10, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 3 }}>
-        <Text style={{ color: theme.text, fontFamily: font.semibold, fontSize: 10.5 }}>{t("booking:detail.reportVersion", { version: r.version })} · {formatVietnamDateTime(r.createdAt)}</Text>
+        <Text style={{ color: theme.text, fontFamily: font.semibold, fontSize: 10.5 }}>{t("booking:detail.reportVersion", { version: report.displayVersion == null ? r.version : index + 1 })} · {formatVietnamDateTime(r.createdAt)}</Text>
         <Text style={{ color: theme.muted, fontFamily: font.regular, fontSize: 10, lineHeight: 14 }}>{r.reason}</Text>
         <Text style={{ color: theme.muted, fontFamily: font.regular, fontSize: 10, lineHeight: 14 }}>
           {t("mobile:checkout.summary.revisionLine", {
