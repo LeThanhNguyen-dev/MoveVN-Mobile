@@ -131,6 +131,12 @@ export default function CreateDisputeScreen({
     return null;
   }, [bookings, lockedBooking, bookingId]);
 
+  useEffect(() => {
+    const plate = (selectedBooking?.vehicleLicensePlate ?? selectedBooking?.vehicleDetails?.licensePlate ?? "").trim();
+    if (!plate) return;
+    setFineForm(prev => (prev.licensePlate === plate ? prev : { ...prev, licensePlate: plate }));
+  }, [selectedBooking?.id, selectedBooking?.vehicleLicensePlate, selectedBooking?.vehicleDetails?.licensePlate]);
+
   const [checkedAt, setCheckedAt] = useState(Date.now);
   useEffect(() => {
     const now = Date.now();
@@ -269,7 +275,7 @@ export default function CreateDisputeScreen({
             </View>
             <Text numberOfLines={1} style={styles.vehicleName}>
               {selectedBooking.vehicleName || t("disputes:create.vehicleFallback")}
-              {selectedBooking.vehicleDetails?.licensePlate ? ` · ${selectedBooking.vehicleDetails.licensePlate}` : ""}
+              {(selectedBooking.vehicleLicensePlate ?? selectedBooking.vehicleDetails?.licensePlate) ? ` · ${selectedBooking.vehicleLicensePlate ?? selectedBooking.vehicleDetails?.licensePlate}` : ""}
             </Text>
             <Text style={styles.muted}>
               {formatDateTime(selectedBooking.startDate)} → {formatDateTime(selectedBooking.endDate)} · {formatMoney(selectedBooking.totalAmount)}

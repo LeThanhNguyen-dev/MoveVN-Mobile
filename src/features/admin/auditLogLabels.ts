@@ -2,6 +2,7 @@
 // Nhãn nằm trong namespace "admin" (sync từ web) — chỉ đổi hiển thị,
 // mã nhật ký gốc vẫn dùng để truy vấn API.
 import i18n from "@/i18n";
+import { formatVietnamDateTime } from "@/features/booking/bookingDisplay";
 import { getFormatLocale } from "@/i18n/formatLocale";
 
 /** Mã hành động chứa dấu chấm nên lưu dạng "__" để i18next không hiểu là key lồng nhau. */
@@ -60,18 +61,7 @@ export function formatTransactionType(value?: string | null) {
 }
 
 export function formatAuditDateTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(getFormatLocale(), {
-    timeZone: "Asia/Ho_Chi_Minh",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatVietnamDateTime(value, value);
 }
 
 function formatStatus(value: string, entityType: string) {
@@ -113,7 +103,7 @@ function formatValue(value: unknown, entityType: string, key = ""): string {
     if (!key || key.includes("status")) return formatStatus(value, entityType);
     if (key === "role" || key === "roles") return formatAuditRole(value);
     if (["transactiontype", "type", "feetype"].includes(key)) return translate(`auditLabels.transaction.${value}`, value);
-    if (key.endsWith("at") && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatAuditDateTime(value);
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return formatAuditDateTime(value);
   }
   return String(value);
 }

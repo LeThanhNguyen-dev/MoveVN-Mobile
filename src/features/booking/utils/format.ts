@@ -1,22 +1,17 @@
 import i18n from "@/i18n";
 import { translatedLabels } from "@/i18n/liveLabels";
+import { formatVietnamDate, formatVietnamDateTime } from "../bookingDisplay";
 
 export function pad2(n: number): string {
   return n.toString().padStart(2, "0");
 }
 
 export function formatDate(dateStr?: string | null): string {
-  if (!dateStr) return "-";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "-";
-  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+  return formatVietnamDate(dateStr, "-");
 }
 
 export function formatDateTime(dateStr?: string | null): string {
-  if (!dateStr) return "-";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "-";
-  return `${formatDate(dateStr)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return formatVietnamDateTime(dateStr, "-");
 }
 
 export function formatMoney(n?: number | null): string {
