@@ -55,8 +55,11 @@ export const trafficFineStatusLabels: Record<string, string> = translatedLabels<
   ResponsibilityDisputed: "trafficFine.status.ResponsibilityDisputed",
   AwaitingPayment: "trafficFine.status.AwaitingPayment",
   PaymentProofSubmitted: "trafficFine.status.PaymentProofSubmitted",
+  AwaitingOwnerRejectionReview: "trafficFine.status.AwaitingOwnerRejectionReview",
+  RejectionDisputed: "trafficFine.status.RejectionDisputed",
   Resolved: "trafficFine.status.Resolved",
   Rejected: "trafficFine.status.Rejected",
+  Closed: "trafficFine.status.Closed",
 });
 
 /** Tách chuỗi URL phân cách bởi xuống dòng/phẩy như backend lưu evidenceUrls. */
