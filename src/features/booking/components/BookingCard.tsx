@@ -67,9 +67,9 @@ function primaryAction(booking: BookingResponse, variant: "customer" | "owner", 
   }
 }
 
-/** "29/10/2026 09:00" → "29/10 09:00" cho dòng thời gian gọn trên thẻ. */
+/** Định dạng thống nhất HH:mm:ss · DD/MM/YYYY (GMT+7) khớp toàn hệ thống. */
 function shortDateTime(value?: string | null): string {
-  return formatDateTime(value).replace(/^(\d{2}\/\d{2})\/\d{4}/, "$1");
+  return formatDateTime(value);
 }
 
 function initials(name?: string): string {
