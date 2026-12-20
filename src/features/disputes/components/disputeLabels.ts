@@ -1,4 +1,5 @@
 import type { CompensationDirection, DisputeSettlementMethod, EvidenceRequestedFrom } from "@/features/disputes/types";
+import { formatVietnamDateTime } from "@/features/booking/bookingDisplay";
 import { translatedLabels } from "@/i18n/liveLabels";
 
 // Port từ web DisputePage: nhãn trạng thái, loại vấn đề, thanh toán.
@@ -65,16 +66,7 @@ export function evidenceList(value?: string | null): string[] {
 }
 
 export function formatDisputeDateTime(value?: string | null): string {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatVietnamDateTime(value, "-");
 }
 
 export function formatDisputeMoney(value?: number | null): string {

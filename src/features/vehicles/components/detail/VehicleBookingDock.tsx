@@ -17,6 +17,7 @@ type Props = {
   quoteState: "idle" | "loading" | "ready" | "error";
   canBook: boolean;
   overlapping: boolean;
+  tooSoon?: boolean;
   availabilityLoading: boolean;
   availabilityReady: boolean;
   availabilityError: boolean;
@@ -43,6 +44,7 @@ export default function VehicleBookingDock({
   quoteState,
   canBook,
   overlapping,
+  tooSoon,
   availabilityLoading,
   availabilityReady,
   availabilityError,
@@ -59,7 +61,7 @@ export default function VehicleBookingDock({
 
   const hasDates = days > 0;
   const showTotal = Boolean(hasDates && pricing && quoteState === "ready");
-  const blockedByCalendar = overlapping || availabilityError || (!availabilityReady && !availabilityLoading);
+  const blockedByCalendar = tooSoon || overlapping || availabilityError || (!availabilityReady && !availabilityLoading);
 
   let cta: Cta;
   if (!hasDates) {
@@ -124,7 +126,7 @@ export default function VehicleBookingDock({
           percent: pricing.discountPercent,
         })
       : null;
-  const hint = overlapping
+  const hint = tooSoon ? t("common:rentalPicker.pickupInFuture") : overlapping
     ? t("mobile:vehicleDetail.dock.busyHint")
     : availabilityError
       ? t("mobile:vehicleDetail.dock.availabilityErrorHint")

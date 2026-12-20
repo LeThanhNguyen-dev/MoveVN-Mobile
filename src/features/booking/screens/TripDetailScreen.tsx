@@ -637,6 +637,7 @@ export default function TripDetailScreen({
         {t("mobile:bookingDetail.inspection.checkoutRevisionRequested", { reason: checkOutReport.revisionReason })}
       </DetailNotice>
     ) : null}
+    {!handover ? checkOutRevision : null}
     {!handover ? checkOutDispute : null}
 
     <ReturnProgress booking={booking} report={checkOutReport} role="Customer" />
@@ -724,7 +725,7 @@ export default function TripDetailScreen({
               booking={booking}
               reports={reports}
               imageUri={booking.vehicleImage ?? null}
-              onOpenVehicle={() => navigation.navigate("VehicleDetail", { vehicleId: booking.vehicleId })}
+              onOpenVehicle={() => navigation.navigate("TripVehicleDetail", { vehicleId: booking.vehicleId })}
               onOpenUserProfile={(userId) => navigation.navigate("BookingUserProfile", { userId })}
             />
           </View>

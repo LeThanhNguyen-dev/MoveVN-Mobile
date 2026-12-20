@@ -46,7 +46,7 @@
     "turnaround": "Giữa hai chuyến có 60 phút kiểm tra, vệ sinh xe; thời gian này không tính tiền thuê.",
     "turnaroundShort": "Xe cần 60 phút để kiểm tra, vệ sinh giữa hai chuyến. Vui lòng chọn giờ cách booking khác ít nhất 1 tiếng.",
     "endBeforeStart": "Thời gian trả xe phải sau thời gian nhận xe.",
-    "pickupInFuture": "Giờ nhận xe phải ở tương lai.",
+    "pickupInFuture": "Vui lòng chọn giờ nhận cách hiện tại ít nhất 60 phút để chủ xe chuẩn bị xe.",
     "selectedPeriod": "Thời gian đã chọn",
     "pickup": "Nhận xe",
     "return": "Trả xe",

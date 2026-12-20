@@ -36,27 +36,46 @@ export function parseServerDate(value: string): Date {
   return new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`);
 }
 
-export function formatVietnamDateTime(value: string | number | Date): string {
+export function formatVietnamDateTime(value?: string | number | Date | null, fallback = "—"): string {
+  if (value == null || value === "") return fallback;
   const date = typeof value === "string" ? parseServerDate(value) : new Date(value);
-  if (!Number.isFinite(date.getTime())) return "—";
+  if (!Number.isFinite(date.getTime())) return fallback;
   const vn = new Date(date.getTime() + 7 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(vn.getUTCDate())}/${pad(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()} ${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}:${pad(vn.getUTCSeconds())}`;
+  return `${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}:${pad(vn.getUTCSeconds())} · ${pad(vn.getUTCDate())}/${pad(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()}`;
+}
+
+export function formatVietnamDate(value?: string | number | Date | null, fallback = "—"): string {
+  if (value == null || value === "") return fallback;
+  const date = typeof value === "string" ? parseServerDate(value) : new Date(value);
+  if (!Number.isFinite(date.getTime())) return fallback;
+  const vn = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(vn.getUTCDate())}/${pad(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()}`;
 }
 
 export function formatMoney(value: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(value)} đ`;
 }
 
+export function getLatestInspectionReport(
+  reports: InspectionReportResponse[],
+  type: InspectionType,
+): InspectionReportResponse | undefined {
+  return reports
+    .filter((report) => report.type === type)
+    .sort((a, b) => (b.version ?? 1) - (a.version ?? 1) || +parseServerDate(b.createdAt) - +parseServerDate(a.createdAt))[0];
+}
+
 export function actualHandoverTimes(
-  booking: Pick<BookingResponse, "returnedAt">,
+  booking: Pick<BookingResponse, "pickupConfirmedAt" | "actualReturnAt" | "returnedAt">,
   reports: InspectionReportResponse[],
 ) {
-  const checkIn = reports.find((report) => report.type === "CheckIn");
-  const checkOut = reports.find((report) => report.type === "CheckOut");
+  const checkIn = getLatestInspectionReport(reports, "CheckIn");
+  const checkOut = getLatestInspectionReport(reports, "CheckOut");
   return {
-    pickup: checkIn?.createdAt ?? null,
-    returned: checkOut?.actualReturnAt ?? checkOut?.createdAt ?? booking.returnedAt ?? null,
+    pickup: booking.pickupConfirmedAt ?? checkIn?.createdAt ?? null,
+    returned: checkOut?.actualReturnAt ?? booking.actualReturnAt ?? checkOut?.createdAt ?? booking.returnedAt ?? null,
   };
 }
 
@@ -141,10 +160,14 @@ export function isDepositExpired(booking: BookingResponse, now = Date.now()): bo
   return !booking.paymentDueAt || parseServerDate(booking.paymentDueAt).getTime() <= now || parseServerDate(booking.startDate).getTime() <= now;
 }
 
-// A successful early check-in makes checkout available immediately.
-export function checkoutStartDate(booking: Pick<BookingResponse, "startDate" | "statusHistory">): string {
-  const values = [booking.startDate, ...(booking.statusHistory ?? [])
-    .filter(h => h.toStatus === "InProgress").map(h => h.createdAt)];
-  const first = values.reduce((first, value) => parseServerDate(value).getTime() < parseServerDate(first).getTime() ? value : first);
-  return new Date(Math.floor(parseServerDate(first).getTime() / 60000) * 60000).toISOString();
+// Once InProgress, confirmed pickup time is the actual trip start; otherwise fallback to scheduled start.
+export function checkoutStartDate(booking: Pick<BookingResponse, "startDate" | "pickupConfirmedAt" | "statusHistory">): string {
+  const inProgress = [
+    ...(booking.pickupConfirmedAt ? [booking.pickupConfirmedAt] : []),
+    ...(booking.statusHistory ?? []).filter(h => h.toStatus === "InProgress").map(h => h.createdAt),
+  ];
+  const anchor = inProgress.length > 0
+    ? inProgress.reduce((first, value) => parseServerDate(value).getTime() < parseServerDate(first).getTime() ? value : first)
+    : booking.startDate;
+  return new Date(Math.floor(parseServerDate(anchor).getTime() / 60000) * 60000).toISOString();
 }

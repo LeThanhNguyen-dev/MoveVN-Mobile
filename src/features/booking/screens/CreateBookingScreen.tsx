@@ -28,6 +28,7 @@ import {
 import type { BusyPeriod, PricingQuoteResponse, VehicleResponse } from "@/features/vehicles/types";
 import { getMinPrice } from "@/features/vehicles/ownerDisplay";
 import { calculateRentalDays } from "@/features/vehicles/utils/rentalPeriod";
+import { isPickupTooSoon } from "@/features/vehicles/utils/rentalAvailability";
 import RentalPeriodSheet from "@/features/vehicles/components/RentalPeriodSheet";
 import type { SelectedAddress } from "@/features/locations/components/AddressAutocomplete";
 import { createBooking } from "@/features/booking/bookingService";
@@ -259,7 +260,8 @@ export default function CreateBookingScreen({
     () => (startDate && endDate ? isPeriodOverlapping(startDate, endDate, busyPeriods) : false),
     [startDate, endDate, busyPeriods],
   );
-  const scheduleBlocked = availabilityLoading || availabilityError || overlapped || days <= 0;
+  const tooSoon = !!startDate && isPickupTooSoon(startDate);
+  const scheduleBlocked = availabilityLoading || availabilityError || tooSoon || overlapped || days <= 0;
 
   useEffect(() => {
     if (!vehicleId || !startDate || !endDate || scheduleBlocked) {
@@ -357,6 +359,10 @@ export default function CreateBookingScreen({
     }
     if (days <= 0) {
       setSubmitError(t("mobile:checkout.create.invalidSchedule"));
+      return;
+    }
+    if (startDate && isPickupTooSoon(startDate)) {
+      setPeriodOpen(true);
       return;
     }
     if (availabilityLoading || availabilityError || overlapped) {
@@ -574,8 +580,8 @@ export default function CreateBookingScreen({
             bottomInset={insets.bottom}
             days={days}
             deposit={pricePreview?.deposit ?? null}
-            error={licenseExpired ? licenseBookingError : submitError}
-            disabled={licenseExpired}
+            error={licenseExpired ? licenseBookingError : tooSoon ? t("common:rentalPicker.pickupInFuture") : submitError}
+            disabled={licenseExpired || scheduleBlocked}
             onSubmit={() => void handleSubmit()}
             submitting={submitting}
             total={pricePreview?.total ?? null}

@@ -27,7 +27,7 @@ export function bookingActions(booking: BookingResponse, reports: InspectionRepo
     reportReturn: customer && booking.status === "InProgress" && !checkOut && started,
     createCheckOut: owner && activeReturn && !checkOut && started,
     confirmCheckOut: customer && activeReturn && !!checkOut && !checkOut.isCustomerConfirmed && !checkOut.requiresRevision && !checkOut.activeDispute && started,
-    disputeCheckOut: customer && activeReturn && !!checkOut && !checkOut.isCustomerConfirmed && started,
+    disputeCheckOut: customer && activeReturn && !!checkOut && !checkOut.isCustomerConfirmed && !checkOut.requiresRevision && started,
     requestCheckOutRevision: !restricted && customer && activeReturn && !!checkOut && !checkOut.isCustomerConfirmed && !checkOut.requiresRevision && !checkOut.activeDispute && started,
     confirmReceipt: owner && booking.status === "Returned" && !!checkOut && !checkOut.requiresRevision && !checkoutPaymentState(booking, checkOut).blocked,
     settle: owner && booking.status === "Completed" && booking.escrowStatus === "Held" && started && (!Number.isFinite(holdBase) || now >= holdBase + 48 * 3600000),

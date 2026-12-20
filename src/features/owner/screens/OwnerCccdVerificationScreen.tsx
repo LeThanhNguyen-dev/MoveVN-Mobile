@@ -225,7 +225,7 @@ export default function OwnerVerificationScreen({
           ) : null}
 
           {!verified && !showPendingNotice && application
-          && (requestStatus === "Rejected" || requestStatus === "Failed" || requestStatus === "NeedMoreInfo") ? (
+          && (requestStatus === "Rejected" || requestStatus === "Revoked" || requestStatus === "Failed" || requestStatus === "NeedMoreInfo") ? (
             <View style={styles.warnBox}>
               <AlertTriangle color={theme.danger} size={18} strokeWidth={2.3} />
               <AppText style={styles.warnText}>

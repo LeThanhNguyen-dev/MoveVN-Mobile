@@ -880,6 +880,7 @@
       "waitCheckOutConfirm": "Chờ khách xem biên bản và xác nhận trả xe.",
       "confirmCheckOut": "Xem biên bản rồi bấm “Đồng ý biên bản và trả xe”.",
       "disputeCheckOut": "Nếu biên bản chưa đúng, bấm “Yêu cầu lập lại” trước khi xác nhận.",
+      "checkoutDisputeActive": "Đang có tranh chấp về biên bản trả xe. Theo dõi hồ sơ hoặc rút tranh chấp nếu hai bên đã thống nhất.",
       "waitReturnReport": "Chờ chủ xe chụp ảnh và lập biên bản trả xe.",
       "waitReturnFinish": "Chờ hệ thống chốt trả xe.",
       "waitOwnerReceipt": "Chờ chủ xe xác nhận đã nhận lại xe.",

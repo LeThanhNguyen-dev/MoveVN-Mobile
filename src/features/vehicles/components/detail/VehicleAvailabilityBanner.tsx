@@ -8,6 +8,7 @@ import { formatShortRange } from "./rentalPricing";
 type Props = {
   days: number;
   overlapping: boolean;
+  tooSoon?: boolean;
   availabilityLoading: boolean;
   availabilityReady: boolean;
   availabilityError: boolean;
@@ -20,6 +21,7 @@ type Props = {
 export default function VehicleAvailabilityBanner({
   days,
   overlapping,
+  tooSoon,
   availabilityLoading,
   availabilityReady,
   availabilityError,
@@ -36,7 +38,7 @@ export default function VehicleAvailabilityBanner({
     ? "idle"
     : availabilityLoading
       ? "loading"
-      : overlapping
+      : overlapping || tooSoon
         ? "busy"
         : availabilityError || !availabilityReady
           ? "error"
@@ -57,7 +59,7 @@ export default function VehicleAvailabilityBanner({
       : state === "loading"
         ? t("mobile:vehicleDetail.availability.loadingTitle")
         : state === "busy"
-          ? t("mobile:vehicleDetail.availability.busyTitle")
+          ? tooSoon ? t("common:rentalPicker.pickupInFuture") : t("mobile:vehicleDetail.availability.busyTitle")
           : state === "error"
             ? t("mobile:vehicleDetail.availability.errorTitle")
             : t("mobile:vehicleDetail.availability.readyTitle", {
@@ -70,7 +72,7 @@ export default function VehicleAvailabilityBanner({
       : state === "loading"
         ? t("mobile:vehicleDetail.availability.loadingSubtitle")
         : state === "busy"
-          ? t("mobile:vehicleDetail.availability.busySubtitle")
+          ? tooSoon ? "" : t("mobile:vehicleDetail.availability.busySubtitle")
           : state === "error"
             ? t("mobile:vehicleDetail.availability.errorSubtitle")
             : t("mobile:vehicleDetail.availability.readySubtitle");
