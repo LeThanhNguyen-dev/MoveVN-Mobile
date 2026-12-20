@@ -406,7 +406,10 @@
   "adminClose": {
     "title": "Đóng hồ sơ",
     "reasonPlaceholder": "Lý do đóng hồ sơ...",
-    "submit": "Đóng hồ sơ"
+    "submit": "Đóng hồ sơ",
+    "closedTitle": "Hồ sơ đã được Admin đóng",
+    "authoritiesTitle": "Hồ sơ sẽ được đưa lên cơ quan chức năng có thẩm quyền",
+    "authoritiesNotice": "Hai bên không đồng ý thỏa thuận xử lý trên nền tảng, hệ thống sẽ đóng hồ sơ tranh chấp và chuyển toàn bộ thông tin, chứng từ liên quan lên cơ quan chức năng có thẩm quyền để tiếp tục giải quyết theo quy định pháp luật. Các bên có thể tải gói chứng từ PDF bên trên để đối chiếu và phối hợp khi cần thiết."
   },
   "audit": {
     "title": "Lịch sử thao tác"
@@ -464,8 +467,11 @@
       "ResponsibilityDisputed": "Khách phản đối trách nhiệm",
       "AwaitingPayment": "Chờ chứng từ thanh toán",
       "PaymentProofSubmitted": "Chờ xác minh chứng từ",
+      "AwaitingOwnerRejectionReview": "Chờ chủ xe phản hồi đề xuất từ chối",
+      "RejectionDisputed": "Chủ xe phản đối từ chối (chuyển Admin)",
       "Resolved": "Đã xác minh hoàn tất",
-      "Rejected": "Hồ sơ bị từ chối"
+      "Rejected": "Hồ sơ bị từ chối",
+      "Closed": "Đã đóng hồ sơ (chuyển cơ quan chức năng)"
     },
     "evidenceAlt": "Chứng từ phạt nguội",
     "legacyTitle": "Hồ sơ phạt nguội cũ",
@@ -491,6 +497,8 @@
     "verificationResultLabel": "Kết quả đối chiếu:",
     "customerResponseLabel": "Phản hồi khách:",
     "responseAccepted": "Đồng ý trách nhiệm",
+    "previousResponse": "(lượt trước)",
+    "previousResponseWaiting": "(lượt trước — đang chờ khách phản hồi kết quả mới)",
     "rejectionReasonLabel": "Lý do từ chối hồ sơ:",
     "rejectionReason": "{{reason}}. Việc từ chối hồ sơ trên MoveVN không hủy thông báo phạt của cơ quan xử lý.",
     "proofHistory": "Lịch sử chứng từ thanh toán",
@@ -532,6 +540,13 @@
     "approveProof": "Duyệt chứng từ và hoàn tất hồ sơ",
     "rejectProof": "Từ chối chứng từ, yêu cầu gửi lại",
     "rejectCase": "Từ chối hồ sơ (cần lý do)",
+    "ownerRejectionReviewTitle": "Nhân viên đề xuất từ chối hồ sơ phạt nguội",
+    "ownerRejectionReviewHint": "Nếu bạn đồng ý với lý do từ chối, hồ sơ sẽ kết thúc. Nếu không đồng ý, hãy nêu rõ lý do phản đối để chuyển thẳng lên Admin xem xét và quyết định cuối cùng.",
+    "ownerRejectionNoteLabel": "Lý do phản đối (bắt buộc nếu yêu cầu Admin xem xét)",
+    "ownerRejectionNotePlaceholder": "Nhập lý do phản đối kết quả từ chối...",
+    "acceptRejection": "Đồng ý từ chối hồ sơ",
+    "disputeRejection": "Phản đối & chuyển Admin",
+    "waitingOwnerRejectionHint": "Đã gửi đề xuất từ chối hồ sơ. Đang chờ chủ xe đồng ý hoặc phản đối để chuyển Admin.",
     "evidenceTargetLabel": "Bên cần bổ sung bằng chứng",
     "requestEvidence": "Yêu cầu bổ sung bằng chứng",
     "escalate": "Chuyển hồ sơ phạt nguội cho quản trị",

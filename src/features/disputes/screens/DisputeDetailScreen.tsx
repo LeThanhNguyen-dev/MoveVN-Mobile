@@ -340,7 +340,9 @@ export default function DisputeDetailScreen({
         pendingActions.push({ section: "trafficFine", label: t("mobile:dispute.pending.fineResponse") });
       } else if (partyRole === "Customer" && fine.status === "AwaitingPayment") {
         pendingActions.push({ section: "trafficFine", label: t("mobile:dispute.pending.fineProof") });
-      } else if (partyRole === "Owner" && !["Resolved", "Rejected"].includes(fine.status) && fine.paymentMode === "ReimburseOwner"
+      } else if (partyRole === "Owner" && fine.status === "AwaitingOwnerRejectionReview") {
+        pendingActions.push({ section: "trafficFine", label: t("disputes:trafficFine.ownerRejectionReviewTitle") });
+      } else if (partyRole === "Owner" && !["Resolved", "Rejected", "Closed"].includes(fine.status) && fine.paymentMode === "ReimburseOwner"
         && pendingProof && !pendingProof.ownerReceiptConfirmedAt) {
         pendingActions.push({ section: "trafficFine", label: t("mobile:dispute.pending.fineReceipt") });
       }

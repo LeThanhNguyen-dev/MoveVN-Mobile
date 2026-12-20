@@ -69,14 +69,14 @@ export default function TrafficFinePanel({
     );
   }
 
-  const terminal = dispute.status === "Resolved" || ["Resolved", "Rejected"].includes(fine.status);
+  const terminal = dispute.status === "Resolved" || ["Resolved", "Rejected", "Closed"].includes(fine.status);
   const customer = userId === dispute.customerId && !terminal;
   const owner = userId === dispute.ownerId && !terminal;
   const pending = fine.paymentProofs.find((p) => p.status === "Pending");
 
   async function act(
-    action: "respond" | "payment-proof" | "confirm-owner-receipt",
-    extra: { acceptResponsibility?: boolean } = {},
+    action: "respond" | "respond-rejection" | "payment-proof" | "confirm-owner-receipt",
+    extra: { acceptResponsibility?: boolean; acceptRejection?: boolean } = {},
   ) {
     if (actionLock.current || disabled) return;
     const current = fine;
@@ -199,15 +199,40 @@ export default function TrafficFinePanel({
         </Text>
       ) : null}
       <PhotoPreview photos={evidenceList(fine.ownerPaymentEvidenceUrls).map(uri => ({ uri }))} />
-      {fine.verificationNote ? (
-        <Text style={styles.body}>
-          <Text style={styles.label}>{t("disputes:trafficFine.verificationResultLabel")}</Text>{" "}{fine.verificationNote} ({formatDisputeDateTime(fine.verifiedAt)})
-        </Text>
-      ) : null}
-      {fine.customerRespondedAt ? (
-        <Text style={styles.body}>
-          <Text style={styles.label}>{t("disputes:trafficFine.customerResponseLabel")}</Text>{" "}{fine.customerResponse || t("disputes:trafficFine.responseAccepted")} ({formatDisputeDateTime(fine.customerRespondedAt)})
-        </Text>
+      {(() => {
+        const responseIsOlder = Boolean(
+          fine.verifiedAt && fine.customerRespondedAt && new Date(fine.verifiedAt).getTime() > new Date(fine.customerRespondedAt).getTime(),
+        );
+        const verificationBlock = fine.verificationNote ? (
+          <Text key="verification" style={styles.body}>
+            <Text style={styles.label}>{t("disputes:trafficFine.verificationResultLabel")}</Text>{" "}{fine.verificationNote} ({formatDisputeDateTime(fine.verifiedAt)})
+          </Text>
+        ) : null;
+        const authorityBlock = dispute.contactAuthoritiesIfUnresolved ? (
+          <View key="authorities" style={styles.warn}>
+            <Text style={styles.label}>{t("disputes:authorities.label")}</Text>
+            <Text style={styles.body}>{t("disputes:authorities.savedHint")}</Text>
+          </View>
+        ) : null;
+        const responseBlock = fine.customerRespondedAt ? (
+          <Text key="response" style={styles.body}>
+            <Text style={styles.label}>{t("disputes:trafficFine.customerResponseLabel")}</Text>{" "}{fine.customerResponse || t("disputes:trafficFine.responseAccepted")} ({formatDisputeDateTime(fine.customerRespondedAt)})
+            {responseIsOlder ? (
+              <Text style={styles.muted}>{" "}{t(fine.status === "AwaitingCustomerResponse" ? "disputes:trafficFine.previousResponseWaiting" : "disputes:trafficFine.previousResponse")}</Text>
+            ) : null}
+          </Text>
+        ) : null;
+        return responseIsOlder
+          ? [responseBlock, verificationBlock, authorityBlock]
+          : [verificationBlock, authorityBlock, responseBlock];
+      })()}
+      {dispute.adminCloseReason ? (
+        <View style={styles.warn}>
+          <Text style={styles.label}>{t("disputes:adminClose.closedTitle")}</Text>
+          <Text style={styles.body}>{dispute.adminCloseReason}</Text>
+          <Text style={styles.label}>{t("disputes:adminClose.authoritiesTitle")}</Text>
+          <Text style={styles.body}>{t("disputes:adminClose.authoritiesNotice")}</Text>
+        </View>
       ) : null}
       {fine.rejectionReason ? (
         <Text style={styles.warn}><Text style={styles.label}>{t("disputes:trafficFine.rejectionReasonLabel")}</Text>{" "}{t("disputes:trafficFine.rejectionReason", { reason: fine.rejectionReason })}</Text>
@@ -315,6 +340,44 @@ export default function TrafficFinePanel({
             <Text style={styles.primaryText}>{t("disputes:trafficFine.confirmReceipt", { amount: formatDisputeMoney(fine.amount) })}</Text>
           )}
         </Pressable>
+      ) : null}
+
+      {owner && fine.status === "AwaitingOwnerRejectionReview" ? (
+        <View style={styles.actions} onLayout={event => onActionLayout?.(event.nativeEvent.layout.y)}>
+          <Text style={styles.title}>{t("disputes:trafficFine.ownerRejectionReviewTitle")}</Text>
+          <Text style={styles.body}>{t("disputes:trafficFine.ownerRejectionReviewHint")}</Text>
+          <Text style={styles.label}>{t("disputes:trafficFine.ownerRejectionNoteLabel")}</Text>
+          <TextInput
+            editable={!pendingAction}
+            value={note}
+            onChangeText={setNote}
+            maxLength={2000}
+            multiline
+            placeholder={t("disputes:trafficFine.ownerRejectionNotePlaceholder")}
+            placeholderTextColor={theme.placeholder}
+            style={[styles.input, styles.multiline]}
+          />
+          <View style={styles.actionRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: pendingAction, busy }}
+              disabled={pendingAction}
+              onPress={() => void act("respond-rejection", { acceptRejection: true })}
+              style={[styles.primaryButton, styles.rowButton, pendingAction && styles.disabled]}
+            >
+              {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.primaryText}>{t("disputes:trafficFine.acceptRejection")}</Text>}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: pendingAction || !note.trim(), busy }}
+              disabled={pendingAction || !note.trim()}
+              onPress={() => void act("respond-rejection", { acceptRejection: false })}
+              style={[styles.secondaryButton, styles.rowButton, (pendingAction || !note.trim()) && styles.disabled]}
+            >
+              <Text style={styles.secondaryText}>{t("disputes:trafficFine.disputeRejection")}</Text>
+            </Pressable>
+          </View>
+        </View>
       ) : null}
 
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}

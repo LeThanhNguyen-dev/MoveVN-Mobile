@@ -406,7 +406,10 @@
   "adminClose": {
     "title": "Close case",
     "reasonPlaceholder": "Reason for closing the case...",
-    "submit": "Close case"
+    "submit": "Close case",
+    "closedTitle": "Case closed by Admin",
+    "authoritiesTitle": "The case will be escalated to competent authorities",
+    "authoritiesNotice": "Because the parties did not reach an agreement on the platform, the dispute case is closed and all related records and evidence will be escalated to the competent authorities for resolution under applicable law. Both parties may download the PDF dossier package above for reference."
   },
   "audit": {
     "title": "Action history"
@@ -464,8 +467,11 @@
       "ResponsibilityDisputed": "Customer disputes liability",
       "AwaitingPayment": "Awaiting payment documents",
       "PaymentProofSubmitted": "Awaiting document verification",
+      "AwaitingOwnerRejectionReview": "Awaiting owner response to rejection",
+      "RejectionDisputed": "Owner disputed rejection (escalated to Admin)",
       "Resolved": "Verified and completed",
-      "Rejected": "Case rejected"
+      "Rejected": "Case rejected",
+      "Closed": "Closed (escalated to authorities)"
     },
     "evidenceAlt": "Traffic fine documents",
     "legacyTitle": "Legacy traffic fine case",
@@ -491,6 +497,8 @@
     "verificationResultLabel": "Verification result:",
     "customerResponseLabel": "Customer response:",
     "responseAccepted": "Accepts liability",
+    "previousResponse": "(previous round)",
+    "previousResponseWaiting": "(previous round — awaiting customer response to the new review)",
     "rejectionReasonLabel": "Case rejection reason:",
     "rejectionReason": "{{reason}}. Rejecting the case on MoveVN does not cancel the authority's fine notice.",
     "proofHistory": "Payment document history",
@@ -532,6 +540,13 @@
     "approveProof": "Approve documents and complete the case",
     "rejectProof": "Reject documents, request resubmission",
     "rejectCase": "Reject case (reason required)",
+    "ownerRejectionReviewTitle": "Staff proposed rejecting this traffic fine case",
+    "ownerRejectionReviewHint": "If you agree with the rejection reason, the case will close. If you disagree, provide your reason to escalate directly to an Admin for the final decision.",
+    "ownerRejectionNoteLabel": "Objection reason (required to escalate to Admin)",
+    "ownerRejectionNotePlaceholder": "Enter why you disagree with the rejection...",
+    "acceptRejection": "Accept rejection",
+    "disputeRejection": "Dispute & escalate to Admin",
+    "waitingOwnerRejectionHint": "Rejection proposal sent. Waiting for the owner to accept or escalate to an Admin.",
     "evidenceTargetLabel": "Party that must provide additional evidence",
     "requestEvidence": "Request additional evidence",
     "escalate": "Escalate traffic fine case to admin",
